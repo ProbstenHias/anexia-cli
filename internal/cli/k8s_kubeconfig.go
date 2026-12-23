@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"strings"
 	"time"
 
 	sdkK8s "github.com/anexia/go-anxsdk/v2/kubernetes"
@@ -77,7 +78,7 @@ func k8sSDKClusterID(ctx context.Context, cmd *cobra.Command, clusters sdkK8s.Cl
 }
 
 func k8sKubeconfigTrigger(opts *globalOptions, verb string, trigger func(sdkK8s.ClustersAPI, context.Context, string) error) *cobra.Command {
-	return &cobra.Command{Use: verb + " <name-or-id>", Short: verb + " a cluster kubeconfig", Args: cobra.ExactArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
+	return &cobra.Command{Use: verb + " <name-or-id>", Short: strings.ToUpper(verb[:1]) + verb[1:] + " a cluster kubeconfig", Args: cobra.ExactArgs(1), RunE: func(cmd *cobra.Command, args []string) error {
 		sdk, err := opts.SDK(cmd.Flags())
 		if err != nil {
 			return err
