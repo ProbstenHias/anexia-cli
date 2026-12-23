@@ -34,7 +34,7 @@ jobs:
 
       # make cover enforces the threshold. Publish the badge only on main.
       - if: github.ref == 'refs/heads/main'
-        uses: vladopajic/go-test-coverage@v2
+        uses: vladopajic/go-test-coverage@ea9375dbb658d88563d407afcf2a02463c81edea # v2.23.1
         with:
           profile: coverage.out
           git-token: ${{ secrets.GITHUB_TOKEN }}
