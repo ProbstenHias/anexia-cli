@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 
 	"github.com/anexia/go-anxsdk"
 	v1 "github.com/anexia/go-anxsdk/v1"
@@ -38,6 +39,12 @@ type redirectErrorTransport struct {
 }
 
 func (t redirectErrorTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	// Correct the go-anxsdk typo in the permission list endpoint.
+	if req.Method == http.MethodGet && req.URL.Path == "/api/core/v1/permissoingroup/permissions.json" {
+		req = req.Clone(req.Context())
+		req.URL.Path = "/api/core/v1/permissiongroup/permissions.json"
+		req.URL.RawPath = ""
+	}
 	if fields, ok := req.Context().Value(emptyUpdateFields{}).([]string); ok {
 		var err error
 		req, err = addEmptyFields(req, fields)
@@ -46,11 +53,54 @@ func (t redirectErrorTransport) RoundTrip(req *http.Request) (*http.Response, er
 		}
 	}
 	res, err := t.next.RoundTrip(req)
+	if err == nil && res.StatusCode == http.StatusOK && req.Method == http.MethodGet && strings.HasPrefix(req.URL.Path, "/api/core/v1/user.json/") {
+		return normalizeUserAccess(res)
+	}
 	if err != nil || res.StatusCode < http.StatusMultipleChoices || res.StatusCode >= http.StatusBadRequest {
 		return res, err
 	}
 	_ = res.Body.Close()
 	return nil, api.NewHTTPError(res.StatusCode, req.Method, req.URL, nil)
+}
+
+func normalizeUserAccess(res *http.Response) (*http.Response, error) {
+	defer func() { _ = res.Body.Close() }()
+	var payload map[string]json.RawMessage
+	if err := json.NewDecoder(res.Body).Decode(&payload); err != nil {
+		return nil, fmt.Errorf("decoding user response: %w", err)
+	}
+	var access map[string]json.RawMessage
+	if raw, ok := payload["api_access"]; ok {
+		if err := json.Unmarshal(raw, &access); err != nil {
+			return nil, fmt.Errorf("decoding user API access: %w", err)
+		}
+	}
+	// Replace possible service-user credentials with SDK-compatible presence markers.
+	for _, key := range []string{"token", "signature"} {
+		if value, ok := access[key]; ok {
+			var text string
+			enabled := bytes.Equal(value, []byte("true")) || (json.Unmarshal(value, &text) == nil && text != "")
+			access[key] = json.RawMessage(`""`)
+			if enabled {
+				access[key] = json.RawMessage(`"enabled"`)
+			}
+		}
+	}
+	raw, err := json.Marshal(access)
+	if err != nil {
+		return nil, fmt.Errorf("encoding user API access: %w", err)
+	}
+	if payload != nil {
+		payload["api_access"] = raw
+	}
+	body, err := json.Marshal(payload)
+	if err != nil {
+		return nil, fmt.Errorf("encoding user response: %w", err)
+	}
+	updated := *res
+	updated.Body = io.NopCloser(bytes.NewReader(body))
+	updated.ContentLength = int64(len(body))
+	return &updated, nil
 }
 
 type emptyUpdateFields struct{}
