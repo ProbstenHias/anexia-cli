@@ -2,6 +2,8 @@ package cli
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"net/url"
 	"strings"
 
@@ -159,8 +161,18 @@ func newVMDelete(opts *globalOptions) *cobra.Command {
 		if err != nil {
 			return err
 		}
-		_, err = vm.NewAPI(c).Deprovision(ctx, path, delayed)
-		return err
+		result, err := vm.NewAPI(c).Deprovision(ctx, path, delayed)
+		if err != nil {
+			return err
+		}
+		if strings.TrimSpace(result.Identifier) == "" {
+			return errors.New("the Engine did not start deletion; a deletion may already be scheduled for this VM")
+		}
+		if delayed && result.DeleteWillBeExecutedAt != "" {
+			_, err = fmt.Fprintf(cmd.ErrOrStderr(), "VM will be deleted at %s\n", result.DeleteWillBeExecutedAt)
+			return err
+		}
+		return nil
 	})
 	cmd.Flags().BoolVar(&delayed, "delayed", false, "delete after the Engine's 24-hour delay")
 	return cmd
