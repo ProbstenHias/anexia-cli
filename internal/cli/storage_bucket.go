@@ -98,8 +98,8 @@ func resolveBucket(ctx context.Context, cmd *cobra.Command, a api.API, input str
 func bucketCreate(opts *globalOptions, columns []resource.Column[storageBucket]) *cobra.Command {
 	var name, region, backend, tenant, customer string
 	create := command.Create(opts, "bucket", columns, func(ctx context.Context, cmd *cobra.Command) (storageBucket, error) {
-		if strings.TrimSpace(name) == "" {
-			return storageBucket{}, errmap.Usagef("--name must not be empty")
+		if err := storageTextFlags(cmd, "name", "customer"); err != nil {
+			return storageBucket{}, err
 		}
 		a, err := opts.API(cmd.Flags())
 		if err != nil {

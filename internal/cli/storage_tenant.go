@@ -130,6 +130,12 @@ func tenantCreate(opts *globalOptions, columns []resource.Column[storage.Tenant]
 	var backend, customer, reseller string
 	var share bool
 	create := command.Create(opts, "tenant", columns, func(ctx context.Context, cmd *cobra.Command) (storage.Tenant, error) {
+		if err := storageTextFlags(cmd, "customer", "reseller"); err != nil {
+			return storage.Tenant{}, err
+		}
+		if cmd.Flags().Changed("share") && !share {
+			return storage.Tenant{}, errmap.Usagef("omit --share to use the default; the API client cannot send --share=false")
+		}
 		t, err := flags.payload(cmd)
 		if err != nil {
 			return t, err
@@ -141,14 +147,6 @@ func tenantCreate(opts *globalOptions, columns []resource.Column[storage.Tenant]
 		id, err := storageResolve(ctx, cmd, a, "backend", backend, &storage.S3Backend{}, func(b *storage.S3Backend) command.Identity { return command.Identity{ID: b.Identifier, Name: b.Name} })
 		if err != nil {
 			return storage.Tenant{}, err
-		}
-		for _, field := range []struct{ flag, value string }{{"customer", customer}, {"reseller", reseller}} {
-			if cmd.Flags().Changed(field.flag) && strings.TrimSpace(field.value) == "" {
-				return storage.Tenant{}, errmap.Usagef("--%s must not be empty", field.flag)
-			}
-		}
-		if cmd.Flags().Changed("share") && !share {
-			return storage.Tenant{}, errmap.Usagef("omit --share to use the default; the API client cannot send --share=false")
 		}
 		t.Backend = common.PartialResource{Identifier: id}
 		t.CustomerIdentifier, t.ResellerIdentifier, t.Share = customer, reseller, share
