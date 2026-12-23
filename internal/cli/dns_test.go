@@ -131,18 +131,20 @@ func TestDNSZoneListRejectsALaterPage(t *testing.T) {
 	_, _, err := run(t, "dns", "zone", "list", "--page", "2", "--token", "tok", "--api-base-url", srv.URL)
 	require.Error(t, err)
 	require.Equal(t, errmap.ExitUsage, errmap.ExitCode(err))
-	require.Contains(t, errmap.Message(err), "does not support paging")
+	require.Contains(t, errmap.Message(err), "unknown flag: --page")
 }
 
 func TestDNSZoneGet(t *testing.T) {
 	isolate(t)
-	srv, last := server(t, http.StatusOK, oneZone)
+	srv, last := server(t, http.StatusOK, `{"name":"example.com","admin_email":"admin@example.com","dns_servers":[{"server":"ns.example.com"}],"deployment_level":1,"current_revision":"rev","revisions":[{"identifier":"rev","serial":1234,"state":"published"}]}`)
 
 	stdout, _, err := run(t, "dns", "zone", "get", "example.com", "--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Equal(t, "/api/clouddns/v1/zone.json/example.com", last.path)
 	require.Contains(t, stdout, "example.com")
 	require.Contains(t, stdout, "admin@example.com")
+	require.Contains(t, stdout, "ns.example.com")
+	require.Contains(t, stdout, "1234")
 }
 
 func TestDNSZoneGetNotFound(t *testing.T) {
@@ -192,8 +194,8 @@ func TestDNSZoneCreateRequiresNameAndAdminEmail(t *testing.T) {
 		args []string
 		want string
 	}{
-		{name: "no name", args: []string{"--admin-email", "a@example.com"}, want: "--name is required"},
-		{name: "no email", args: []string{"--name", "example.com"}, want: "--admin-email is required"},
+		{name: "no name", args: []string{"--admin-email", "a@example.com"}, want: `"name" not set`},
+		{name: "no email", args: []string{"--name", "example.com"}, want: `"admin-email" not set`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			args := append([]string{"dns", "zone", "create"}, tc.args...)
@@ -271,8 +273,8 @@ func TestDNSZoneDeleteConfirms(t *testing.T) {
 		"--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Equal(t, http.MethodDelete, last.method)
-	require.Contains(t, stderr, `delete zone "example.com"`)
-	require.Contains(t, stderr, "deleted zone example.com")
+	require.Contains(t, stderr, `Delete zone "example.com"`)
+	require.Contains(t, stderr, `deleted zone "example.com"`)
 }
 
 func TestDNSZoneDeleteStopsOnARefusal(t *testing.T) {
