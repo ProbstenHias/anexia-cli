@@ -261,6 +261,9 @@ func newDNSRecordUpdateCommand(opts *globalOptions) *cobra.Command {
 		if flags.Changed("rdata") && strings.TrimSpace(*fields.rdata) == "" {
 			return errmap.Usagef("--rdata cannot be blank")
 		}
+		if err := applyRecordChanges(flags, fields, &clouddnsv1.Record{TTL: defaultTTL}); err != nil {
+			return err
+		}
 		w, err := opts.Writer(cmd.OutOrStdout())
 		if err != nil {
 			return err

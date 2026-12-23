@@ -510,10 +510,7 @@ func TestDNSRecordWriteRefusesAZeroTTL(t *testing.T) {
 			require.Equal(t, errmap.ExitUsage, errmap.ExitCode(err))
 			require.Contains(t, errmap.Message(err), "--ttl must be greater than zero")
 
-			for _, r := range sent {
-				require.NotEqual(t, http.MethodPost, r.method, "%s: nothing may be written", tc.name)
-				require.NotEqual(t, http.MethodPut, r.method, "%s: nothing may be written", tc.name)
-			}
+			require.Empty(t, sent, "invalid TTL must not reach the Engine")
 		})
 	}
 }
@@ -672,6 +669,7 @@ func TestDNSRecordUpdateWithNothingChangedIsRejected(t *testing.T) {
 	require.Error(t, err)
 	require.Equal(t, errmap.ExitUsage, errmap.ExitCode(err))
 	require.Contains(t, errmap.Message(err), "nothing to update")
+	require.Empty(t, sent, "an empty update must not reach the Engine")
 }
 
 func TestDNSRecordDeleteConfirms(t *testing.T) {
