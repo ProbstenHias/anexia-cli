@@ -3,14 +3,18 @@ package cli
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"strings"
+	"time"
 
 	"github.com/anexia/go-anxsdk/paging"
 	"github.com/anexia/go-anxsdk/v1/common"
 	"github.com/anexia/go-anxsdk/v1/core"
 	"github.com/spf13/cobra"
+	"go.anx.io/go-anxcloud/pkg/core/tags"
 
 	"github.com/ProbstenHias/anexia-cli/internal/command"
+	"github.com/ProbstenHias/anexia-cli/internal/errmap"
 	"github.com/ProbstenHias/anexia-cli/internal/resource"
 )
 
@@ -60,11 +64,7 @@ func newInventoryResourceList(opts *globalOptions) *cobra.Command {
 		if kind == "" {
 			return command.Walk(ctx, cmd.ErrOrStderr(), limit, inventoryResourcePage(a, params))
 		}
-		items, err := command.Walk(ctx, cmd.ErrOrStderr(), 0, inventoryResourcePage(a, params))
-		if err != nil {
-			return nil, err
-		}
-		return filterInventoryResourceType(ctx, a, items, kind, limit)
+		return listInventoryResourceType(ctx, cmd, a, params, kind, limit)
 	})
 	list.Flags().StringVar(&search, "search", "", "search resource names")
 	list.Flags().StringVar(&tag, "tag", "", "filter by tag name")
@@ -78,32 +78,43 @@ func inventoryResourcePage(a core.ResourceAPI, params core.ResourceListParams) c
 	})
 }
 
-func filterInventoryResourceType(ctx context.Context, a core.ResourceAPI, items []common.Resource, kind string, limit int) ([]common.Resource, error) {
+func listInventoryResourceType(ctx context.Context, cmd *cobra.Command, a core.ResourceAPI, params core.ResourceListParams, kind string, limit int) ([]common.Resource, error) {
 	// The SDK exposes resource types only on the detail endpoint.
 	matches := []common.Resource{}
-	for _, item := range items {
-		path, err := command.PathID("resource", item.Identifier)
+	fetch := inventoryResourcePage(a, params)
+	_, err := command.Walk(ctx, cmd.ErrOrStderr(), 0, func(ctx context.Context, page, size int) ([]struct{}, error) {
+		items, err := fetch(ctx, page, size)
 		if err != nil {
 			return nil, err
 		}
-		detail, err := a.Get(ctx, path)
-		if err != nil {
-			return nil, fmt.Errorf("reading type of resource %q: %w", item.Identifier, err)
-		}
-		if strings.EqualFold(kind, detail.ResourceType.Name) || strings.EqualFold(kind, detail.ResourceType.Identifier) {
-			matches = append(matches, item)
-			if limit > 0 && len(matches) == limit {
-				break
+		for _, item := range items {
+			path, err := command.PathID("resource", item.Identifier)
+			if err != nil {
+				return nil, err
+			}
+			detail, err := a.Get(ctx, path)
+			if common.IsNotFoundError(err) {
+				continue
+			}
+			if err != nil {
+				return nil, fmt.Errorf("reading type of resource %q: %w", item.Identifier, err)
+			}
+			if strings.EqualFold(kind, detail.ResourceType.Name) || strings.EqualFold(kind, detail.ResourceType.Identifier) {
+				matches = append(matches, item)
+				if limit > 0 && len(matches) == limit {
+					return nil, nil
+				}
 			}
 		}
-	}
-	return matches, nil
+		if len(items) == 0 {
+			return nil, nil
+		}
+		return []struct{}{{}}, nil
+	})
+	return matches, err
 }
 
 func resolveInventoryResource(ctx context.Context, cmd *cobra.Command, opts *globalOptions, input string) (core.ResourceAPI, string, error) {
-	if _, err := command.PathID("resource", input); err != nil {
-		return nil, "", err
-	}
 	sdk, err := opts.SDK(cmd.Flags())
 	if err != nil {
 		return nil, "", err
@@ -150,24 +161,21 @@ func newInventoryResourceTags(opts *globalOptions) *cobra.Command {
 		return nil
 	}
 	return resource.Noun("tag", "tags", "Manage a resource's tags", list,
-		inventoryResourceTagChange(opts, "add", "Add tags, creating missing tags", "tagged", core.ResourceAPI.AssignTag),
-		inventoryResourceTagChange(opts, "remove", "Remove tags from a resource", "untagged", core.ResourceAPI.RemovesTag))
+		inventoryResourceTagChange(opts, "add", "Add tags, creating missing tags", "tagged"),
+		inventoryResourceTagChange(opts, "remove", "Remove tags from a resource", "untagged"))
 }
 
-func inventoryResourceTagChange(opts *globalOptions, verb, help, done string, change func(core.ResourceAPI, context.Context, string, string) error) *cobra.Command {
+func inventoryResourceTagChange(opts *globalOptions, verb, help, done string) *cobra.Command {
 	return &cobra.Command{
 		Use:               verb + " <resource> <tag>...",
 		Short:             help,
 		Args:              cobra.MinimumNArgs(2),
 		ValidArgsFunction: cobra.NoFileCompletions,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			tags := make([]string, 0, len(args)-1)
 			for _, name := range args[1:] {
-				path, err := command.PathID("tag", name)
-				if err != nil {
+				if _, err := command.PathID("tag", name); err != nil {
 					return err
 				}
-				tags = append(tags, path)
 			}
 			ctx, cancel := opts.Context(cmd.Context())
 			defer cancel()
@@ -175,13 +183,96 @@ func inventoryResourceTagChange(opts *globalOptions, verb, help, done string, ch
 			if err != nil {
 				return opts.Fail(fmt.Errorf("resolving resource: %w", err))
 			}
-			for i, tag := range tags {
-				if err := change(a, ctx, id, tag); err != nil {
-					return opts.Fail(fmt.Errorf("%s tag %q on resource %q: %w", verb, args[i+1], args[0], err))
+			names, paths, err := inventoryRelationTags(ctx, cmd, opts, a, id, verb, args[1:])
+			if err != nil {
+				return opts.Fail(fmt.Errorf("resolving tags: %w", err))
+			}
+			var changed []string
+			for i, path := range paths {
+				applied, err := mutateInventoryTag(ctx, a, verb, id, path)
+				if err != nil {
+					if len(changed) > 0 {
+						err = fmt.Errorf("already changed %q: %w", changed, err)
+					}
+					return opts.Fail(fmt.Errorf("%s tag %q on resource %q: %w", verb, names[i], args[0], err))
+				}
+				if applied {
+					changed = append(changed, names[i])
 				}
 			}
 			_, err = fmt.Fprintf(cmd.ErrOrStderr(), "%s resource %s\n", done, strings.TrimSpace(args[0]))
 			return err
 		},
+	}
+}
+
+func inventoryRelationTags(ctx context.Context, cmd *cobra.Command, opts *globalOptions, a core.ResourceAPI, resourceID, verb string, inputs []string) (names, paths []string, err error) {
+	names = make([]string, 0, len(inputs))
+	paths = make([]string, 0, len(inputs))
+	var assigned []common.Resource
+	for _, input := range inputs {
+		name := input
+		if common.IsEngineIdentifier(input) {
+			if verb == "add" {
+				c, err := opts.Client(cmd.Flags())
+				if err != nil {
+					return nil, nil, err
+				}
+				item, err := readInventoryTag(ctx, cmd, tags.NewAPI(c), input)
+				if err != nil {
+					return nil, nil, err
+				}
+				name = item.Name
+			} else {
+				if assigned == nil {
+					var err error
+					assigned, err = a.GetTags(ctx, resourceID)
+					if err != nil {
+						return nil, nil, err
+					}
+				}
+				name = ""
+				for _, tag := range assigned {
+					if strings.EqualFold(tag.Identifier, input) {
+						name = tag.Name
+						break
+					}
+				}
+				if name == "" {
+					return nil, nil, errmap.Usagef("tag %q is not assigned to the resource", input)
+				}
+			}
+		}
+		path, err := command.PathID("tag", name)
+		if err != nil {
+			return nil, nil, err
+		}
+		names = append(names, name)
+		paths = append(paths, path)
+	}
+	return names, paths, nil
+}
+
+func mutateInventoryTag(ctx context.Context, a core.ResourceAPI, verb, resourceID, tag string) (bool, error) {
+	if verb == "remove" {
+		err := a.RemovesTag(ctx, resourceID, tag)
+		if common.IsNotFoundError(err) {
+			return false, nil
+		}
+		return err == nil, err
+	}
+	for attempt := 1; ; attempt++ {
+		err := a.AssignTag(ctx, resourceID, tag)
+		if common.IsErrorWithStatusCode(err, http.StatusUnprocessableEntity) {
+			return false, nil
+		}
+		if attempt == 3 || !common.IsErrorWithStatusCode(err, http.StatusConflict) {
+			return err == nil, err
+		}
+		select {
+		case <-ctx.Done():
+			return false, ctx.Err()
+		case <-time.After(time.Second):
+		}
 	}
 }

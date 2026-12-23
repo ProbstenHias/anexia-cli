@@ -178,9 +178,6 @@ func resolveTagService(ctx context.Context, cmd *cobra.Command, opts *globalOpti
 }
 
 func readInventoryTag(ctx context.Context, cmd *cobra.Command, a tags.API, input string) (tags.Info, error) {
-	if _, err := command.PathID("tag", input); err != nil {
-		return tags.Info{}, err
-	}
 	id, err := command.Resolve(ctx, "tag", input, func(ctx context.Context) ([]command.Identity, error) {
 		items, err := command.Walk(ctx, cmd.ErrOrStderr(), 0, func(ctx context.Context, page, limit int) ([]tags.Summary, error) {
 			return a.List(ctx, page, limit, queryValue(input), "", "", "", false)

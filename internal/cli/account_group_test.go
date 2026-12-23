@@ -79,6 +79,8 @@ func TestAccountGroupPermissionsUpdate(t *testing.T) {
 	}{
 		{"keep existing permissions", []string{"--add-permission", write, "--visible=false"}, `{"permissions":["` + read + `","` + other + `","` + write + `"],"visible":false}`},
 		{"remove by name", []string{"--remove-permission", "Read"}, `{"permissions":["` + other + `"]}`},
+		{"reject unassigned ID", []string{"--remove-permission", write}, ""},
+		{"reject missing name", []string{"--remove-permission", "Missing"}, ""},
 		{"refuse removing all", []string{"--remove-permission", read, "--remove-permission", other}, ""},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -89,9 +91,6 @@ func TestAccountGroupPermissionsUpdate(t *testing.T) {
 				switch r.Method + " " + r.URL.Path {
 				case "GET /api/core/v1/permissiongroup.json/" + group:
 					_, _ = w.Write([]byte(`{"identifier":"` + group + `","name":"Ops","permissions":[{"identifier":"` + read + `","name":"Read"},{"identifier":"` + other + `","name":"Other"}]}`))
-				case "GET /api/core/v1/permissoingroup/permissions.json":
-					require.Equal(t, "remove by name", tt.name)
-					_, _ = w.Write([]byte(`[{"identifier":"` + read + `","name":"Read"}]`))
 				case "PUT /api/core/v1/permissiongroup.json/" + group:
 					var body json.RawMessage
 					require.NoError(t, json.NewDecoder(r.Body).Decode(&body))
@@ -107,7 +106,10 @@ func TestAccountGroupPermissionsUpdate(t *testing.T) {
 			args := append([]string{"permission-group", "update", group, "--token", "tok", "--api-base-url", srv.URL}, tt.args...)
 			_, _, err := run(t, args...)
 			if tt.want == "" {
-				require.ErrorContains(t, err, "SDK omits an empty permissions list")
+				require.Error(t, err)
+				if tt.name == "refuse removing all" {
+					require.ErrorContains(t, err, "SDK omits an empty permissions list")
+				}
 				require.False(t, updated)
 				return
 			}
@@ -115,4 +117,23 @@ func TestAccountGroupPermissionsUpdate(t *testing.T) {
 			require.True(t, updated)
 		})
 	}
+}
+
+func TestAccountGroupUpdateReadbackFailure(t *testing.T) {
+	isolate(t)
+	const id = "0123456789abcdef0123456789abcdef"
+	var methods []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		methods = append(methods, r.Method)
+		w.Header().Set("Content-Type", "application/json")
+		if r.Method == http.MethodPut {
+			_, _ = w.Write([]byte(`{}`))
+			return
+		}
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	t.Cleanup(srv.Close)
+	_, _, err := run(t, "permission-group", "update", id, "--name", "Ops", "--token", "tok", "--api-base-url", srv.URL)
+	require.ErrorContains(t, err, "update succeeded but reading back the permission group failed")
+	require.Equal(t, []string{http.MethodPut, http.MethodGet}, methods)
 }
