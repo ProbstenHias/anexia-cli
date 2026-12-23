@@ -6,10 +6,12 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 
 	"github.com/anexia/go-anxsdk/paging"
 	"go.anx.io/go-anxcloud/pkg/api"
 	"go.anx.io/go-anxcloud/pkg/api/types"
+	"golang.org/x/term"
 
 	"github.com/ProbstenHias/anexia-cli/internal/errmap"
 )
@@ -22,9 +24,19 @@ var ErrPageBackstop = errors.New("listing exceeded 1000 pages; narrow the filter
 
 // Walk collects results until an empty page or the requested limit.
 func Walk[T any](ctx context.Context, notices io.Writer, limit int, fetch Page[T]) ([]T, error) {
+	return WalkPages(ctx, notices, limit, paging.EngineMaxPageLimit, fetch)
+}
+
+// WalkPages collects results with an endpoint-specific request size.
+func WalkPages[T any](ctx context.Context, notices io.Writer, limit, size int, fetch Page[T]) ([]T, error) {
 	if limit < 0 {
 		return nil, errmap.Usagef("--limit must not be negative")
 	}
+	if size <= 0 {
+		return nil, errmap.Usagef("page size must be positive")
+	}
+	file, ok := notices.(*os.File)
+	interactive := ok && term.IsTerminal(int(file.Fd()))
 	const maxPages = 1000
 	items := []T{}
 	// Allow one extra request to confirm the end after exactly 1000 pages.
@@ -32,7 +44,12 @@ func Walk[T any](ctx context.Context, notices io.Writer, limit int, fetch Page[T
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		batch, err := fetch(ctx, page, paging.EngineMaxPageLimit)
+		if page > 1 && interactive {
+			if _, err := fmt.Fprintf(notices, "loaded %d so far\n", len(items)); err != nil {
+				return nil, err
+			}
+		}
+		batch, err := fetch(ctx, page, size)
 		if err != nil {
 			if page == 1 || !errmap.IsNotFound(err) {
 				return nil, err

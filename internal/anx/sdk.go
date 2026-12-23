@@ -26,6 +26,7 @@ func NewSDK(opts Options) (*anxsdk.Client, error) {
 	}
 
 	return anxsdk.NewClient(anxsdk.WithAPIKey(opts.Token), anxsdk.WithBaseURL(legacy.BaseURL()), anxsdk.WithHTTPClient(&http.Client{
+		Timeout:       opts.Timeout,
 		Transport:     redirectErrorTransport{next: http.DefaultTransport},
 		CheckRedirect: func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse },
 	})), nil

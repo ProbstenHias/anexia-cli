@@ -56,6 +56,30 @@ type globalOptions struct {
 	timeout      time.Duration
 }
 
+const requestTimeoutAnnotation = "anexia.request-timeout"
+
+// withRequestTimeout sets a default for a command and its descendants.
+func withRequestTimeout(cmd *cobra.Command, timeout time.Duration) *cobra.Command {
+	if cmd.Annotations == nil {
+		cmd.Annotations = make(map[string]string)
+	}
+	cmd.Annotations[requestTimeoutAnnotation] = timeout.String()
+	cmd.Long = strings.TrimSpace(cmd.Long + "\n\nDefault request timeout for this command and its subcommands: " + timeout.String() + ".")
+	return cmd
+}
+
+func requestTimeout(cmd *cobra.Command, fallback time.Duration) time.Duration {
+	if cmd.Flags().Changed("timeout") {
+		return fallback
+	}
+	for c := cmd; c != nil; c = c.Parent() {
+		if timeout, err := time.ParseDuration(c.Annotations[requestTimeoutAnnotation]); err == nil {
+			return timeout
+		}
+	}
+	return fallback
+}
+
 // resolve layers the config file, the environment, and any changed flags.
 func (g *globalOptions) resolve(flags *pflag.FlagSet) (config.Config, error) {
 	return config.Resolve(g.configPath, flags, nil)
@@ -68,7 +92,7 @@ func (g *globalOptions) options(flags *pflag.FlagSet) (anx.Options, error) {
 		return anx.Options{}, err
 	}
 
-	return anx.Options{Token: cfg.Token, BaseURL: cfg.APIBaseURL}, nil
+	return anx.Options{Token: cfg.Token, BaseURL: cfg.APIBaseURL, Timeout: g.timeout}, nil
 }
 
 // Writer builds an output writer for the requested format.
@@ -131,9 +155,9 @@ func explicitBaseURLError(flags *pflag.FlagSet, err error) error {
 	return err
 }
 
-// Context derives a context honoring the --timeout flag.
+// Context derives a cancelable command context; clients bound each request.
 func (g *globalOptions) Context(parent context.Context) (context.Context, context.CancelFunc) {
-	return context.WithTimeout(parent, g.timeout)
+	return context.WithCancel(parent)
 }
 
 // validate rejects global flag values that cannot lead anywhere. Commands call
@@ -180,7 +204,8 @@ func NewRootCommand(d Deps) *cobra.Command {
 		Args:          cobra.NoArgs,
 		// Only root defines this, so cobra runs it for every command in the
 		// tree and global flag values are checked exactly once.
-		PersistentPreRunE: func(_ *cobra.Command, _ []string) error {
+		PersistentPreRunE: func(cmd *cobra.Command, _ []string) error {
+			opts.timeout = requestTimeout(cmd, opts.timeout)
 			return opts.validate()
 		},
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -206,7 +231,8 @@ func NewRootCommand(d Deps) *cobra.Command {
 	flags.StringVarP(&opts.outputFormat, "output", "o", string(output.FormatTable), "output format: "+output.FormatNames())
 	flags.BoolVar(&opts.noHeaders, "no-headers", false, "omit the header row in table and tsv output")
 	flags.BoolVarP(&opts.assumeYes, "yes", "y", false, "skip confirmation prompts")
-	flags.DurationVar(&opts.timeout, "timeout", 30*time.Second, "timeout for API requests")
+	flags.DurationVar(&opts.timeout, "timeout", 30*time.Second, "timeout per API request (default 30s unless the command sets a longer default)")
+	flags.Lookup("timeout").DefValue = "0s"
 
 	help := newHelpCommand(root)
 	root.SetHelpCommand(help)

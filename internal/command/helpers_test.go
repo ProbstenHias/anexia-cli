@@ -12,11 +12,13 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/anexia/go-anxsdk/paging"
 	v1 "github.com/anexia/go-anxsdk/v1/common"
+	sdkcore "github.com/anexia/go-anxsdk/v1/core"
 	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/require"
 	"go.anx.io/go-anxcloud/pkg/api"
@@ -69,6 +71,29 @@ func TestWalk(t *testing.T) {
 			require.Equal(t, tt.missing == 2, strings.Contains(notices.String(), "warning:"))
 		})
 	}
+}
+
+func TestWalkPagesSDKSize(t *testing.T) {
+	t.Parallel()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("limit") != "1000" {
+			t.Errorf("query = %s, want limit=1000", r.URL.RawQuery)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		body := `{"data":{"data":[]}}`
+		if r.URL.Query().Get("page") == "1" {
+			body = `{"data":{"data":[{"identifier":"one"}]}}`
+		}
+		_, _ = io.WriteString(w, body)
+	}))
+	defer srv.Close()
+	sdk, err := anx.NewSDK(anx.Options{Token: "test", BaseURL: srv.URL})
+	require.NoError(t, err)
+	var notices bytes.Buffer
+	items, err := command.WalkPages(t.Context(), &notices, 0, 1000, command.SDKPage(sdk.V1().Core().Locations().ListPageFetcher(sdkcore.LocationListParams{})))
+	require.NoError(t, err)
+	require.Len(t, items, 1)
+	require.Empty(t, notices.String())
 }
 
 func TestWalkBackstop(t *testing.T) {
@@ -205,6 +230,29 @@ func TestPollDeadlineDuringRequest(t *testing.T) {
 	})
 	require.ErrorContains(t, err, "--wait-timeout")
 	require.Equal(t, errmap.ExitTimeout, errmap.ExitCode(err))
+}
+
+func TestPollRetriesSDKRequestTimeout(t *testing.T) {
+	t.Parallel()
+	var calls atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if calls.Add(1) == 1 {
+			<-r.Context().Done()
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"data":{"data":[]}}`)
+	}))
+	defer srv.Close()
+	sdk, err := anx.NewSDK(anx.Options{Token: "test", BaseURL: srv.URL, Timeout: 100 * time.Millisecond})
+	require.NoError(t, err)
+	fetch := sdk.V1().Core().Locations().ListPageFetcher(sdkcore.LocationListParams{})
+	err = command.Poll(t.Context(), io.Discard, "location", time.Second, time.Millisecond, func(ctx context.Context) (bool, error) {
+		_, err := fetch(ctx, paging.NewParams(1, 1))
+		return err == nil, err
+	})
+	require.NoError(t, err)
+	require.EqualValues(t, 2, calls.Load())
 }
 
 func TestPollKeepsCheckResultAtDeadline(t *testing.T) {

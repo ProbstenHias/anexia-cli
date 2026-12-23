@@ -48,6 +48,9 @@ resolves a code against the list its endpoint expects.
 
 Global: `--config`, `--token`, `--api-base-url`, `-o/--output`, `--no-headers`, `-y/--yes`, `--timeout`.
 
+`--timeout` limits each HTTP request, including reading its response body, not the whole command.
+The usual default is 30s; a command can set a longer default.
+
 - `list` returns every result. `--limit N` stops after N. Users never see Engine pages.
 - Required flags are marked as required in help. Payload fields are flags on `create` and `update`.
 - `update` sends only what the user changed, or reads first where the API needs the whole object.

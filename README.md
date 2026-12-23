@@ -141,7 +141,7 @@ anexia kubernetes cluster update <cluster-id>
 
 Sizes are entered in GiB on the command line and sent as bytes to the Engine. Passing an existing
 prefix turns off the Engine's automatic management of that prefix. `kubeconfig get` polls for the
-generated document and is bounded by `--timeout`. `cluster update` confirms first and
+generated document and has a per-request `--timeout`. `cluster update` confirms first and
 triggers the update to the next minor version, which the Engine picks. It does not wait for the
 rollout, so check that with `kubectl version` and `kubectl get nodes`.
 
@@ -155,7 +155,7 @@ rollout, so check that with `kubectl version` and `kubectl get nodes`.
 | `--output`, `-o` | `table` | Output format: `table`, `json`, `yaml` or `tsv`. |
 | `--no-headers` | `false` | Omit the header row in `table` and `tsv` output. |
 | `--yes`, `-y` | `false` | Skip confirmation prompts. |
-| `--timeout` | `30s` | Timeout for API requests. |
+| `--timeout` | Usually `30s` | Timeout per HTTP request, including its response body; not a limit on the whole command. |
 
 ## Configuration
 
