@@ -54,8 +54,12 @@ func TestAccountUserCreateAndResolveGroup(t *testing.T) {
 }
 
 func TestAccountUserGetAndDeleteByEmail(t *testing.T) {
-	for _, verb := range []string{"get", "delete"} {
-		t.Run(verb, func(t *testing.T) {
+	for _, tt := range []struct{ verb, kind, access, enabled string }{
+		{"get", "user", `{"basic":true,"token":false,"signature":true}`, `{"basic":true,"token":false,"signature":true}`},
+		{"delete", "user", `{"basic":true,"token":false,"signature":true}`, ""},
+		{"get", "service_user", `{"token":"a-secret","signature":"another-secret"}`, `{"basic":false,"token":true,"signature":true}`},
+	} {
+		t.Run(tt.verb+" "+tt.kind, func(t *testing.T) {
 			isolate(t)
 			var deleted bool
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -68,7 +72,7 @@ func TestAccountUserGetAndDeleteByEmail(t *testing.T) {
 					}
 					_, _ = w.Write([]byte(`{"data":[]}`))
 				case "GET /api/core/v1/user.json/user-1":
-					_, _ = w.Write([]byte(`{"identifier":"user-1","email":"ana@example.com","first_name":"Ana","last_name":"Example","api_access":{"token":"a-secret","signature":"another-secret"}}`))
+					_, _ = w.Write([]byte(`{"identifier":"user-1","email":"ana@example.com","first_name":"Ana","last_name":"Example","mobile":"123","type":"` + tt.kind + `","api_access":` + tt.access + `}`))
 				case "DELETE /api/core/v1/user.json/user-1":
 					deleted = true
 					w.WriteHeader(http.StatusNoContent)
@@ -78,14 +82,21 @@ func TestAccountUserGetAndDeleteByEmail(t *testing.T) {
 				}
 			}))
 			t.Cleanup(srv.Close)
-			out, notices, err := runWithInput(t, "y\n", "user", verb, "ANA@example.com", "-o", "json", "--token", "tok", "--api-base-url", srv.URL)
+			out, notices, err := runWithInput(t, "y\n", "user", tt.verb, "ANA@example.com", "-o", "json", "--token", "tok", "--api-base-url", srv.URL)
 			require.NoError(t, err)
-			require.Equal(t, verb == "delete", deleted)
+			require.Equal(t, tt.verb == "delete", deleted)
+			require.NotContains(t, out+notices, "secret")
 			if deleted {
 				require.Contains(t, notices, `Delete user "Ana Example" (user-1)`)
 			} else {
 				require.Contains(t, out, "ana@example.com")
-				require.NotContains(t, out, "secret")
+				var item struct {
+					Mobile string          `json:"mobile"`
+					Access json.RawMessage `json:"api_access"`
+				}
+				require.NoError(t, json.Unmarshal([]byte(out), &item))
+				require.Equal(t, "123", item.Mobile)
+				require.JSONEq(t, tt.enabled, string(item.Access))
 			}
 		})
 	}
