@@ -22,7 +22,7 @@ import (
 
 // ErrNoToken is returned when no API token could be resolved from any source.
 // It wraps errmap.ErrAuth so the CLI exits with the authentication code.
-var ErrNoToken = fmt.Errorf("%w: pass --token, set ANEXIA_TOKEN, or run 'anexia config set token <value>'", errmap.ErrAuth)
+var ErrNoToken = fmt.Errorf("%w: run 'anexia login', pass --token, or set ANEXIA_TOKEN", errmap.ErrAuth)
 
 // Options carries the fully resolved settings needed to reach the Anexia API.
 // It performs no lookups of its own: callers resolve flags, environment, and

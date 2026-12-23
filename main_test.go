@@ -22,7 +22,7 @@ func TestMainReportsClassifiedExitCodes(t *testing.T) {
 	}{
 		{name: "success", args: []string{"version"}, wantCode: 0, wantText: "anexia dev"},
 		{name: "usage", args: []string{"bogus"}, wantCode: 2, wantText: "invalid usage:"},
-		{name: "authentication", args: []string{"location", "list"}, wantCode: 3, wantText: "not authenticated:"},
+		{name: "authentication", args: []string{"location", "list"}, wantCode: 3, wantText: "listing locations: not authenticated: run 'anexia login'"},
 	}
 
 	for _, tt := range tests {

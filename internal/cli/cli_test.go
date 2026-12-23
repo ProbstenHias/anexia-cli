@@ -296,42 +296,6 @@ func TestConfigPath(t *testing.T) {
 	require.Equal(t, path+"\n", stdout)
 }
 
-func TestConfigInitCreatesFile(t *testing.T) {
-	path := isolate(t)
-
-	stdout, _, err := run(t, "config", "init")
-	require.NoError(t, err)
-	require.Contains(t, stdout, path)
-
-	fi, err := os.Stat(path)
-	require.NoError(t, err)
-	require.Equal(t, os.FileMode(0o600), fi.Mode().Perm())
-}
-
-func TestConfigInitRefusesExistingFile(t *testing.T) {
-	path := isolate(t)
-	require.NoError(t, os.WriteFile(path, []byte("token: t\n"), 0o600))
-
-	_, _, err := run(t, "config", "init")
-	require.ErrorContains(t, err, "already exists")
-
-	body, err := os.ReadFile(path)
-	require.NoError(t, err)
-	require.Equal(t, "token: t\n", string(body), "existing config must be untouched")
-}
-
-func TestConfigInitForceOverwrites(t *testing.T) {
-	path := isolate(t)
-	require.NoError(t, os.WriteFile(path, []byte("token: t\n"), 0o600))
-
-	_, _, err := run(t, "config", "init", "--force")
-	require.NoError(t, err)
-
-	body, err := os.ReadFile(path)
-	require.NoError(t, err)
-	require.Equal(t, "{}\n", string(body))
-}
-
 func TestConfigSetThenGet(t *testing.T) {
 	path := isolate(t)
 

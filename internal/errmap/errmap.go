@@ -173,7 +173,10 @@ func Message(err error) string {
 
 	switch ExitCode(err) {
 	case ExitAuth:
-		return text + " (check your token with 'anexia config view')"
+		if strings.Contains(text, "anexia login") {
+			return text
+		}
+		return text + " (run 'anexia login' to verify and save a token)"
 	case ExitRateLimited:
 		return text + " (retry later or lower the request rate)"
 	default:

@@ -85,7 +85,7 @@ func Poll(parent context.Context, notices io.Writer, what string, timeout, inter
 	ctx, cancel := context.WithTimeoutCause(parent, timeout, ErrWaitTimeout)
 	defer cancel()
 	defer func() {
-		if context.Cause(ctx) == ErrWaitTimeout {
+		if errors.Is(context.Cause(ctx), ErrWaitTimeout) {
 			err = fmt.Errorf("waiting for %s: %w after %s; raise --wait-timeout (%w)", what, ErrWaitTimeout, timeout, context.DeadlineExceeded)
 		}
 	}()

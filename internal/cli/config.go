@@ -1,9 +1,7 @@
 package cli
 
 import (
-	"errors"
 	"fmt"
-	"os"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -24,7 +22,6 @@ func newConfigCommand(opts *globalOptions) *cobra.Command {
 
 	cmd.AddCommand(
 		newConfigPathCommand(opts),
-		newConfigInitCommand(opts),
 		newConfigSetCommand(opts),
 		newConfigGetCommand(opts),
 		newConfigViewCommand(opts),
@@ -49,42 +46,6 @@ func newConfigPathCommand(opts *globalOptions) *cobra.Command {
 			return err
 		},
 	}
-}
-
-func newConfigInitCommand(opts *globalOptions) *cobra.Command {
-	var force bool
-
-	cmd := &cobra.Command{
-		Use:   "init",
-		Short: "Create an empty config file",
-		Args:  cobra.NoArgs,
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			path, err := config.Path(opts.configPath)
-			if err != nil {
-				return err
-			}
-
-			if !force {
-				if _, err := os.Stat(path); err == nil {
-					return fmt.Errorf("config file %s already exists: pass --force to overwrite it", path)
-				} else if !errors.Is(err, os.ErrNotExist) {
-					return fmt.Errorf("checking config %s: %w", path, err)
-				}
-			}
-
-			if err := config.Save(path, config.Config{}); err != nil {
-				return err
-			}
-
-			_, err = fmt.Fprintf(cmd.OutOrStdout(), "wrote %s\n", path)
-
-			return err
-		},
-	}
-
-	cmd.Flags().BoolVar(&force, "force", false, "overwrite an existing config file")
-
-	return cmd
 }
 
 func newConfigSetCommand(opts *globalOptions) *cobra.Command {

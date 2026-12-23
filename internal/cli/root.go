@@ -214,7 +214,7 @@ func NewRootCommand(d Deps) *cobra.Command {
 	addGroup(root, "network", "Networking:", append(newNetworkCommands(opts), newDNSCommand(opts), newLBCommand(opts), newAPIGatewayCommand(opts))...)
 	addGroup(root, "inventory", "Inventory and accounts:", append(newInventoryCommands(opts), newAccountCommands(opts)...)...)
 	addGroup(root, "storage", "Storage:", newStorageCommand(opts))
-	addGroup(root, "local", "Local setup:", newConfigCommand(opts), newVersionCommand(), newCompletionCommand(root), help)
+	addGroup(root, "local", "Local setup:", newLoginCommand(opts), newConfigCommand(opts), newVersionCommand(), newCompletionCommand(root), help)
 
 	markUsageErrors(root)
 
@@ -222,9 +222,15 @@ func NewRootCommand(d Deps) *cobra.Command {
 }
 
 func addGroup(root *cobra.Command, id, title string, commands ...*cobra.Command) {
-	root.AddGroup(&cobra.Group{ID: id, Title: title})
+	visible := false
 	for _, cmd := range commands {
-		cmd.GroupID = id
+		if !cmd.Hidden {
+			visible = true
+			cmd.GroupID = id
+		}
+	}
+	if visible {
+		root.AddGroup(&cobra.Group{ID: id, Title: title})
 	}
 	root.AddCommand(commands...)
 }

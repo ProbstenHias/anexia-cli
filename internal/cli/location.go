@@ -97,14 +97,14 @@ func getLocation(ctx context.Context, cmd *cobra.Command, sdk *anxsdk.Client, in
 	}
 	for _, l := range items {
 		if strings.EqualFold(l.Identifier, id) {
-			return enrichLocation(ctx, cmd, sdk, l)
+			return enrichLocation(ctx, cmd, sdk, &l)
 		}
 	}
 	return locationDetails{}, api.ErrNotFound
 }
 
-func enrichLocation(ctx context.Context, cmd *cobra.Command, sdk *anxsdk.Client, l core.LocationListItem) (locationDetails, error) {
-	result := locationDetails{LocationListItem: l}
+func enrichLocation(ctx context.Context, cmd *cobra.Command, sdk *anxsdk.Client, l *core.LocationListItem) (locationDetails, error) {
+	result := locationDetails{LocationListItem: *l}
 	if l.Code == "" {
 		return result, nil
 	}
