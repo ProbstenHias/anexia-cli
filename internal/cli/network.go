@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 
@@ -207,4 +208,16 @@ func reportNetworkCreateWaitError(cmd *cobra.Command, opts *globalOptions) *cobr
 		return err
 	}
 	return cmd
+}
+
+// networkCreateResult renders either the POST response or the final GET response.
+type networkCreateResult struct {
+	object                any
+	name, id, description string
+}
+
+func (r networkCreateResult) MarshalJSON() ([]byte, error) { return json.Marshal(r.object) }
+
+func networkCreateColumns() []resource.Column[networkCreateResult] {
+	return vlanColumns(func(r *networkCreateResult) string { return r.name }, func(r *networkCreateResult) string { return r.id }, func(r *networkCreateResult) string { return r.description })
 }

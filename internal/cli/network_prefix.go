@@ -215,44 +215,46 @@ func newNetworkPrefixCreateCommand(opts *globalOptions) *cobra.Command {
 	var f prefixCreateFlags
 	var wait *bool
 	var timeout *time.Duration
-	cmd := command.Create(opts, "prefix", prefixSummaryColumns(), func(ctx context.Context, cmd *cobra.Command) (prefix.Summary, error) {
+	cmd := command.Create(opts, "prefix", networkCreateColumns(), func(ctx context.Context, cmd *cobra.Command) (networkCreateResult, error) {
 		body, err := f.payload(cmd.Flags())
 		if err != nil {
-			return prefix.Summary{}, err
+			return networkCreateResult{}, err
 		}
 		if *timeout <= 0 {
-			return prefix.Summary{}, errmap.Usagef("--wait-timeout must be greater than zero")
+			return networkCreateResult{}, errmap.Usagef("--wait-timeout must be greater than zero")
 		}
 		if err := resolvePrefixCreateReferences(ctx, cmd, opts, &body); err != nil {
-			return prefix.Summary{}, err
+			return networkCreateResult{}, err
 		}
 		c, err := opts.Client(cmd.Flags())
 		if err != nil {
-			return prefix.Summary{}, err
+			return networkCreateResult{}, err
 		}
 		api := prefix.NewAPI(c)
 		created, err := api.Create(ctx, body)
 		if err != nil {
-			return prefix.Summary{}, err
+			return networkCreateResult{}, err
 		}
 		if !*wait {
 			_, err = fmt.Fprintf(cmd.ErrOrStderr(), "started creation of prefix %s\n", created.ID)
-			return created, err
+			return networkCreateResult{object: created, name: created.Name, id: created.ID, description: created.CustomerDescription}, err
 		}
 		path, err := command.PathID("prefix", created.ID)
 		if err != nil {
-			return created, &networkCreateWaitError{noun: "prefix", id: created.ID, cause: err}
+			return networkCreateResult{}, &networkCreateWaitError{noun: "prefix", id: created.ID, cause: err}
 		}
+		var info prefix.Info
 		err = command.Poll(cmd.Context(), cmd.ErrOrStderr(), "prefix "+created.ID, *timeout, time.Second, func(ctx context.Context) (bool, error) {
 			requestCtx, cancel := opts.Context(ctx)
 			defer cancel()
-			info, err := api.Get(requestCtx, path)
+			var err error
+			info, err = api.Get(requestCtx, path)
 			return info.Status == "Active", err
 		})
 		if err != nil {
-			return created, &networkCreateWaitError{noun: "prefix", id: created.ID, cause: err}
+			return networkCreateResult{}, &networkCreateWaitError{noun: "prefix", id: created.ID, cause: err}
 		}
-		return created, nil
+		return networkCreateResult{object: info, name: info.Name, id: info.ID, description: info.CustomerDescription}, nil
 	})
 	f.register(cmd.Flags())
 	command.Required(cmd, "location", "ip-version", "size", "type")
@@ -305,7 +307,7 @@ func newNetworkPrefixUpdateCommand(opts *globalOptions) *cobra.Command {
 }
 
 func newNetworkPrefixDeleteCommand(opts *globalOptions) *cobra.Command {
-	return command.Delete(opts, "prefix", false, func(ctx context.Context, cmd *cobra.Command, input string) (command.Identity, error) {
+	return command.Delete(opts, "prefix", true, func(ctx context.Context, cmd *cobra.Command, input string) (command.Identity, error) {
 		info, err := getPrefix(ctx, cmd, opts, input)
 		return command.Identity{ID: info.ID, Name: info.Name}, err
 	}, func(ctx context.Context, cmd *cobra.Command, id string) error {

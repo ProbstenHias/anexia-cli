@@ -56,6 +56,7 @@ func TestPrefixIDOperations(t *testing.T) {
 		code         int
 	}{
 		{name: "update just description", args: []string{"update", id, "--description", "office"}, method: http.MethodPut, body: `{"description_customer":"office"}`},
+		{name: "start deletion", input: "yes\n", args: []string{"delete", id}, method: http.MethodDelete},
 		{name: "delete not found", input: "yes\n", args: []string{"delete", id}, method: http.MethodDelete, code: errmap.ExitNotFound},
 		{name: "decline delete", input: "no\n", args: []string{"delete", id}, method: http.MethodGet, code: errmap.ExitCanceled},
 		{name: "wait for active", args: []string{"create", "--location", id, "--size", "29", "--ip-version", "4", "--type", "private", "--new-vlan", "--wait"}, method: http.MethodGet},
@@ -69,6 +70,8 @@ func TestPrefixIDOperations(t *testing.T) {
 				switch r.Method {
 				case http.MethodPost:
 					assert.Equal(t, "/api/ipam/v1/prefix.json", r.URL.Path)
+					_, _ = io.WriteString(w, `{"identifier":"`+id+`","name":"newPrefixV4-144752/29"}`)
+					return
 				case http.MethodPut:
 					data, err := io.ReadAll(r.Body)
 					assert.NoError(t, err)
@@ -78,14 +81,16 @@ func TestPrefixIDOperations(t *testing.T) {
 					assert.Equal(t, path, r.URL.Path)
 				}
 				if r.Method == http.MethodDelete {
-					w.WriteHeader(http.StatusNotFound)
+					if tt.code == errmap.ExitNotFound {
+						w.WriteHeader(http.StatusNotFound)
+					}
 					return
 				}
 				_, _ = io.WriteString(w, object)
 			}))
 			defer srv.Close()
 			args := append([]string{"prefix", "--token", "tok", "--api-base-url", srv.URL}, tt.args...)
-			_, notices, err := runWithInput(t, tt.input, args...)
+			out, notices, err := runWithInput(t, tt.input, append(args, "-o", "json")...)
 			require.Equal(t, tt.code, errmap.ExitCode(err), "%v", err)
 			close(seen)
 			var methods []string
@@ -94,10 +99,15 @@ func TestPrefixIDOperations(t *testing.T) {
 			}
 			switch tt.args[0] {
 			case "create":
+				require.Contains(t, out, `"name": "10.0.0.0/24"`)
+				require.Contains(t, out, `"status": "Active"`)
 				require.Equal(t, []string{http.MethodPost, http.MethodGet}, methods)
 			case "delete":
 				require.Contains(t, notices, `"10.0.0.0/24" (`+id+`)`)
 				if tt.method == http.MethodDelete {
+					if tt.code == 0 {
+						require.Contains(t, notices, "started deletion of prefix")
+					}
 					require.Equal(t, []string{http.MethodGet, http.MethodDelete}, methods)
 					return
 				}
