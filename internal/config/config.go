@@ -173,7 +173,7 @@ func validateKeys(k *koanf.Koanf, path string) error {
 	}
 
 	for key := range k.All() {
-		top := strings.SplitN(key, ".", 2)[0]
+		top, _, _ := strings.Cut(key, ".")
 		if _, ok := known[top]; !ok {
 			return fmt.Errorf("reading config %s: %w", path, unknownKeyError(top))
 		}

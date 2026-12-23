@@ -4,15 +4,16 @@
 
 ## Layout
 
-- `main.go` starts the CLI. `internal/cli` registers commands and holds their tests.
-- `internal/resource` holds shared resource command logic. `internal/anx` and `internal/config` handle API access and settings.
+- `main.go` starts the CLI. Keep commands in `internal/cli`, one file per area, with tests beside them.
+- `internal/command` holds the shared command helpers. `internal/resource` is the old registry being phased out.
+- `internal/anx` and `internal/config` handle API access and settings.
 - `internal/output`, `internal/confirm`, and `internal/errmap` handle output, confirmation, and exit codes.
 
 ## Add a command
 
-1. Read the contract and follow the VLAN command in `internal/cli/network.go` for resource registration. Use a singular noun with a plural alias and the standard verbs the client supports. A bare noun or group prints help.
+1. Read the contract and follow `internal/cli/location.go` and the VLAN commands in `internal/cli/network.go`. Use a singular noun with a plural alias and the standard verbs the client supports. A bare noun or group prints help.
 2. Use `github.com/anexia/go-anxsdk` by default. If it lacks an operation the CLI offers for a resource, use `go.anx.io/go-anxcloud` for that whole resource. Do not mix clients for one resource. Validate and escape identifiers before passing them to the new SDK, and route both clients' errors through `internal/errmap`.
-3. Use the shared patterns for name or ID lookup, pagination, output, and confirmation. Keep update payloads limited to fields the user changed unless the API requires the whole object.
+3. Use `command.List`, `Get`, `Create`, `Update`, and `Delete` for standard verbs. Use `Walk` for pagination, `Resolve` for name or ID lookup, and `PathID` for SDK path IDs. Use `Required` for required flags, `RequireChanges` for updates, `WaitFlags` and `Poll` for asynchronous operations, and `ReadInput` for file or stdin input. Keep update payloads limited to fields the user changed unless the API requires the whole object.
 4. Exercise the real command tree with `net/http/httptest` and fake credentials. Cover the relevant success and error paths. The command-tree conformance tests check shared rules.
 
 ## Checks and limits

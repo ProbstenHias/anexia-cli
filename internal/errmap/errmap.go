@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"slices"
 	"sort"
 	"strings"
 
@@ -103,8 +104,7 @@ func IsNotFound(err error) bool {
 // api.IsRateLimitError only type-switches on the error it is handed, so it
 // misses the wrapped errors commands actually return.
 func isRateLimited(err error) bool {
-	var rateLimit api.RateLimitError
-	if errors.As(err, &rateLimit) {
+	if _, ok := errors.AsType[api.RateLimitError](err); ok {
 		return true
 	}
 
@@ -211,21 +211,20 @@ func Detail(err error) string {
 	}
 	text := err.Error()
 
-	engineErrors := responseErrors(err)
-	for i := len(engineErrors) - 1; i >= 0; i-- {
-		text = replaceLast(text, engineErrors[i].Error(), engineMessage(engineErrors[i]))
+	for _, engineErr := range slices.Backward(responseErrors(err)) {
+		text = replaceLast(text, engineErr.Error(), engineMessage(engineErr))
 	}
 
 	return text
 }
 
 func replaceLast(text, old, replacement string) string {
-	i := strings.LastIndex(text, old)
-	if i < 0 {
+	before, after, ok := strings.CutLast(text, old)
+	if !ok {
 		return text
 	}
 
-	return text[:i] + replacement + text[i+len(old):]
+	return before + replacement + after
 }
 
 // maxErrorDepth bounds the error tree walk, which joined errors make branch
