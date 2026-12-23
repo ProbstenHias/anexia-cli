@@ -17,11 +17,18 @@ updates:
     commit-message:
       prefix: chore
       include: scope
+    # Gives a compromised release time to be noticed before it is merged unreviewed.
+    cooldown:
+      default-days: 7
     groups:
-      # Patch and minor bumps are reviewed as one pull request; majors stay
-      # separate so a breaking change is never hidden among routine updates.
-      go-minor-and-patch:
+      # dependabot-auto-merge.yml merges this group without review. Major updates and
+      # the Anexia SDKs, which the tests only run against fake servers, get their own
+      # pull request.
+      auto-merge:
         update-types: [minor, patch]
+        exclude-patterns:
+          - github.com/anexia/go-anxsdk*
+          - go.anx.io/go-anxcloud*
 
   - package-ecosystem: github-actions
     directory: /
