@@ -1,0 +1,201 @@
+package cli
+
+import (
+	"context"
+	"fmt"
+	"strings"
+
+	"github.com/spf13/cobra"
+	corev1 "go.anx.io/go-anxcloud/pkg/apis/core/v1"
+	vspherev1 "go.anx.io/go-anxcloud/pkg/apis/vsphere/v1"
+	cpuperformancetypes "go.anx.io/go-anxcloud/pkg/vsphere/provisioning/cpuperformancetypes"
+	"go.anx.io/go-anxcloud/pkg/vsphere/provisioning/ips"
+	"go.anx.io/go-anxcloud/pkg/vsphere/provisioning/nictype"
+
+	"github.com/ProbstenHias/anexia-cli/internal/command"
+	"github.com/ProbstenHias/anexia-cli/internal/errmap"
+	"github.com/ProbstenHias/anexia-cli/internal/resource"
+)
+
+func vmLocationPath(ctx context.Context, cmd *cobra.Command, opts *globalOptions, location string) (string, error) {
+	if strings.TrimSpace(location) == "" {
+		return "", errmap.Usagef("--location must not be empty")
+	}
+	sdk, err := opts.SDK(cmd.Flags())
+	if err != nil {
+		return "", err
+	}
+	id, err := command.VSphereLocation(ctx, cmd.ErrOrStderr(), sdk, location)
+	if err != nil {
+		return "", err
+	}
+	return command.PathID("location", id)
+}
+
+func listVMTemplates(ctx context.Context, cmd *cobra.Command, opts *globalOptions, location, templateType string, limit int) ([]vspherev1.Template, error) {
+	if templateType != string(vspherev1.TypeTemplate) && templateType != string(vspherev1.TypeFromScratch) {
+		return nil, errmap.Usagef("--type must be templates or from_scratch")
+	}
+	id, err := vmLocationPath(ctx, cmd, opts, location)
+	if err != nil {
+		return nil, err
+	}
+	return listVMTemplatesAt(ctx, cmd, opts, id, vspherev1.TemplateType(templateType), limit)
+}
+
+func listVMTemplatesAt(ctx context.Context, cmd *cobra.Command, opts *globalOptions, path string, kind vspherev1.TemplateType, limit int) ([]vspherev1.Template, error) {
+	a, err := opts.API(cmd.Flags())
+	if err != nil {
+		return nil, err
+	}
+	filter := &vspherev1.Template{Location: corev1.Location{Identifier: path}, Type: kind}
+	return command.Walk(ctx, cmd.ErrOrStderr(), limit, command.LegacyPage[vspherev1.Template](a, filter))
+}
+
+func newVMTemplate(opts *globalOptions) *cobra.Command {
+	columns := []resource.Column[vspherev1.Template]{
+		{Name: "name", Value: func(t *vspherev1.Template) string { return t.Name }},
+		{Name: "build", Value: func(t *vspherev1.Template) string { return t.Build }},
+		{Name: "bit", Value: func(t *vspherev1.Template) string { return t.Bit }},
+		{Name: "identifier", Value: func(t *vspherev1.Template) string { return t.Identifier }},
+	}
+	var listLocation, listType, getLocation, getType, build string
+	list := command.List(opts, "templates", columns, func(ctx context.Context, cmd *cobra.Command, limit int) ([]vspherev1.Template, error) {
+		return listVMTemplates(ctx, cmd, opts, listLocation, listType, limit)
+	})
+	get := command.Get(opts, "template", columns, func(ctx context.Context, cmd *cobra.Command, input string) (vspherev1.Template, error) {
+		if strings.TrimSpace(input) == "" || (cmd.Flags().Changed("build") && strings.TrimSpace(build) == "") {
+			return vspherev1.Template{}, errmap.Usagef("template name or identifier and --build must not be empty")
+		}
+		items, err := listVMTemplates(ctx, cmd, opts, getLocation, getType, 0)
+		if err != nil {
+			return vspherev1.Template{}, err
+		}
+		return selectVMTemplate(input, build, items)
+	})
+	for _, entry := range []struct {
+		cmd                    *cobra.Command
+		location, templateType *string
+	}{{list, &listLocation, &listType}, {get, &getLocation, &getType}} {
+		entry.cmd.Flags().StringVar(entry.location, "location", "", "vSphere location code, name or ID")
+		entry.cmd.Flags().StringVar(entry.templateType, "type", string(vspherev1.TypeTemplate), "templates or from_scratch")
+		command.Required(entry.cmd, "location")
+	}
+	get.Flags().StringVar(&build, "build", "", "template build (newest by default)")
+	return resource.Noun("template", "templates", "Browse VM templates", list, get)
+}
+
+func selectVMTemplate(input, build string, items []vspherev1.Template) (vspherev1.Template, error) {
+	var matches []vspherev1.Template
+	newest := -1
+	latest := build == "" || strings.EqualFold(build, vspherev1.LatestTemplateBuild)
+	for i := range items {
+		item := &items[i]
+		if strings.EqualFold(item.Identifier, input) && (latest || strings.EqualFold(item.Build, build)) {
+			return *item, nil
+		}
+		if !strings.EqualFold(item.Name, input) {
+			continue
+		}
+		if !latest {
+			if strings.EqualFold(item.Build, build) {
+				matches = append(matches, *item)
+			}
+			continue
+		}
+		number, err := item.BuildNumber()
+		if err == nil && number > newest {
+			newest = number
+			matches = matches[:0]
+		}
+		if (err == nil && number == newest) || (err != nil && newest == -1) {
+			matches = append(matches, *item)
+		}
+	}
+	switch len(matches) {
+	case 0:
+		return vspherev1.Template{}, vspherev1.ErrTemplateNotFound
+	case 1:
+		return matches[0], nil
+	default:
+		var candidates []string
+		for i := range matches {
+			item := &matches[i]
+			candidates = append(candidates, (command.Identity{ID: item.Identifier, Name: item.Name}).String())
+		}
+		return vspherev1.Template{}, errmap.Usagef("template %q matches %s; use an identifier", input, strings.Join(candidates, ", "))
+	}
+}
+
+func newVMCPUType(opts *globalOptions) *cobra.Command {
+	columns := []resource.Column[cpuperformancetypes.CPUPerformanceType]{
+		{Name: "type", Value: func(t *cpuperformancetypes.CPUPerformanceType) string { return t.ID }},
+		{Name: "prioritization", Value: func(t *cpuperformancetypes.CPUPerformanceType) string { return t.Prioritization }},
+		{Name: "limit", Value: func(t *cpuperformancetypes.CPUPerformanceType) string { return fmt.Sprintf("%g %s", t.Limit, t.Unit) }},
+	}
+	list := command.List(opts, "CPU types", columns, func(ctx context.Context, cmd *cobra.Command, limit int) ([]cpuperformancetypes.CPUPerformanceType, error) {
+		c, err := opts.Client(cmd.Flags())
+		if err != nil {
+			return nil, err
+		}
+		items, err := cpuperformancetypes.NewAPI(c).List(ctx)
+		return limitVMReferences(items, limit), err
+	})
+	return resource.Noun("cpu-type", "cpu-types", "Browse VM CPU types", list)
+}
+
+func newVMNICType(opts *globalOptions) *cobra.Command {
+	columns := []resource.Column[string]{{Name: "type", Value: func(t *string) string { return *t }}}
+	list := command.List(opts, "NIC types", columns, func(ctx context.Context, cmd *cobra.Command, limit int) ([]string, error) {
+		c, err := opts.Client(cmd.Flags())
+		if err != nil {
+			return nil, err
+		}
+		items, err := nictype.NewAPI(c).List(ctx)
+		return limitVMReferences(items, limit), err
+	})
+	return resource.Noun("nic-type", "nic-types", "Browse VM NIC types", list)
+}
+
+func newVMFreeIP(opts *globalOptions) *cobra.Command {
+	var location, vlan string
+	columns := []resource.Column[ips.IP]{
+		{Name: "address", Value: func(ip *ips.IP) string { return ip.Text }},
+		{Name: "prefix", Value: func(ip *ips.IP) string { return ip.Prefix }},
+		{Name: "identifier", Value: func(ip *ips.IP) string { return ip.Identifier }},
+	}
+	list := command.List(opts, "free IPs", columns, func(ctx context.Context, cmd *cobra.Command, limit int) ([]ips.IP, error) {
+		if strings.TrimSpace(vlan) == "" {
+			return nil, errmap.Usagef("--vlan must not be empty")
+		}
+		loc, err := vmLocationPath(ctx, cmd, opts, location)
+		if err != nil {
+			return nil, err
+		}
+		sdk, err := opts.SDK(cmd.Flags())
+		if err != nil {
+			return nil, err
+		}
+		vid, err := vlanPath(ctx, cmd, sdk.V1().Vlans(), vlan)
+		if err != nil {
+			return nil, err
+		}
+		c, err := opts.Client(cmd.Flags())
+		if err != nil {
+			return nil, err
+		}
+		items, err := ips.NewAPI(c).GetFree(ctx, loc, vid)
+		return limitVMReferences(items, limit), err
+	})
+	list.Flags().StringVar(&location, "location", "", "vSphere location code, name or ID")
+	list.Flags().StringVar(&vlan, "vlan", "", "VLAN name or ID")
+	command.Required(list, "location", "vlan")
+	return resource.Noun("free-ip", "free-ips", "Browse available VM IP addresses", list)
+}
+
+func limitVMReferences[T any](items []T, limit int) []T {
+	if limit > 0 && len(items) > limit {
+		return items[:limit]
+	}
+	return items
+}
