@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.8.0](https://github.com/ProbstenHias/anexia-cli/compare/v0.7.0...v0.8.0) (2026-12-23)
+
+
+### Features
+
+* **kubernetes:** add cluster update to change the version ([#33](https://github.com/ProbstenHias/anexia-cli/issues/33)) ([984c632](https://github.com/ProbstenHias/anexia-cli/commit/984c632b2fb5eb24c19ae1688f45b79464e1cd86))
+* **vsphere:** add availability-zone list with CPU and disk categories ([#27](https://github.com/ProbstenHias/anexia-cli/issues/27)) ([5a1755d](https://github.com/ProbstenHias/anexia-cli/commit/5a1755dddbdc37e11dd835550620a50ae5529786))
+
+
+### Bug Fixes
+
+* **kubernetes:** make cluster update start the upgrade ([#34](https://github.com/ProbstenHias/anexia-cli/issues/34)) ([207e479](https://github.com/ProbstenHias/anexia-cli/commit/207e479c15335dba612d532047e311ddc8f32580))
+
 ## [0.7.0](https://github.com/ProbstenHias/anexia-cli/compare/v0.6.0...v0.7.0) (2026-10-27)
 
 
