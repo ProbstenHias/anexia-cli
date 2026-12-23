@@ -28,15 +28,15 @@ func newK8sCommand(opts *globalOptions) *cobra.Command {
 // settings unset so the Engine can apply its own defaults.
 func clusterCreateFlags(flags *pflag.FlagSet) func(*kubernetesv1.Cluster) error {
 	name := flags.String("name", "", "cluster name")
-	location := flags.String("location", "", "location identifier where the cluster is created")
+	location := flags.String("location", "", "location name, code, or identifier where the cluster is created")
 	version := flags.String("version", "", "Kubernetes version, empty uses the Engine default")
 	needsServiceVMs := flags.Bool("needs-service-vms", false, "create Service VMs")
 	natGateways := flags.Bool("enable-nat-gateways", false, "enable NAT gateways")
 	lbaas := flags.Bool("enable-lbaas", false, "enable LBaaS")
 	autoscaling := flags.Bool("enable-autoscaling", false, "enable autoscaling")
-	internalPrefix := flags.String("internal-ipv4-prefix", "", "existing prefix identifier; turns off automatic management of this prefix")
-	externalPrefix := flags.String("external-ipv4-prefix", "", "existing prefix identifier; turns off automatic management of this prefix")
-	externalIPv6Prefix := flags.String("external-ipv6-prefix", "", "existing prefix identifier; turns off automatic management of this prefix")
+	internalPrefix := flags.String("internal-ipv4-prefix", "", "existing prefix CIDR or identifier; turns off automatic management of this prefix")
+	externalPrefix := flags.String("external-ipv4-prefix", "", "existing prefix CIDR or identifier; turns off automatic management of this prefix")
+	externalIPv6Prefix := flags.String("external-ipv6-prefix", "", "existing prefix CIDR or identifier; turns off automatic management of this prefix")
 	allowlist := flags.String("api-server-allowlist", "", "space-separated CIDRs allowed to access the API server")
 
 	return func(cluster *kubernetesv1.Cluster) error {
@@ -63,15 +63,15 @@ func clusterCreateFlags(flags *pflag.FlagSet) func(*kubernetesv1.Cluster) error 
 		if flags.Changed("enable-autoscaling") {
 			cluster.EnableAutoscaling = pointer.Bool(*autoscaling)
 		}
-		if *internalPrefix != "" {
+		if flags.Changed("internal-ipv4-prefix") {
 			cluster.InternalIPv4Prefix = &common.PartialResource{Identifier: *internalPrefix}
 			cluster.ManageInternalIPv4Prefix = pointer.Bool(false)
 		}
-		if *externalPrefix != "" {
+		if flags.Changed("external-ipv4-prefix") {
 			cluster.ExternalIPv4Prefix = &common.PartialResource{Identifier: *externalPrefix}
 			cluster.ManageExternalIPv4Prefix = pointer.Bool(false)
 		}
-		if *externalIPv6Prefix != "" {
+		if flags.Changed("external-ipv6-prefix") {
 			cluster.ExternalIPv6Prefix = &common.PartialResource{Identifier: *externalIPv6Prefix}
 			cluster.ManageExternalIPv6Prefix = pointer.Bool(false)
 		}

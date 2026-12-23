@@ -30,8 +30,16 @@ func (*k8sPatch) FilterAPIRequest(_ context.Context, r *http.Request) (*http.Req
 }
 
 func newK8sClusterSettings(opts *globalOptions, columns []resource.Column[k8sv1.Cluster]) *cobra.Command {
-	texts := map[string]string{"name": "name", "api-server-allowlist": "apiserver_allowlist", "maintenance-window-start": "maintenance_window_start_time", "maintenance-window-duration": "maintenance_window_duration"}
-	bools := map[string]string{"enable-autoscaling": "autoscaling", "enable-persistent-storage": "enable_persistent_storage"}
+	texts := map[string]k8sSetting{
+		"name":                        {"name", "new cluster name"},
+		"api-server-allowlist":        {"apiserver_allowlist", "space-separated CIDRs allowed to reach the API server; empty removes restrictions"},
+		"maintenance-window-start":    {"maintenance_window_start_time", "start of the maintenance window as Engine text; use the format shown in the Engine"},
+		"maintenance-window-duration": {"maintenance_window_duration", "length of the maintenance window as Engine text; use the format shown in the Engine"},
+	}
+	bools := map[string]k8sSetting{
+		"enable-autoscaling":        {"autoscaling", "allow node pools configured for autoscaling to change size"},
+		"enable-persistent-storage": {"enable_persistent_storage", "enable persistent storage for cluster workloads"},
+	}
 	update := command.Update(opts, "cluster", columns, func(ctx context.Context, cmd *cobra.Command, input string) (k8sv1.Cluster, error) {
 		fields, err := k8sChanged(cmd, texts, bools)
 		if err != nil {
@@ -67,46 +75,69 @@ func newK8sClusterSettings(opts *globalOptions, columns []resource.Column[k8sv1.
 	return update
 }
 
-func k8sSettingFlags(cmd *cobra.Command, texts, bools map[string]string) {
-	for flag := range texts {
-		cmd.Flags().String(flag, "", strings.ReplaceAll(flag, "-", " "))
+type k8sSetting struct{ field, help string }
+
+func k8sSettingFlags(cmd *cobra.Command, texts, bools map[string]k8sSetting) {
+	for flag, setting := range texts {
+		cmd.Flags().String(flag, "", setting.help)
 	}
-	for flag := range bools {
-		cmd.Flags().Bool(flag, false, strings.ReplaceAll(flag, "-", " "))
+	for flag, setting := range bools {
+		cmd.Flags().Bool(flag, false, setting.help)
 	}
 }
 
-func k8sChanged(cmd *cobra.Command, texts, bools map[string]string) (map[string]any, error) {
+func k8sChanged(cmd *cobra.Command, texts, bools map[string]k8sSetting) (map[string]any, error) {
 	fields := make(map[string]any)
-	for flag, field := range texts {
+	for flag, setting := range texts {
 		if cmd.Flags().Changed(flag) {
 			v, err := cmd.Flags().GetString(flag)
 			if err != nil {
 				return nil, err
 			}
-			fields[field] = &v
+			fields[setting.field] = &v
 		}
 	}
-	for flag, field := range bools {
+	for flag, setting := range bools {
 		if cmd.Flags().Changed(flag) {
 			v, err := cmd.Flags().GetBool(flag)
 			if err != nil {
 				return nil, err
 			}
-			fields[field] = &v
+			fields[setting.field] = &v
 		}
 	}
 	return fields, nil
 }
 
 func newK8sNodePoolUpdate(opts *globalOptions, columns []resource.Column[k8sv1.NodePool]) *cobra.Command {
-	texts := map[string]string{
-		"name": "name", "sync-source": "syncsource", "cpu-performance-type": "cpu_performance_type", "operating-system": "operating_system", "disk-performance-type": "disk_performance_type",
-		"dns-ipv4-primary": "dns_v4_1", "dns-ipv4-secondary": "dns_v4_2", "dns-ipv6-primary": "dns_v6_1", "dns-ipv6-secondary": "dns_v6_2",
-		"taints": "taints", "labels": "labels", "annotations": "annotations", "ssh-public-keys": "sshpubkeys",
+	texts := map[string]k8sSetting{
+		"name":                  {"name", "new node pool name"},
+		"sync-source":           {"syncsource", "which system manages the node pool configuration: engine or cluster"},
+		"cpu-performance-type":  {"cpu_performance_type", "CPU tier: best-effort, standard, enterprise, performance, or performance-plus"},
+		"operating-system":      {"operating_system", "operating system for nodes (Flatcar Linux)"},
+		"disk-performance-type": {"disk_performance_type", "boot disk tier: STD1 through STD5 or ENT1 through ENT6"},
+		"dns-ipv4-primary":      {"dns_v4_1", "primary DNS server IPv4 address"},
+		"dns-ipv4-secondary":    {"dns_v4_2", "secondary DNS server IPv4 address"},
+		"dns-ipv6-primary":      {"dns_v6_1", "primary DNS server IPv6 address"},
+		"dns-ipv6-secondary":    {"dns_v6_2", "secondary DNS server IPv6 address"},
+		"taints":                {"taints", "Kubernetes taints that control which workloads may run on these nodes"},
+		"labels":                {"labels", "Kubernetes labels to attach to nodes for selection and scheduling"},
+		"annotations":           {"annotations", "Kubernetes annotations to attach to nodes"},
+		"ssh-public-keys":       {"sshpubkeys", "SSH public keys allowed to log in to nodes"},
 	}
-	bools := map[string]string{"autoscaler-enabled": "autoscaler_enabled", "dns-override-ipv4": "dns_override_ipv4", "dns-override-ipv6": "dns_override_ipv6"}
-	numbers := map[string]string{"replicas": "replicas", "cpus": "cpus", "memory": "memory", "disk": "disk_size", "autoscaler-min-nodes": "autoscaler_min_nodes", "autoscaler-max-nodes": "autoscaler_max_nodes"}
+	bools := map[string]k8sSetting{
+		"autoscaler-enabled": {"autoscaler_enabled", "let the Kubernetes autoscaler change the node count"},
+		"dns-override-ipv4":  {"dns_override_ipv4", "use the configured IPv4 DNS servers instead of defaults"},
+		"dns-override-ipv6":  {"dns_override_ipv6", "use the configured IPv6 DNS servers instead of defaults"},
+	}
+	numbers := map[string]k8sSetting{
+		"replicas":             {"replicas", "desired number of nodes"},
+		"cpus":                 {"cpus", "CPU cores per node (1 to 16)"},
+		"memory":               {"memory", "RAM per node in GiB (2 to 64)"},
+		"disk":                 {"disk_size", "boot disk size per node in GiB (20 to 1600)"},
+		"autoscaler-min-nodes": {"autoscaler_min_nodes", "minimum node count when autoscaling"},
+		"autoscaler-max-nodes": {"autoscaler_max_nodes", "maximum node count when autoscaling"},
+	}
 	update := command.Update(opts, "node pool", columns, func(ctx context.Context, cmd *cobra.Command, input string) (k8sv1.NodePool, error) {
 		var p k8sv1.NodePool
 		fields, err := k8sChanged(cmd, texts, bools)
@@ -116,7 +147,7 @@ func newK8sNodePoolUpdate(opts *globalOptions, columns []resource.Column[k8sv1.N
 		if name, ok := fields["name"].(*string); ok && strings.TrimSpace(*name) == "" {
 			return p, errmap.Usagef("--name must not be empty")
 		}
-		for flag, field := range numbers {
+		for flag, setting := range numbers {
 			if !cmd.Flags().Changed(flag) {
 				continue
 			}
@@ -140,7 +171,7 @@ func newK8sNodePoolUpdate(opts *globalOptions, columns []resource.Column[k8sv1.N
 				}
 				v *= gibibyte
 			}
-			fields[field] = &v
+			fields[setting.field] = &v
 		}
 		if len(fields) == 0 {
 			return p, errmap.Usagef("nothing to update")
@@ -164,12 +195,8 @@ func newK8sNodePoolUpdate(opts *globalOptions, columns []resource.Column[k8sv1.N
 		return p, err
 	})
 	k8sSettingFlags(update, texts, bools)
-	for flag := range numbers {
-		help := strings.ReplaceAll(flag, "-", " ")
-		if flag == "memory" || flag == "disk" {
-			help += " in GiB per node"
-		}
-		update.Flags().Uint64(flag, 0, help)
+	for flag, setting := range numbers {
+		update.Flags().Uint64(flag, 0, setting.help)
 	}
 	return update
 }

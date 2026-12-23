@@ -3,7 +3,6 @@ package cli
 import (
 	"context"
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -62,6 +61,9 @@ func newKubernetesClusterCommand(opts *globalOptions) *cobra.Command {
 			return c, err
 		}
 		c.Location = corev1.Location{Identifier: id}
+		if err := k8sResolvePrefixes(ctx, cmd, sdk.V1().Ipam().Prefixes(), &c); err != nil {
+			return c, err
+		}
 		a, err := opts.API(cmd.Flags())
 		if err != nil {
 			return c, err
@@ -69,8 +71,9 @@ func newKubernetesClusterCommand(opts *globalOptions) *cobra.Command {
 		if err := a.Create(ctx, &c); err != nil {
 			return c, err
 		}
+		createdID := c.Identifier
 		if err := k8sWait(cmd, "cluster creation", func(poll context.Context) (bool, error) {
-			current := k8sv1.Cluster{Identifier: c.Identifier}
+			current := k8sv1.Cluster{Identifier: createdID}
 			if err := a.Get(poll, &current); err != nil {
 				return false, err
 			}
@@ -80,7 +83,7 @@ func newKubernetesClusterCommand(opts *globalOptions) *cobra.Command {
 			}
 			return c.StateOK(), nil
 		}); err != nil {
-			return c, err
+			return c, fmt.Errorf("cluster was created with ID %s, but readiness could not be confirmed: %w", createdID, err)
 		}
 		c.KubeConfig = nil
 		return c, nil
@@ -92,9 +95,6 @@ func newKubernetesClusterCommand(opts *globalOptions) *cobra.Command {
 		c, err := read(ctx, cmd, input)
 		return command.Identity{ID: c.Identifier, Name: c.Name}, err
 	}, func(ctx context.Context, cmd *cobra.Command, id string) error {
-		if err := k8sValidateWait(cmd); err != nil {
-			return err
-		}
 		a, err := opts.API(cmd.Flags())
 		if err != nil {
 			return err
@@ -115,6 +115,7 @@ func newKubernetesClusterCommand(opts *globalOptions) *cobra.Command {
 		})
 	})
 	command.WaitFlags(remove)
+	remove.PreRunE = func(cmd *cobra.Command, _ []string) error { return k8sValidateWait(cmd) }
 	return resource.Noun("cluster", "clusters", "Work with Kubernetes clusters", list, get, create, remove, newKubernetesClusterUpgradeCommand(opts), newK8sClusterSettings(opts, columns))
 }
 
@@ -135,7 +136,8 @@ func k8sClusterID(ctx context.Context, cmd *cobra.Command, a api.API, input stri
 	return command.Resolve(ctx, "cluster", input, func(ctx context.Context) ([]command.Identity, error) {
 		items, err := command.Walk(ctx, cmd.ErrOrStderr(), 0, command.LegacyPage[k8sv1.Cluster](a, &k8sv1.Cluster{}))
 		identities := make([]command.Identity, 0, len(items))
-		for _, c := range items {
+		for i := range items {
+			c := &items[i]
 			identities = append(identities, command.Identity{ID: c.Identifier, Name: c.Name})
 		}
 		return identities, err
@@ -167,11 +169,4 @@ func k8sWait(cmd *cobra.Command, what string, check func(context.Context) (bool,
 		return err
 	}
 	return command.Poll(cmd.Context(), cmd.ErrOrStderr(), what, timeout, 5*time.Second, check)
-}
-
-func k8sRequiredReference(value, flag string) error {
-	if strings.TrimSpace(value) == "" {
-		return errmap.Usagef("--%s needs a name or identifier", flag)
-	}
-	return nil
 }
