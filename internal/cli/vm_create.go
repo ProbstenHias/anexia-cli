@@ -307,7 +307,7 @@ func provisionVM(cmd *cobra.Command, opts *globalOptions, c client.Client, def *
 	result, err := vm.NewAPI(c).Provision(ctx, *def, true)
 	cancel()
 	if err != nil {
-		return vmCreateResult{}, vmProvisionError{"provisioning request failed; Engine details withheld", err}
+		return vmCreateResult{}, vmProvisionError{"provisioning request failed; the VM may still be created, check 'anexia vm list' before retrying; Engine details withheld", err}
 	}
 	task, err := command.PathID("provisioning task", result.Identifier)
 	if err != nil || (def.Password != "" && strings.Contains(result.Identifier, def.Password)) {
