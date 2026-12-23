@@ -1,12 +1,16 @@
 package cli_test
 
 import (
+	"io"
 	"net/http"
 	"net/http/httptest"
-
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+
 	"github.com/stretchr/testify/require"
+
+	"github.com/ProbstenHias/anexia-cli/internal/errmap"
 )
 
 func TestPrefixLookupUsesCIDRAsSearch(t *testing.T) {
@@ -29,4 +33,78 @@ func TestPrefixLookupUsesCIDRAsSearch(t *testing.T) {
 	out, _, err := run(t, "prefix", "get", "10.0.0.0/24", "--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Contains(t, out, "p-1")
+}
+
+func TestPrefixCreateSize(t *testing.T) {
+	isolate(t)
+	const id = "0123456789abcdef0123456789abcdef"
+	srv, last := server(t, http.StatusOK, `{"identifier":"`+id+`"}`)
+	_, _, err := run(t, "prefix", "create", "--location", id, "--size", "/29", "--ip-version", "4", "--type", "public", "--new-vlan", "--token", "tok", "--api-base-url", srv.URL)
+	require.NoError(t, err)
+	require.Equal(t, http.MethodPost, last.method)
+	require.JSONEq(t, `{"location":"`+id+`","version":4,"type":0,"netmask":29,"new_vlan":true,"create_empty":false}`, last.body)
+}
+
+func TestPrefixIDOperations(t *testing.T) {
+	const id = "0123456789abcdef0123456789abcdef"
+	const path = "/api/ipam/v1/prefix.json/" + id
+	const object = `{"identifier":"` + id + `","name":"10.0.0.0/24","status":"Active"}`
+	for _, tt := range []struct {
+		name, input  string
+		args         []string
+		method, body string
+		code         int
+	}{
+		{name: "update just description", args: []string{"update", id, "--description", "office"}, method: http.MethodPut, body: `{"description_customer":"office"}`},
+		{name: "delete not found", input: "yes\n", args: []string{"delete", id}, method: http.MethodDelete, code: errmap.ExitNotFound},
+		{name: "decline delete", input: "no\n", args: []string{"delete", id}, method: http.MethodGet, code: errmap.ExitCanceled},
+		{name: "wait for active", args: []string{"create", "--location", id, "--size", "29", "--ip-version", "4", "--type", "private", "--new-vlan", "--wait"}, method: http.MethodGet},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			isolate(t)
+			seen := make(chan string, 3)
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				seen <- r.Method
+				switch r.Method {
+				case http.MethodPost:
+					assert.Equal(t, "/api/ipam/v1/prefix.json", r.URL.Path)
+				case http.MethodPut:
+					data, err := io.ReadAll(r.Body)
+					assert.NoError(t, err)
+					assert.JSONEq(t, tt.body, string(data))
+					assert.Equal(t, path, r.URL.Path)
+				default:
+					assert.Equal(t, path, r.URL.Path)
+				}
+				if r.Method == http.MethodDelete {
+					w.WriteHeader(http.StatusNotFound)
+					return
+				}
+				_, _ = io.WriteString(w, object)
+			}))
+			defer srv.Close()
+			args := append([]string{"prefix", "--token", "tok", "--api-base-url", srv.URL}, tt.args...)
+			_, notices, err := runWithInput(t, tt.input, args...)
+			require.Equal(t, tt.code, errmap.ExitCode(err), "%v", err)
+			close(seen)
+			var methods []string
+			for m := range seen {
+				methods = append(methods, m)
+			}
+			switch tt.args[0] {
+			case "create":
+				require.Equal(t, []string{http.MethodPost, http.MethodGet}, methods)
+			case "delete":
+				require.Contains(t, notices, `"10.0.0.0/24" (`+id+`)`)
+				if tt.method == http.MethodDelete {
+					require.Equal(t, []string{http.MethodGet, http.MethodDelete}, methods)
+					return
+				}
+				require.Equal(t, []string{http.MethodGet}, methods)
+			default:
+				require.Equal(t, []string{tt.method}, methods)
+			}
+		})
+	}
 }
