@@ -1,13 +1,9 @@
 package cli
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
-	"net/http"
 	"net/netip"
 	"net/url"
 	"strconv"
@@ -20,6 +16,7 @@ import (
 	"github.com/spf13/cobra"
 	legacyPrefix "go.anx.io/go-anxcloud/pkg/ipam/prefix"
 
+	"github.com/ProbstenHias/anexia-cli/internal/anx"
 	"github.com/ProbstenHias/anexia-cli/internal/command"
 	"github.com/ProbstenHias/anexia-cli/internal/errmap"
 	"github.com/ProbstenHias/anexia-cli/internal/resource"
@@ -263,7 +260,7 @@ func addressCreate(opts *globalOptions) *cobra.Command {
 		}
 		path, err := command.PathID("address", created.Identifier)
 		if err != nil {
-			return ipam.AddressCreateResponse{}, err
+			return created, &networkCreateWaitError{noun: "address", id: created.Identifier, cause: err}
 		}
 		err = command.Poll(cmd.Context(), cmd.ErrOrStderr(), "address "+created.Identifier, *timeout, time.Second, func(ctx context.Context) (bool, error) {
 			requestCtx, cancel := opts.Context(ctx)
@@ -271,7 +268,10 @@ func addressCreate(opts *globalOptions) *cobra.Command {
 			a, err := api.Get(requestCtx, path)
 			return a.Status == "Inactive", err
 		})
-		return created, err
+		if err != nil {
+			return created, &networkCreateWaitError{noun: "address", id: created.Identifier, cause: err}
+		}
+		return created, nil
 	})
 	flags := cmd.Flags()
 	flags.StringVar(&request.Prefix, "prefix", "", "prefix CIDR or identifier")
@@ -281,7 +281,7 @@ func addressCreate(opts *globalOptions) *cobra.Command {
 	flags.StringVar(&role, "role", "default", "address role")
 	command.Required(cmd, "prefix", "address")
 	wait, timeout = command.WaitFlags(cmd)
-	return cmd
+	return reportNetworkCreateWaitError(cmd, opts)
 }
 
 func addressUpdate(opts *globalOptions) *cobra.Command {
@@ -314,7 +314,7 @@ func addressUpdate(opts *globalOptions) *cobra.Command {
 		if err != nil {
 			return ipam.AddressUpdateResponse{}, err
 		}
-		return updateAddress(ctx, cmd, opts, api, path, body)
+		return anx.UpdateAddress(ctx, api, path, body)
 	})
 	cmd.Flags().StringVar(&description, "description", "", "customer description; empty clears it")
 	cmd.Flags().StringVar(&rdns, "rdns", "", "reverse DNS name; empty clears it")
@@ -405,63 +405,4 @@ func addressReserve(opts *globalOptions) *cobra.Command {
 	flags.StringSliceVar(&ips, "ip", nil, "specific IP addresses to reserve (repeat or comma-separate)")
 	command.Required(cmd, "location", "vlan")
 	return cmd
-}
-
-func updateAddress(ctx context.Context, cmd *cobra.Command, opts *globalOptions, api ipam.AddressAPI, path string, body ipam.AddressUpdateRequest) (ipam.AddressUpdateResponse, error) {
-	fields := map[string]string{}
-	if body.DescriptionCustomer != nil && *body.DescriptionCustomer == "" {
-		fields["description_customer"] = ""
-	}
-	if body.RdnsName != nil && *body.RdnsName == "" {
-		fields["rdns_name"] = ""
-	}
-	if len(fields) > 0 {
-		settings, err := opts.options(cmd.Flags())
-		if err != nil {
-			return ipam.AddressUpdateResponse{}, err
-		}
-		options := []anxsdk.Option{anxsdk.WithAPIKey(settings.Token), anxsdk.WithHTTPClient(&http.Client{
-			Transport:     addressClearTransport{fields: fields},
-			CheckRedirect: func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse },
-		})}
-		if settings.BaseURL != "" {
-			base, err := url.Parse(settings.BaseURL)
-			if err != nil {
-				return ipam.AddressUpdateResponse{}, fmt.Errorf("parsing API base URL: %w", err)
-			}
-			normalized := url.URL{Scheme: base.Scheme, Host: base.Host, Path: strings.TrimRight(base.Path, "/")}
-			options = append(options, anxsdk.WithBaseURL(normalized.String()))
-		}
-		sdk := anxsdk.NewClient(options...)
-		api = sdk.V1().Ipam().Addresses()
-	}
-	return api.Update(ctx, path, body)
-}
-
-type addressClearTransport struct{ fields map[string]string }
-
-// RoundTrip restores empty strings dropped by the SDK JSON encoder.
-func (t addressClearTransport) RoundTrip(req *http.Request) (*http.Response, error) {
-	defer func() { _ = req.Body.Close() }()
-	var body map[string]json.RawMessage
-	if err := json.NewDecoder(req.Body).Decode(&body); err != nil {
-		return nil, fmt.Errorf("decoding address update: %w", err)
-	}
-	for key := range t.fields {
-		body[key] = json.RawMessage(`""`)
-	}
-	data, err := json.Marshal(body)
-	if err != nil {
-		return nil, fmt.Errorf("encoding address update: %w", err)
-	}
-	updated := req.Clone(req.Context())
-	updated.Body = io.NopCloser(bytes.NewReader(data))
-	updated.ContentLength = int64(len(data))
-	updated.GetBody = func() (io.ReadCloser, error) { return io.NopCloser(bytes.NewReader(data)), nil }
-	res, err := http.DefaultTransport.RoundTrip(updated)
-	if err == nil && res.StatusCode >= 300 && res.StatusCode < 400 {
-		_ = res.Body.Close()
-		return nil, fmt.Errorf("address update redirected: %s", res.Status)
-	}
-	return res, err
 }
