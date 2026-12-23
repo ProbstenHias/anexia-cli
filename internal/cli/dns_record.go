@@ -12,18 +12,17 @@ import (
 	"go.anx.io/go-anxcloud/pkg/api/types"
 	clouddnsv1 "go.anx.io/go-anxcloud/pkg/apis/clouddns/v1"
 
+	"github.com/ProbstenHias/anexia-cli/internal/command"
+	"github.com/ProbstenHias/anexia-cli/internal/confirm"
 	"github.com/ProbstenHias/anexia-cli/internal/errmap"
 	"github.com/ProbstenHias/anexia-cli/internal/output"
 	"github.com/ProbstenHias/anexia-cli/internal/resource"
 )
 
 func newDNSRecordCommand(opts *globalOptions) *cobra.Command {
-	cmd := resource.Command(opts, resource.Spec[clouddnsv1.Record, *clouddnsv1.Record]{
-		Noun: "record", Short: "Work with CloudDNS records", Delete: true,
-		Identify: func(r *clouddnsv1.Record, id string) { r.Identifier = id },
-		Scope:    recordZoneFlag, CreatePayload: recordCreateFlags, Columns: recordColumns(),
-	})
-	cmd.AddCommand(newDNSRecordListCommand(opts), newDNSRecordGetCommand(opts), newDNSRecordUpdateCommand(opts))
+	cmd := resource.Group("record", "Work with CloudDNS records")
+	cmd.Aliases = []string{"records"}
+	cmd.AddCommand(newDNSRecordListCommand(opts), newDNSRecordGetCommand(opts), newDNSRecordCreateCommand(opts), newDNSRecordUpdateCommand(opts), newDNSRecordDeleteCommand(opts))
 	return cmd
 }
 
@@ -90,22 +89,6 @@ func newDNSRecordListCommand(opts *globalOptions) *cobra.Command {
 		})
 	}
 	return cmd
-}
-
-func recordZoneFlag(flags *pflag.FlagSet) func(*clouddnsv1.Record) error {
-	zone := flags.String("zone", "", "name of the zone the record belongs to")
-	return func(r *clouddnsv1.Record) error {
-		scope, err := recordZone(*zone)
-		r.ZoneName = scope
-		return err
-	}
-}
-
-func recordZone(zone string) (string, error) {
-	if zone == "" {
-		return "", errmap.Usagef("--zone is required")
-	}
-	return zone, resource.ValidateIdentifier("zone", zone)
 }
 
 func newDNSRecordGetCommand(opts *globalOptions) *cobra.Command {
@@ -182,71 +165,63 @@ func registerRecordFields(flags *pflag.FlagSet) recordFields {
 	}
 }
 
-func recordCreateFlags(flags *pflag.FlagSet) func(*clouddnsv1.Record) error {
-	fields := registerRecordFields(flags)
-
-	return func(r *clouddnsv1.Record) error {
-		// go-anxcloud refuses an empty name outright, because the Engine
-		// spells the domain root "@" rather than leaving the name blank.
-		// Saying so here beats a library error the user cannot act on.
-		if *fields.name == "" {
-			return errmap.Usagef(`--name is required, use "@" for the domain root`)
-		}
-
-		if *fields.recordType == "" {
-			return errmap.Usagef("--type is required")
-		}
-
-		if *fields.rdata == "" {
-			return errmap.Usagef("--rdata is required")
-		}
-
-		if err := checkTTL(*fields.ttl); err != nil {
-			return err
-		}
-
-		r.Name = *fields.name
-		r.Type = *fields.recordType
-		r.RData = unquoteTXT(*fields.recordType, *fields.rdata)
-		r.Region = *fields.region
-		r.TTL = *fields.ttl
-
-		if flags.Changed("comment") {
-			r.Comment = fields.comment
-		}
-
-		return nil
+func newDNSRecordCreateCommand(opts *globalOptions) *cobra.Command {
+	cmd := &cobra.Command{Use: "create <zone> <name> <type> <data>", Short: "Create a record", ValidArgsFunction: cobra.NoFileCompletions,
+		Args: func(_ *cobra.Command, args []string) error {
+			if len(args) != 4 {
+				return errmap.Usagef("specify a zone, name, type and data")
+			}
+			return resource.ValidateIdentifier("zone", args[0])
+		},
 	}
-}
-
-// newDNSRecordUpdateCommand builds "dns record update <id>".
-//
-// This is the one record verb the registry cannot build, because an update
-// there is a Get followed by an Update and go-anxcloud answers a record Get
-// with api.ErrOperationNotSupported. Listing the zone and picking the record
-// out is the only read available, and without a read the user would have to
-// restate every field on every change.
-func newDNSRecordUpdateCommand(opts *globalOptions) *cobra.Command {
-	cmd := &cobra.Command{
-		Use:   "update <id>",
-		Short: "Update a record",
-		Args:  cobra.ExactArgs(1),
-	}
-
 	flags := cmd.Flags()
-	zone := flags.String("zone", "", "name of the zone the record belongs to")
-	fields := registerRecordFields(flags)
-
+	region := flags.String("region", "", "region the record applies to")
+	ttl := flags.Int("ttl", defaultTTL, "time to live in seconds")
+	comment := flags.String("comment", "", "comment stored with the record")
 	cmd.RunE = func(cmd *cobra.Command, args []string) error {
-		if err := resource.ValidateIdentifier("record", args[0]); err != nil {
+		if strings.TrimSpace(args[2]) == "" {
+			return errmap.Usagef("record type cannot be empty")
+		}
+		if args[3] == "" {
+			return errmap.Usagef("record data cannot be empty")
+		}
+		if err := checkTTL(*ttl); err != nil {
 			return err
 		}
-
-		scope, err := recordZone(*zone)
+		kind := strings.ToUpper(args[2])
+		r := clouddnsv1.Record{ZoneName: args[0], Name: recordName(args[1]), Type: kind, RData: unquoteTXT(kind, args[3]), Region: *region, TTL: *ttl}
+		if flags.Changed("comment") {
+			r.Comment = comment
+		}
+		w, err := opts.Writer(cmd.OutOrStdout())
 		if err != nil {
 			return err
 		}
+		a, err := opts.API(flags)
+		if err != nil {
+			return err
+		}
+		ctx, cancel := opts.Context(cmd.Context())
+		defer cancel()
+		if err := a.Create(ctx, &r); err != nil {
+			return opts.Fail(fmt.Errorf("creating record in %q: %w", args[0], err))
+		}
+		return renderRecord(w, &r)
+	}
+	return cmd
+}
 
+func newDNSRecordUpdateCommand(opts *globalOptions) *cobra.Command {
+	cmd := &cobra.Command{
+		Use:   "update <zone> <record-id> | <zone> <name> <type>",
+		Short: "Update a record",
+		Args:  recordSelectorArgs, ValidArgsFunction: cobra.NoFileCompletions,
+	}
+
+	flags := cmd.Flags()
+	fields := registerRecordFields(flags)
+
+	cmd.RunE = func(cmd *cobra.Command, args []string) error {
 		w, err := opts.Writer(cmd.OutOrStdout())
 		if err != nil {
 			return err
@@ -260,23 +235,56 @@ func newDNSRecordUpdateCommand(opts *globalOptions) *cobra.Command {
 		ctx, cancel := opts.Context(cmd.Context())
 		defer cancel()
 
-		found, err := findRecord(ctx, a, scope, args[0])
+		found, err := findRecord(ctx, a, args[0], args[1:]...)
 		if err != nil {
-			return opts.Fail(fmt.Errorf("reading record %q: %w", args[0], err))
+			return opts.Fail(fmt.Errorf("reading record %q in %q: %w", strings.Join(args[1:], " "), args[0], err))
 		}
 
 		if err := applyRecordChanges(flags, fields, found); err != nil {
 			return err
 		}
 
+		found.ZoneName = args[0]
 		if err := a.Update(ctx, found); err != nil {
-			return opts.Fail(fmt.Errorf("updating record %q: %w", args[0], err))
+			return opts.Fail(fmt.Errorf("updating record %q: %w", found.Identifier, err))
 		}
 
 		return renderRecord(w, found)
 	}
 
 	return cmd
+}
+
+func newDNSRecordDeleteCommand(opts *globalOptions) *cobra.Command {
+	return &cobra.Command{Use: "delete <zone> <record-id> | <zone> <name> <type>", Short: "Delete a record", Args: recordSelectorArgs, ValidArgsFunction: cobra.NoFileCompletions,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			a, err := opts.API(cmd.Flags())
+			if err != nil {
+				return err
+			}
+			ctx, cancel := opts.Context(cmd.Context())
+			r, err := findRecord(ctx, a, args[0], args[1:]...)
+			cancel()
+			if err != nil {
+				return opts.Fail(fmt.Errorf("reading record in %q: %w", args[0], err))
+			}
+			item := command.Identity{Name: recordName(r.Name), ID: r.Identifier}
+			if err := resource.ValidateIdentifier("record", item.ID); err != nil {
+				return err
+			}
+			if err := confirm.Prompt(cmd.InOrStdin(), cmd.ErrOrStderr(), fmt.Sprintf("Delete record %s in zone %q?", item, args[0]), opts.AssumeYes()); err != nil {
+				return err
+			}
+			ctx, cancel = opts.Context(cmd.Context())
+			defer cancel()
+			r.ZoneName = args[0]
+			if err := a.Destroy(ctx, r); err != nil {
+				return opts.Fail(fmt.Errorf("deleting record %s: %w", item, err))
+			}
+			_, err = fmt.Fprintf(cmd.ErrOrStderr(), "deleted record %s\n", item)
+			return err
+		},
+	}
 }
 
 // findRecord reads one record out of its zone's listing, which is the only way
@@ -366,8 +374,8 @@ func applyRecordChanges(flags *pflag.FlagSet, fields recordFields, r *clouddnsv1
 	changed := 0
 
 	for name, apply := range map[string]func(){
-		"name":    func() { r.Name = *fields.name },
-		"type":    func() { r.Type = *fields.recordType },
+		"name":    func() { r.Name = recordName(*fields.name) },
+		"type":    func() { r.Type = strings.ToUpper(*fields.recordType) },
 		"rdata":   func() { r.RData = *fields.rdata },
 		"region":  func() { r.Region = *fields.region },
 		"ttl":     func() { r.TTL = *fields.ttl },

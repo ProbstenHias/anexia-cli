@@ -321,7 +321,7 @@ func TestDNSRecordVerbsRequireAZone(t *testing.T) {
 		name string
 		args []string
 	}{
-		{name: "create", args: []string{"dns", "record", "create", "--name", "www", "--type", "A", "--rdata", "10.0.0.1"}},
+		{name: "create", args: []string{"dns", "record", "create", "www", "A", "10.0.0.1"}},
 		{name: "update", args: []string{"dns", "record", "update", "rec-1", "--rdata", "10.0.0.2"}},
 		{name: "delete", args: []string{"dns", "record", "delete", "rec-1"}},
 	} {
@@ -334,7 +334,6 @@ func TestDNSRecordVerbsRequireAZone(t *testing.T) {
 			_, _, err := run(t, args...)
 			require.Error(t, err)
 			require.Equal(t, errmap.ExitUsage, errmap.ExitCode(err))
-			require.Contains(t, errmap.Message(err), "--zone is required")
 			require.Empty(t, sent, "%s: a missing zone must not reach the Engine", tc.name)
 		})
 	}
@@ -383,8 +382,7 @@ func TestDNSRecordCreate(t *testing.T) {
 	isolate(t)
 	srv, last := server(t, http.StatusOK, createdRecordZone)
 
-	stdout, _, err := run(t, "dns", "record", "create", "--zone", "example.com",
-		"--name", "www", "--type", "A", "--rdata", "10.0.0.1", "--ttl", "3600",
+	stdout, _, err := run(t, "dns", "record", "create", "example.com", "www", "A", "10.0.0.1", "--ttl", "3600",
 		"--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Equal(t, http.MethodPost, last.method)
@@ -410,8 +408,7 @@ func TestDNSRecordCreateSendsADefaultTTL(t *testing.T) {
 	isolate(t)
 	srv, last := server(t, http.StatusOK, createdRecordZone)
 
-	_, _, err := run(t, "dns", "record", "create", "--zone", "example.com",
-		"--name", "www", "--type", "A", "--rdata", "10.0.0.1",
+	_, _, err := run(t, "dns", "record", "create", "example.com", "www", "A", "10.0.0.1",
 		"--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 
@@ -431,8 +428,8 @@ func TestDNSRecordWriteRefusesAZeroTTL(t *testing.T) {
 		name string
 		args []string
 	}{
-		{name: "create", args: []string{"dns", "record", "create", "--zone", "example.com", "--name", "www", "--type", "A", "--rdata", "10.0.0.1", "--ttl", "0"}},
-		{name: "update", args: []string{"dns", "record", "update", "rec-1", "--zone", "example.com", "--ttl", "0"}},
+		{name: "create", args: []string{"dns", "record", "create", "example.com", "www", "A", "10.0.0.1", "--ttl", "0"}},
+		{name: "update", args: []string{"dns", "record", "update", "example.com", "rec-1", "--ttl", "0"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var sent []request
@@ -466,8 +463,7 @@ func TestDNSRecordCreateAcceptsQuotedTXTData(t *testing.T) {
 
 	srv, last := server(t, http.StatusOK, created)
 
-	stdout, _, err := run(t, "dns", "record", "create", "--zone", "example.com",
-		"--name", "_acme", "--type", "TXT", "--rdata", `"token"`,
+	stdout, _, err := run(t, "dns", "record", "create", "example.com", "_acme", "TXT", `"token"`,
 		"--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Contains(t, stdout, "rec-t")
@@ -486,12 +482,12 @@ func TestDNSRecordCreateRequiresItsPayload(t *testing.T) {
 		args []string
 		want string
 	}{
-		{name: "no name", args: []string{"--type", "A", "--rdata", "10.0.0.1"}, want: "--name is required"},
-		{name: "no type", args: []string{"--name", "www", "--rdata", "10.0.0.1"}, want: "--type is required"},
-		{name: "no rdata", args: []string{"--name", "www", "--type", "A"}, want: "--rdata is required"},
+		{name: "missing argument", args: []string{"www", "A"}, want: "specify a zone, name, type and data"},
+		{name: "no type", args: []string{"www", "", "10.0.0.1"}, want: "record type cannot be empty"},
+		{name: "no rdata", args: []string{"www", "A", ""}, want: "record data cannot be empty"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			args := append([]string{"dns", "record", "create", "--zone", "example.com"}, tc.args...)
+			args := append([]string{"dns", "record", "create", "example.com"}, tc.args...)
 			args = append(args, "--token", "tok", "--api-base-url", srv.URL)
 
 			_, _, err := run(t, args...)
@@ -512,7 +508,7 @@ func TestDNSRecordUpdateReadsTheZoneFirst(t *testing.T) {
 	var sent []request
 	srv := recordingServer(t, &sent, twoRecords, updatedRecordZone)
 
-	_, _, err := run(t, "dns", "record", "update", "rec-1", "--zone", "example.com",
+	_, _, err := run(t, "dns", "record", "update", "example.com", "rec-1",
 		"--rdata", "10.0.0.9", "--token", "tok", "--api-base-url", srv)
 	require.NoError(t, err)
 	require.Len(t, sent, 2)
@@ -541,7 +537,7 @@ func TestDNSRecordUpdateKeepsTheEscapedZone(t *testing.T) {
 	var sent []request
 	srv := recordingServer(t, &sent, twoRecords, updatedRecordZone)
 
-	_, _, err := run(t, "dns", "record", "update", "rec-1", "--zone", "ex?ample.com",
+	_, _, err := run(t, "dns", "record", "update", "ex?ample.com", "rec-1",
 		"--rdata", "10.0.0.9", "--token", "tok", "--api-base-url", srv)
 	require.NoError(t, err)
 	require.Len(t, sent, 2)
@@ -567,7 +563,7 @@ func TestDNSRecordUpdateLeavesTXTDataAlone(t *testing.T) {
 	var sent []request
 	srv := recordingServer(t, &sent, listed, updated)
 
-	_, _, err := run(t, "dns", "record", "update", "rec-t", "--zone", "example.com",
+	_, _, err := run(t, "dns", "record", "update", "example.com", "rec-t",
 		"--ttl", "900", "--token", "tok", "--api-base-url", srv)
 	require.NoError(t, err)
 	require.Len(t, sent, 2)
@@ -585,7 +581,7 @@ func TestDNSRecordUpdateNotInZoneExitsNotFound(t *testing.T) {
 	var sent []request
 	srv := recordingServer(t, &sent, twoRecords)
 
-	_, _, err := run(t, "dns", "record", "update", "rec-missing", "--zone", "example.com",
+	_, _, err := run(t, "dns", "record", "update", "example.com", "rec-missing",
 		"--rdata", "10.0.0.9", "--token", "tok", "--api-base-url", srv)
 	require.Error(t, err)
 	require.Equal(t, errmap.ExitNotFound, errmap.ExitCode(err))
@@ -602,7 +598,7 @@ func TestDNSRecordUpdateWithNothingChangedIsRejected(t *testing.T) {
 	var sent []request
 	srv := recordingServer(t, &sent, twoRecords)
 
-	_, _, err := run(t, "dns", "record", "update", "rec-1", "--zone", "example.com",
+	_, _, err := run(t, "dns", "record", "update", "example.com", "rec-1",
 		"--token", "tok", "--api-base-url", srv)
 	require.Error(t, err)
 	require.Equal(t, errmap.ExitUsage, errmap.ExitCode(err))
@@ -611,14 +607,16 @@ func TestDNSRecordUpdateWithNothingChangedIsRejected(t *testing.T) {
 
 func TestDNSRecordDeleteConfirms(t *testing.T) {
 	isolate(t)
-	srv, last := server(t, http.StatusOK, `{"identifier":"rec-1","name":"www"}`)
+	var sent []request
+	srv := recordingServer(t, &sent, twoRecords, `{"identifier":"rec-1","name":"www"}`)
 
-	_, stderr, err := runWithInput(t, "y\n", "dns", "record", "delete", "rec-1",
-		"--zone", "example.com", "--token", "tok", "--api-base-url", srv.URL)
+	_, stderr, err := runWithInput(t, "y\n", "dns", "record", "delete", "example.com", "www", "A",
+		"--token", "tok", "--api-base-url", srv)
 	require.NoError(t, err)
-	require.Equal(t, http.MethodDelete, last.method)
-	require.Equal(t, "/api/clouddns/v1/zone.json/example.com/records/rec-1", last.path)
-	require.Contains(t, stderr, "deleted record rec-1")
+	require.Len(t, sent, 2)
+	require.Equal(t, http.MethodDelete, sent[1].method)
+	require.Equal(t, "/api/clouddns/v1/zone.json/example.com/records/rec-1", sent[1].path)
+	require.Contains(t, stderr, `deleted record "www" (rec-1)`)
 }
 
 func TestDNSZoneImportSendsTheFile(t *testing.T) {
