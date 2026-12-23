@@ -25,7 +25,7 @@ func TestStorageBucketOperations(t *testing.T) {
 		{"list", []string{"list", "--limit", "1"}, "GET", bucket, "", "example", ""},
 		{"get by name", []string{"get", "EXAMPLE"}, "GET", bucket + "/" + id, "", "2 KiB", ""},
 		{"get raw values", []string{"get", id, "-o", "json"}, "GET", bucket + "/" + id, "", `"object_count": "7"`, ""},
-		{"create by name", []string{"create", "--name", "example", "--region", "Vienna", "--backend", id, "--tenant", "Team", "--description=", "--versioning=false", "--object-lock-lifetime=24h"}, "POST", bucket, `{"name":"example","region":"r1","backend":"` + id + `","tenant":"t1","description":"","versioning_active":false,"object_lock_lifetime":1}`, "example", ""},
+		{"create by name", []string{"create", "--name", "example", "--region", "Vienna", "--backend", id, "--tenant", "Team", "--description=", "--versioning=false", "--object-lock-lifetime=24h"}, "POST", bucket, `{"name":"example","region":"r1","backend":"` + id + `","tenant":"t1","description":"","versioning_active":false,"object_lock_lifetime":1}`, "example-suffix", "example-suffix"},
 		{"patch zero lock lifetime", []string{"update", id, "--description=", "--versioning=false", "--object-lock-lifetime", "0s"}, "PATCH", bucket + "/" + id, `{"description":"","versioning_active":false,"object_lock_lifetime":0}`, "example", ""},
 		{"patch whole day", []string{"update", id, "--object-lock-lifetime", "24h"}, "PATCH", bucket + "/" + id, `{"object_lock_lifetime":1}`, "example", ""},
 
@@ -56,6 +56,10 @@ func TestStorageBucketOperations(t *testing.T) {
 					if r.Method == "GET" && r.URL.Path == bucket {
 						assert.Equal(t, "1", r.URL.Query().Get("page"))
 						_, _ = io.WriteString(w, "["+object+"]")
+						return
+					}
+					if tc.name == "create by name" {
+						_, _ = io.WriteString(w, `{"name":"example-suffix"}`)
 						return
 					}
 					_, _ = io.WriteString(w, object)

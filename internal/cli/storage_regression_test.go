@@ -24,7 +24,7 @@ func TestStorageKeySurvivesBrokenNotice(t *testing.T) {
 	cmd := cli.NewRootCommand(cli.Deps{Stdout: &out, Stderr: brokenStorageNotice{}})
 	cmd.SetOut(&out)
 	cmd.SetErr(brokenStorageNotice{})
-	cmd.SetArgs([]string{"--api-base-url", srv.URL, "--token", "test-token", "-o", "json", "storage", "key", "create", "--name", "key", "--tenant", id, "--user", id, "--backend", id})
+	cmd.SetArgs([]string{"--api-base-url", srv.URL, "--token", "test-token", "-o", "json", "storage", "key", "create", "--tenant", id, "--user", id, "--backend", id})
 	require.NoError(t, cmd.Execute())
 	require.Equal(t, "POST", req.method)
 	require.Contains(t, out.String(), fixtureURL)
