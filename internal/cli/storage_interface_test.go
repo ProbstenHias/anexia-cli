@@ -38,6 +38,8 @@ func TestStorageInterfaceNotFound(t *testing.T) {
 func TestStorageInterfaceOperations(t *testing.T) {
 	const id = "0123456789abcdef0123456789abcdef"
 	const path = "/api/dynamic_volume/v2/storage_server_interfaces"
+	const listPath = "/api/dynamic_volume/v1/storage_server_interfaces.json"
+
 	const item = `{"identifier":"` + id + `","name":"primary","ip_address":{"identifier":"` + id + `"},"critical_operation_password":"hidden-password"}`
 	for _, tc := range []struct {
 		verb, method, suffix, body string
@@ -53,9 +55,13 @@ func TestStorageInterfaceOperations(t *testing.T) {
 		t.Run(tc.verb+tc.method, func(t *testing.T) {
 			isolate(t)
 			calls := 0
+			expectedPath := path + tc.suffix
+			if tc.verb == "list" {
+				expectedPath = listPath
+			}
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				w.Header().Set("Content-Type", "application/json")
-				if r.Method == tc.method && r.URL.Path == path+tc.suffix {
+				if r.Method == tc.method && r.URL.Path == expectedPath {
 					calls++
 					body, err := io.ReadAll(r.Body)
 					assert.NoError(t, err)
@@ -67,16 +73,16 @@ func TestStorageInterfaceOperations(t *testing.T) {
 					if tc.verb == "get" {
 						assert.Equal(t, path+"/interface%20id", r.URL.EscapedPath())
 					}
-				} else if tc.method == "" || r.Method != "GET" || (r.URL.Path != path && r.URL.Path != path+"/"+id) {
+				} else if tc.method == "" || r.Method != "GET" || (r.URL.Path != listPath && r.URL.Path != path+"/"+id) {
 					t.Errorf("unexpected request %s %s", r.Method, r.URL)
 					http.NotFound(w, r)
 					return
 				}
-				if r.Method == "GET" && r.URL.Path == path {
+				if r.Method == "GET" && r.URL.Path == listPath {
 					if r.URL.Query().Get("page") == "1" {
-						_, _ = io.WriteString(w, `{"data":{"data":[{"identifier":"interface id","name":"primary"}]}}`)
+						_, _ = io.WriteString(w, `{"state":"success","messages":[],"data":{"page":1,"total_items":1,"total_pages":1,"limit":100,"data":[{"identifier":"interface id","name":"primary"}]}}`)
 					} else {
-						_, _ = io.WriteString(w, `{"data":{"data":[]}}`)
+						_, _ = io.WriteString(w, `{"state":"success","messages":[],"data":{"page":1,"total_items":1,"total_pages":1,"limit":100,"data":[]}}`)
 					}
 					return
 				}
