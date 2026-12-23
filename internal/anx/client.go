@@ -62,7 +62,7 @@ func engineHTTPClient(guardGenericStatus bool, timeout time.Duration) *http.Clie
 
 	return &http.Client{
 		Timeout:   timeout,
-		Transport: transport,
+		Transport: storageRequests{next: transport},
 		CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
 			return http.ErrUseLastResponse
 		},
