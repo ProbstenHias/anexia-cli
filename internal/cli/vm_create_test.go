@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -19,14 +20,24 @@ func TestVMCreate(t *testing.T) {
 	const id = "0123456789abcdef0123456789abcdef"
 	const secret = "private-password"
 	for _, tt := range []struct {
-		name, template, response, progress string
-		flags                              []string
-		exit                               int
-		post                               bool
+		name, template, response, progress         string
+		flags                                      []string
+		exit                                       int
+		post                                       bool
+		progressStatus, detailsStatus, powerStatus int
+		wantError, wantContext                     string
+		missingFile, separateTimeout               bool
 	}{
 		{name: "accepts task", template: "Linux", post: true},
 		{name: "shows provisioned VM", template: "Linux", flags: []string{"--wait"}, progress: `{"status":"1","vm_identifier":"` + id + `"}`, post: true},
-		{name: "failed task", template: "Linux", flags: []string{"--wait"}, progress: `{"status":"-1","errors":["` + secret + `"]}`, post: true, exit: 1},
+		{name: "failed task", template: "Linux", flags: []string{"--wait"}, progress: `{"status":"-1","errors":["` + secret + `"]}`, post: true, exit: 1, wantError: `provisioning task reported errors`, wantContext: `provisioning started (task "task")`},
+		{name: "task temporarily invisible", template: "Linux", flags: []string{"--wait", "--wait-timeout=250ms"}, progressStatus: http.StatusNotFound, post: true, exit: errmap.ExitTimeout, wantError: "wait timeout"},
+		{name: "request failure is transient and redacted", template: "Linux", flags: []string{"--wait", "--wait-timeout=250ms"}, progressStatus: http.StatusServiceUnavailable, post: true, exit: errmap.ExitTimeout, wantError: "last check failed: reading provisioning progress"},
+		{name: "details read failed", template: "Linux", flags: []string{"--wait"}, progress: `{"status":"1","vm_identifier":"` + id + `"}`, detailsStatus: http.StatusForbidden, post: true, exit: errmap.ExitAuth, wantError: "could not read its details", wantContext: `provisioning started (task "task", VM "` + id + `")`},
+		{name: "power read failed", template: "Linux", flags: []string{"--wait"}, progress: `{"status":"1","vm_identifier":"` + id + `"}`, powerStatus: http.StatusForbidden, post: true, exit: errmap.ExitAuth, wantError: "could not read its power state", wantContext: `provisioning started (task "task", VM "` + id + `")`},
+		{name: "reads files before remote lookups", template: "Linux", missingFile: true, exit: 1, wantError: "reading --password-file"},
+		{name: "POST has a fresh timeout", template: "Linux", flags: []string{"--timeout=600ms"}, separateTimeout: true, post: true},
+		{name: "identifier accepts latest build keyword", template: "new", flags: []string{"--build=latest"}, post: true},
 		{name: "redacts synchronous error", template: "Linux", response: `{"errors":["` + secret + `"]}`, post: true, exit: 1},
 		{name: "failed lookup", template: "missing", exit: errmap.ExitNotFound},
 		{name: "contradictory credentials", template: "Linux", flags: []string{"--ssh-key=-"}, exit: errmap.ExitUsage},
@@ -36,11 +47,19 @@ func TestVMCreate(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			isolate(t)
 			path := filepath.Join(t.TempDir(), "password")
-			require.NoError(t, os.WriteFile(path, []byte(secret+"\n"), 0o600))
+			if !tt.missingFile {
+				require.NoError(t, os.WriteFile(path, []byte(secret+"\n"), 0o600))
+			}
 			requests := make(chan struct{}, 1)
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				w.Header().Set("Content-Type", "application/json")
+				if tt.missingFile {
+					t.Error("API called before reading local input")
+					http.NotFound(w, r)
+					return
+				}
 				var body string
+				var status int
 				switch r.Method + " " + r.URL.EscapedPath() {
 				case "GET " + base + "provisioning/location.json":
 					body = `{"data":[]}`
@@ -48,6 +67,9 @@ func TestVMCreate(t *testing.T) {
 						body = `{"data":[{"id":"loc","code":"ANX01"}]}`
 					}
 				case "GET " + base + "provisioning/templates.json/loc/templates":
+					if tt.separateTimeout {
+						time.Sleep(400 * time.Millisecond)
+					}
 					body = `[{"id":"old","name":"Linux","build":"b2"},{"id":"new","name":"Linux","build":"b10"}]`
 				case "GET /api/vlan/v1/vlan.json":
 					body = `{"data":{"data":[]}}`
@@ -63,6 +85,9 @@ func TestVMCreate(t *testing.T) {
 						t.Errorf("unexpected template endpoint %s", r.URL)
 					}
 					requests <- struct{}{}
+					if tt.separateTimeout {
+						time.Sleep(400 * time.Millisecond)
+					}
 					data, err := io.ReadAll(r.Body)
 					if err != nil {
 						t.Error(err)
@@ -77,14 +102,21 @@ func TestVMCreate(t *testing.T) {
 					}
 				case "GET " + base + "provisioning/progress.json/task":
 					body = tt.progress
+					status = tt.progressStatus
 				case "GET " + base + "info.json/" + id + "/info":
 					body = `{"name":"web","identifier":"` + id + `"}`
+					status = tt.detailsStatus
 				case "GET " + base + "powercontrol.json/" + id + "/info":
 					body = `"VM_POWER_STATE_POWERED_ON"`
+					status = tt.powerStatus
 				default:
 					t.Errorf("unexpected request %s %s", r.Method, r.URL)
 					http.NotFound(w, r)
 					return
+				}
+				if status != 0 {
+					w.WriteHeader(status)
+					body = `{"data":{"message":"` + secret + `"}}`
 				}
 				_, _ = fmt.Fprint(w, body)
 			}))
@@ -93,6 +125,12 @@ func TestVMCreate(t *testing.T) {
 			out, notices, err := run(t, append(args, tt.flags...)...)
 			require.NotContains(t, out+notices+fmt.Sprint(err), secret)
 			require.Equal(t, tt.exit, errmap.ExitCode(err), "%v", err)
+			if tt.wantError != "" {
+				require.ErrorContains(t, err, tt.wantError)
+			}
+			if tt.wantContext != "" {
+				require.ErrorContains(t, err, tt.wantContext)
+			}
 			require.Equal(t, tt.post, len(requests) == 1)
 			if tt.exit == 0 && tt.progress != "" {
 				require.Contains(t, out, `"name": "web"`)

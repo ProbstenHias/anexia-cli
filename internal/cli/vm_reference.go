@@ -88,15 +88,16 @@ func newVMTemplate(opts *globalOptions) *cobra.Command {
 func selectVMTemplate(input, build string, items []vspherev1.Template) (vspherev1.Template, error) {
 	var matches []vspherev1.Template
 	newest := -1
+	latest := build == "" || strings.EqualFold(build, vspherev1.LatestTemplateBuild)
 	for i := range items {
 		item := &items[i]
-		if strings.EqualFold(item.Identifier, input) && (build == "" || strings.EqualFold(item.Build, build)) {
+		if strings.EqualFold(item.Identifier, input) && (latest || strings.EqualFold(item.Build, build)) {
 			return *item, nil
 		}
 		if !strings.EqualFold(item.Name, input) {
 			continue
 		}
-		if build != "" && build != vspherev1.LatestTemplateBuild {
+		if !latest {
 			if strings.EqualFold(item.Build, build) {
 				matches = append(matches, *item)
 			}
