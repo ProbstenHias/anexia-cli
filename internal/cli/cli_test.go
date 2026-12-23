@@ -425,6 +425,7 @@ func TestConfigCommandsNeedNoToken(t *testing.T) {
 func TestKubeconfigGetStopsWaitingAtTimeout(t *testing.T) {
 	isolate(t)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
 		_, _ = io.WriteString(w, `{"identifier":"c-1"}`)
 	}))
 	defer srv.Close()
