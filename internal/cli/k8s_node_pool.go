@@ -8,7 +8,6 @@ import (
 	"github.com/spf13/pflag"
 	"go.anx.io/go-anxcloud/pkg/api"
 	kubernetesv1 "go.anx.io/go-anxcloud/pkg/apis/kubernetes/v1"
-	"go.anx.io/go-anxcloud/pkg/utils/pointer"
 
 	"github.com/ProbstenHias/anexia-cli/internal/command"
 
@@ -196,7 +195,7 @@ func nodePoolCreateFlags(flags *pflag.FlagSet) func(*kubernetesv1.NodePool) erro
 			return errmap.Usagef("--replicas must not be negative")
 		}
 		if flags.Changed("replicas") {
-			nodePool.Replicas = pointer.Int(*replicas)
+			nodePool.Replicas = new(*replicas)
 		}
 		return nil
 	}

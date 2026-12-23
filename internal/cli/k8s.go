@@ -8,7 +8,6 @@ import (
 	"go.anx.io/go-anxcloud/pkg/apis/common"
 	corev1 "go.anx.io/go-anxcloud/pkg/apis/core/v1"
 	kubernetesv1 "go.anx.io/go-anxcloud/pkg/apis/kubernetes/v1"
-	"go.anx.io/go-anxcloud/pkg/utils/pointer"
 
 	"github.com/ProbstenHias/anexia-cli/internal/errmap"
 	"github.com/ProbstenHias/anexia-cli/internal/resource"
@@ -52,28 +51,28 @@ func clusterCreateFlags(flags *pflag.FlagSet) func(*kubernetesv1.Cluster) error 
 		cluster.Version = *version
 		cluster.ApiServerAllowlist = *allowlist
 		if flags.Changed("needs-service-vms") {
-			cluster.NeedsServiceVMs = pointer.Bool(*needsServiceVMs)
+			cluster.NeedsServiceVMs = new(*needsServiceVMs)
 		}
 		if flags.Changed("enable-nat-gateways") {
-			cluster.EnableNATGateways = pointer.Bool(*natGateways)
+			cluster.EnableNATGateways = new(*natGateways)
 		}
 		if flags.Changed("enable-lbaas") {
-			cluster.EnableLBaaS = pointer.Bool(*lbaas)
+			cluster.EnableLBaaS = new(*lbaas)
 		}
 		if flags.Changed("enable-autoscaling") {
-			cluster.EnableAutoscaling = pointer.Bool(*autoscaling)
+			cluster.EnableAutoscaling = new(*autoscaling)
 		}
 		if flags.Changed("internal-ipv4-prefix") {
 			cluster.InternalIPv4Prefix = &common.PartialResource{Identifier: *internalPrefix}
-			cluster.ManageInternalIPv4Prefix = pointer.Bool(false)
+			cluster.ManageInternalIPv4Prefix = new(false)
 		}
 		if flags.Changed("external-ipv4-prefix") {
 			cluster.ExternalIPv4Prefix = &common.PartialResource{Identifier: *externalPrefix}
-			cluster.ManageExternalIPv4Prefix = pointer.Bool(false)
+			cluster.ManageExternalIPv4Prefix = new(false)
 		}
 		if flags.Changed("external-ipv6-prefix") {
 			cluster.ExternalIPv6Prefix = &common.PartialResource{Identifier: *externalIPv6Prefix}
-			cluster.ManageExternalIPv6Prefix = pointer.Bool(false)
+			cluster.ManageExternalIPv6Prefix = new(false)
 		}
 		return nil
 	}

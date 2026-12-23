@@ -68,7 +68,7 @@ func newStorageBucket(opts *globalOptions) *cobra.Command {
 		if err != nil {
 			return storageBucket{}, err
 		}
-		b := storageBucket{Bucket: storage.Bucket{Identifier: id}}
+		b := storageBucket{Identifier: id}
 		err = a.Get(ctx, &b)
 		return b, err
 	})
@@ -199,7 +199,7 @@ func bucketUpdate(opts *globalOptions, columns []resource.Column[storageBucket])
 		if err != nil {
 			return storageBucket{}, err
 		}
-		b := storageBucket{Bucket: storage.Bucket{Identifier: id}}
+		b := storageBucket{Identifier: id}
 		err = a.Update(ctx, &storageWrite{IdentifiedObject: &b, body: body, result: &b})
 		return b, err
 	})
@@ -222,7 +222,7 @@ func bucketDelete(opts *globalOptions) *cobra.Command {
 			cancel()
 			return opts.Fail(fmt.Errorf("resolving bucket: %w", err))
 		}
-		b := storageBucket{Bucket: storage.Bucket{Identifier: id}}
+		b := storageBucket{Identifier: id}
 		err = a.Get(ctx, &b)
 		cancel()
 		if err != nil {
