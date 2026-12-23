@@ -1,14 +1,16 @@
 package cli
 
 import (
+	"context"
 	"fmt"
 	"net/url"
+	"strings"
 
 	"github.com/spf13/cobra"
 	corev1 "go.anx.io/go-anxcloud/pkg/apis/core/v1"
 	"go.anx.io/go-anxcloud/pkg/core/tags"
 
-	"github.com/ProbstenHias/anexia-cli/internal/confirm"
+	"github.com/ProbstenHias/anexia-cli/internal/command"
 	"github.com/ProbstenHias/anexia-cli/internal/errmap"
 	"github.com/ProbstenHias/anexia-cli/internal/resource"
 )
@@ -255,47 +257,63 @@ func newCoreTagCreateCommand(opts *globalOptions) *cobra.Command {
 }
 
 func newCoreTagDeleteCommand(opts *globalOptions) *cobra.Command {
-	var service string
-
-	cmd := &cobra.Command{
-		Use:     "delete <id>",
-		Aliases: []string{"destroy"},
-		Short:   "Delete a tag",
-		Args:    cobra.ExactArgs(1),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			if err := resource.ValidateIdentifier("tag", args[0]); err != nil {
-				return err
+	var service, serviceID string
+	cmd := command.Delete(opts, "tag", false, func(ctx context.Context, cmd *cobra.Command, input string) (command.Identity, error) {
+		if _, err := command.PathID("tag", input); err != nil {
+			return command.Identity{}, err
+		}
+		if cmd.Flags().Changed("service") && strings.TrimSpace(service) == "" {
+			return command.Identity{}, errmap.Usagef("--service must not be empty")
+		}
+		c, err := opts.Client(cmd.Flags())
+		if err != nil {
+			return command.Identity{}, err
+		}
+		a := tags.NewAPI(c)
+		id, err := command.Resolve(ctx, "tag", input, func(ctx context.Context) ([]command.Identity, error) {
+			items, err := command.Walk(ctx, cmd.ErrOrStderr(), 0, func(ctx context.Context, page, limit int) ([]tags.Summary, error) {
+				return a.List(ctx, page, limit, queryValue(input), "", "", "", false)
+			})
+			matches := make([]command.Identity, 0, len(items))
+			for _, item := range items {
+				matches = append(matches, command.Identity{ID: item.Identifier, Name: item.Name})
 			}
-
-			if service == "" {
-				return errmap.Usagef("--service is required")
+			return matches, err
+		})
+		if err != nil {
+			return command.Identity{}, err
+		}
+		path, err := command.PathID("tag", id)
+		if err != nil {
+			return command.Identity{}, err
+		}
+		item, err := a.Get(ctx, path)
+		if err != nil {
+			return command.Identity{}, err
+		}
+		serviceID = ""
+		for _, assignment := range item.Organisations {
+			s := assignment.Service
+			if s.Identifier == "" || (service != "" && !strings.EqualFold(service, s.Name) && !strings.EqualFold(service, s.Identifier)) {
+				continue
 			}
-
-			question := fmt.Sprintf("delete tag %q", args[0])
-			if err := confirm.Prompt(cmd.InOrStdin(), cmd.ErrOrStderr(), question, opts.AssumeYes()); err != nil {
-				return err
+			if serviceID != "" && serviceID != s.Identifier {
+				return command.Identity{}, errmap.Usagef("tag belongs to multiple matching services; specify --service with a service identifier")
 			}
-
-			c, err := opts.Client(cmd.Flags())
-			if err != nil {
-				return err
-			}
-
-			ctx, cancel := opts.Context(cmd.Context())
-			defer cancel()
-
-			if err := tags.NewAPI(c).Delete(ctx, pathValue(args[0]), queryValue(service)); err != nil {
-				return opts.Fail(fmt.Errorf("deleting tag %q: %w", args[0], err))
-			}
-
-			_, err = fmt.Fprintf(cmd.ErrOrStderr(), "deleted tag %s\n", args[0])
-
+			serviceID = s.Identifier
+		}
+		if serviceID == "" {
+			return command.Identity{}, errmap.Usagef("no matching service assignment for tag %q; check --service", item.Name)
+		}
+		return command.Identity{ID: id, Name: item.Name}, nil
+	}, func(ctx context.Context, cmd *cobra.Command, id string) error {
+		c, err := opts.Client(cmd.Flags())
+		if err != nil {
 			return err
-		},
-	}
-
-	cmd.Flags().StringVar(&service, "service", "", "service identifier the tag belongs to")
-
+		}
+		return tags.NewAPI(c).Delete(ctx, pathValue(id), queryValue(serviceID))
+	})
+	cmd.Flags().StringVar(&service, "service", "", "service name or identifier the tag belongs to")
 	return cmd
 }
 
