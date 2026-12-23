@@ -181,7 +181,7 @@ func Message(err error) string {
 		return ""
 	}
 
-	text := readable(err)
+	text := Detail(err)
 
 	switch ExitCode(err) {
 	case ExitAuth:
@@ -200,12 +200,15 @@ func Message(err error) string {
 	}
 }
 
-// readable replaces the legacy client's struct dumps with the message and
+// Detail returns the readable error without CLI advice. It replaces struct dumps with the message and
 // status the Engine actually sent, keeping the calling command's prefix. Every
 // dump in the chain is replaced: errors.As only finds the outermost, so a
 // failure reported through more than one Engine call would otherwise still
 // show Go struct formatting mid-sentence.
-func readable(err error) string {
+func Detail(err error) string {
+	if err == nil {
+		return ""
+	}
 	text := err.Error()
 
 	engineErrors := responseErrors(err)

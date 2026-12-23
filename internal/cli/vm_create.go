@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/netip"
 	"net/url"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -31,7 +32,7 @@ import (
 	"github.com/ProbstenHias/anexia-cli/internal/resource"
 )
 
-const defaultVMNICType = "vmxnet3"
+const defaultVMNICType = "virtio"
 
 type vmCreateFlags struct {
 	name, location, template, build, vlan, cpuType, diskType, nicType string
@@ -309,8 +310,9 @@ func (e vmProvisionError) Error() string { return e.message }
 func (e vmProvisionError) Unwrap() error { return e.cause }
 
 func safeVMProvisionError(prefix string, err error, def *vm.Definition) error {
+	secrets := []string{def.Password, def.Script, base64.StdEncoding.EncodeToString([]byte(def.Script))}
 	var forms []string
-	for _, secret := range []string{def.Password, def.Script, base64.StdEncoding.EncodeToString([]byte(def.Script))} {
+	for _, secret := range secrets {
 		if secret == "" {
 			continue
 		}
@@ -325,8 +327,24 @@ func safeVMProvisionError(prefix string, err error, def *vm.Definition) error {
 	for _, form := range forms {
 		replacements = append(replacements, form, "[redacted]")
 	}
-	return vmProvisionError{prefix + ": " + strings.NewReplacer(replacements...).Replace(errmap.Message(err)), err}
+	message := strings.NewReplacer(replacements...).Replace(errmap.Detail(err))
+	decoded := vmJSONEscape.ReplaceAllStringFunc(message, func(escape string) string {
+		var text string
+		if err := json.Unmarshal([]byte(`"`+escape+`"`), &text); err != nil {
+			return escape
+		}
+		return text
+	})
+	for _, secret := range secrets {
+		if secret != "" && strings.Contains(decoded, secret) {
+			message = "Engine details withheld"
+			break
+		}
+	}
+	return vmProvisionError{prefix + ": " + message, err}
 }
+
+var vmJSONEscape = regexp.MustCompile(`\\u[dD][89aAbB][0-9a-fA-F]{2}\\u[dD][c-fC-F][0-9a-fA-F]{2}|\\(?:u[0-9a-fA-F]{4}|["\\/bfnrt])`)
 
 func provisionVM(cmd *cobra.Command, opts *globalOptions, c client.Client, def *vm.Definition, wait bool, timeout time.Duration) (vmCreateResult, error) {
 	ctx, cancel := opts.Context(cmd.Context())
