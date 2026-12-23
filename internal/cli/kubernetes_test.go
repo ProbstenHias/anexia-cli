@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strings"
 	"sync"
 	"testing"
 
@@ -23,10 +24,11 @@ func TestKubernetesHelpListsResourcesAndVerbs(t *testing.T) {
 	require.Contains(t, stdout, "node-pool")
 
 	tests := []struct {
-		name string
-		args []string
+		name       string
+		args       []string
+		wantUpdate bool
 	}{
-		{name: "cluster", args: []string{"kubernetes", "cluster"}},
+		{name: "cluster", args: []string{"kubernetes", "cluster"}, wantUpdate: true},
 		{name: "node-pool", args: []string{"kubernetes", "node-pool"}},
 	}
 	for _, tt := range tests {
@@ -36,7 +38,7 @@ func TestKubernetesHelpListsResourcesAndVerbs(t *testing.T) {
 			for _, verb := range []string{"list", "get", "create", "delete"} {
 				require.Contains(t, stdout, verb)
 			}
-			require.NotContains(t, stdout, "update")
+			require.Equal(t, tt.wantUpdate, strings.Contains(stdout, "update"))
 		})
 	}
 }

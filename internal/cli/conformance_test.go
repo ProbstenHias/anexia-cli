@@ -143,6 +143,7 @@ var engineActions = map[string]string{
 	"anexia kubernetes cluster list":              "listing clusters",
 	"anexia kubernetes cluster get":               `reading cluster "placeholder"`,
 	"anexia kubernetes cluster create":            `creating cluster "placeholder"`,
+	"anexia kubernetes cluster update":            `reading cluster "placeholder"`,
 	"anexia kubernetes cluster delete":            `deleting cluster "placeholder"`,
 	"anexia kubernetes cluster kubeconfig get":    `reading kubeconfig of cluster "placeholder"`,
 	"anexia kubernetes cluster kubeconfig delete": `deleting kubeconfig of cluster "placeholder"`,

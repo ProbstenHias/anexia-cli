@@ -27,7 +27,7 @@ func newKubernetesCommand(opts *globalOptions) *cobra.Command {
 }
 
 // newKubernetesClusterCommand exposes the lifecycle supported by the library.
-// Clusters do not support updates in go-anxcloud, so no update verb is added.
+// Update is hand-written, because go-anxcloud does not model the v2 endpoint.
 func newKubernetesClusterCommand(opts *globalOptions) *cobra.Command {
 	cmd := resource.Command(opts, resource.Spec[kubernetesv1.Cluster, *kubernetesv1.Cluster]{
 		Noun:   "cluster",
@@ -39,13 +39,12 @@ func newKubernetesClusterCommand(opts *globalOptions) *cobra.Command {
 			cluster.Identifier = identifier
 		},
 		CreatePayload: clusterCreateFlags,
-		// The library says the resource does not support updates.
 		Columns: []resource.Column[kubernetesv1.Cluster]{
 			{Name: "identifier", Value: func(cluster *kubernetesv1.Cluster) string { return cluster.Identifier }},
 			{Name: "name", Value: func(cluster *kubernetesv1.Cluster) string { return cluster.Name }},
 		},
 	})
-	cmd.AddCommand(newKubernetesKubeconfigCommand(opts))
+	cmd.AddCommand(newKubernetesClusterUpdateCommand(opts), newKubernetesKubeconfigCommand(opts))
 	return cmd
 }
 
