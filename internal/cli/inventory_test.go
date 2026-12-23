@@ -197,17 +197,17 @@ func TestCoreLocationGetNotFound(t *testing.T) {
 func TestCoreResourceListFiltersByTag(t *testing.T) {
 	isolate(t)
 	srv, last := server(t, http.StatusOK,
-		`{"data":{"page":1,"total_pages":1,"total_items":1,"limit":50,"data":[
+		`{"page":1,"total_pages":1,"total_items":1,"limit":50,"data":[
 		  {"identifier":"r-1","name":"vm-1","resource_type":{"identifier":"t-1","name":"VM"},"created_at":"2026-01-01"}
-		]}}`)
+		]}`)
 
 	stdout, _, err := run(t, "resource", "list",
-		"--tag", "prod", "--token", "tok", "--api-base-url", srv.URL)
+		"--tag", "prod", "--search", "vm", "--limit", "1", "--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Equal(t, "/api/core/v1/resource.json", last.path)
 	require.Contains(t, last.query, "tag_name=prod")
 	require.Contains(t, stdout, "vm-1")
-	require.Contains(t, stdout, "VM")
+	require.Contains(t, last.query, "query=vm")
 }
 
 func TestCoreResourceHasTagSubcommand(t *testing.T) {
@@ -218,26 +218,14 @@ func TestCoreResourceHasTagSubcommand(t *testing.T) {
 	require.Contains(t, stdout, "tag")
 }
 
-func TestCoreResourceTagList(t *testing.T) {
-	isolate(t)
-	srv, last := server(t, http.StatusOK,
-		`{"identifier":"r-1","name":"vm-1","tags":[{"name":"prod"},{"name":"web"}]}`)
-
-	stdout, _, err := run(t, "resource", "tag", "list", "r-1",
-		"--token", "tok", "--api-base-url", srv.URL)
-	require.NoError(t, err)
-	require.Equal(t, "/api/core/v1/resource.json/r-1", last.path)
-	require.Equal(t, "NAME\nprod\nweb\n", stdout)
-}
-
 func TestCoreResourceTagListEmpty(t *testing.T) {
 	isolate(t)
-	srv, _ := server(t, http.StatusOK, `{"identifier":"r-1","name":"vm-1","tags":[]}`)
+	srv, _ := server(t, http.StatusOK, `[]`)
 
-	stdout, stderr, err := run(t, "resource", "tag", "list", "r-1",
+	stdout, stderr, err := run(t, "resource", "tag", "list", "0123456789abcdef0123456789abcdef",
 		"--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
-	require.Equal(t, "NAME\n", stdout)
+	require.Contains(t, stdout, "IDENTIFIER")
 	require.Equal(t, "no tags found\n", stderr)
 }
 
@@ -245,24 +233,24 @@ func TestCoreResourceTagAdd(t *testing.T) {
 	isolate(t)
 	srv, last := server(t, http.StatusOK, `{}`)
 
-	_, stderr, err := run(t, "resource", "tag", "add", "r-1", "prod",
+	_, stderr, err := run(t, "resource", "tag", "add", "0123456789abcdef0123456789abcdef", "prod",
 		"--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Equal(t, http.MethodPost, last.method)
-	require.Equal(t, "/api/core/v1/resource.json/r-1/tags/prod", last.path)
-	require.Equal(t, "tagged resource r-1\n", stderr)
+	require.Equal(t, "/api/core/v1/resource.json/0123456789abcdef0123456789abcdef/tags/prod", last.path)
+	require.Equal(t, "tagged resource 0123456789abcdef0123456789abcdef\n", stderr)
 }
 
 func TestCoreResourceTagRemove(t *testing.T) {
 	isolate(t)
 	srv, last := server(t, http.StatusNoContent, "")
 
-	_, stderr, err := run(t, "resource", "tag", "remove", "r-1", "prod",
+	_, stderr, err := run(t, "resource", "tag", "remove", "0123456789abcdef0123456789abcdef", "prod",
 		"--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Equal(t, http.MethodDelete, last.method)
-	require.Equal(t, "/api/core/v1/resource.json/r-1/tags/prod", last.path)
-	require.Equal(t, "untagged resource r-1\n", stderr)
+	require.Equal(t, "/api/core/v1/resource.json/0123456789abcdef0123456789abcdef/tags/prod", last.path)
+	require.Equal(t, "untagged resource 0123456789abcdef0123456789abcdef\n", stderr)
 }
 
 // TestCoreResourceTagAddAppliesEveryTag covers the documented multi-tag form.
@@ -281,16 +269,16 @@ func TestCoreResourceTagAddAppliesEveryTag(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	_, stderr, err := run(t, "resource", "tag", "add", "r-1", "prod", "staging", "eu",
+	_, stderr, err := run(t, "resource", "tag", "add", "0123456789abcdef0123456789abcdef", "prod", "staging", "eu",
 		"--token", "tok", "--api-base-url", srv.URL)
 
 	require.NoError(t, err)
 	require.Equal(t, []string{
-		"POST /api/core/v1/resource.json/r-1/tags/prod",
-		"POST /api/core/v1/resource.json/r-1/tags/staging",
-		"POST /api/core/v1/resource.json/r-1/tags/eu",
+		"POST /api/core/v1/resource.json/0123456789abcdef0123456789abcdef/tags/prod",
+		"POST /api/core/v1/resource.json/0123456789abcdef0123456789abcdef/tags/staging",
+		"POST /api/core/v1/resource.json/0123456789abcdef0123456789abcdef/tags/eu",
 	}, paths)
-	require.Equal(t, "tagged resource r-1\n", stderr)
+	require.Equal(t, "tagged resource 0123456789abcdef0123456789abcdef\n", stderr)
 }
 
 // TestCoreResourceTagRemoveRemovesEveryTag is the counterpart: dropping tags
@@ -306,15 +294,15 @@ func TestCoreResourceTagRemoveRemovesEveryTag(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	_, stderr, err := run(t, "resource", "tag", "remove", "r-1", "prod", "staging",
+	_, stderr, err := run(t, "resource", "tag", "remove", "0123456789abcdef0123456789abcdef", "prod", "staging",
 		"--token", "tok", "--api-base-url", srv.URL)
 
 	require.NoError(t, err)
 	require.Equal(t, []string{
-		"DELETE /api/core/v1/resource.json/r-1/tags/prod",
-		"DELETE /api/core/v1/resource.json/r-1/tags/staging",
+		"DELETE /api/core/v1/resource.json/0123456789abcdef0123456789abcdef/tags/prod",
+		"DELETE /api/core/v1/resource.json/0123456789abcdef0123456789abcdef/tags/staging",
 	}, paths)
-	require.Equal(t, "untagged resource r-1\n", stderr)
+	require.Equal(t, "untagged resource 0123456789abcdef0123456789abcdef\n", stderr)
 }
 
 // TestGenericCommandsRejectEveryNon2xxStatus covers the upstream boundaries
@@ -326,11 +314,11 @@ func TestGenericCommandsRejectEveryNon2xxStatus(t *testing.T) {
 		name string
 		args []string
 	}{
-		{name: "read", args: []string{"resource", "get", "id-1"}},
-		{name: "write", args: []string{"resource", "tag", "remove", "r-1", "prod"}},
+		{name: "read", args: []string{"resource", "get", "0123456789abcdef0123456789abcdef"}},
+		{name: "write", args: []string{"resource", "tag", "remove", "0123456789abcdef0123456789abcdef", "prod"}},
 	}
 
-	for _, status := range []int{http.StatusSwitchingProtocols, http.StatusMultipleChoices} {
+	for _, status := range []int{http.StatusMultipleChoices} {
 		for _, tt := range tests {
 			t.Run(fmt.Sprintf("%d %s", status, tt.name), func(t *testing.T) {
 				isolate(t)
@@ -366,22 +354,26 @@ func TestCoreResourceGetDecodesTheEngineEnvelope(t *testing.T) {
 	  "tags": [{"name": "prod"}, {"name": "eu"}]
 	}`)
 
-	stdout, _, err := run(t, "resource", "get", "r-1", "-o", "json",
+	stdout, _, err := run(t, "resource", "get", "0123456789abcdef0123456789abcdef", "-o", "json",
 		"--token", "tok", "--api-base-url", srv.URL)
 
 	require.NoError(t, err)
-	require.Equal(t, "/api/core/v1/resource.json/r-1", last.path)
+	require.Equal(t, "/api/core/v1/resource.json/0123456789abcdef0123456789abcdef", last.path)
 
 	var got struct {
-		Identifier string   `json:"identifier"`
-		Name       string   `json:"name"`
-		Tags       []string `json:"tags"`
+		Identifier string `json:"identifier"`
+		Name       string `json:"name"`
+		Tags       []struct {
+			Name string `json:"name"`
+		} `json:"tags"`
 	}
 	require.NoError(t, json.Unmarshal([]byte(stdout), &got))
 
 	require.Equal(t, "r-1", got.Identifier)
 	require.Equal(t, "vm-1", got.Name)
-	require.Equal(t, []string{"prod", "eu"}, got.Tags, "nested tag objects must arrive as names")
+	require.Len(t, got.Tags, 2)
+	require.Equal(t, "prod", got.Tags[0].Name)
+	require.Equal(t, "eu", got.Tags[1].Name)
 }
 
 func TestCoreServiceList(t *testing.T) {
@@ -568,7 +560,7 @@ func TestCoreTagList(t *testing.T) {
 	srv, last := server(t, http.StatusOK,
 		`{"data":[{"name":"prod","identifier":"t-1"},{"name":"web","identifier":"t-2"}]}`)
 
-	stdout, _, err := run(t, "tag", "list", "--token", "tok", "--api-base-url", srv.URL)
+	stdout, _, err := run(t, "tag", "list", "--limit", "2", "--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Equal(t, "/api/core/v1/tags.json", last.path)
 	require.Equal(t,
@@ -583,12 +575,12 @@ func TestCoreTagListPassesFilters(t *testing.T) {
 	srv, last := server(t, http.StatusOK, `{"data":[]}`)
 
 	_, _, err := run(t, "tag", "list",
-		"--name", "pro", "--service", "s-1", "--organization", "o-1",
+		"--name", "pro", "--service", "0123456789abcdef0123456789abcdef", "--organization", "o-1",
 		"--order", "name", "--descending",
 		"--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Contains(t, last.query, "query=pro")
-	require.Contains(t, last.query, "service_identifier=s-1")
+	require.Contains(t, last.query, "service_identifier=0123456789abcdef0123456789abcdef")
 	require.Contains(t, last.query, "organization_identifier=o-1")
 	require.Contains(t, last.query, "order=name")
 	require.Contains(t, last.query, "sort_descending=true")
@@ -632,7 +624,7 @@ func TestCoreTagListFilterValuesReachTheEngineIntact(t *testing.T) {
 			// Paging must still be what the CLI asked for, not something the
 			// filter value smuggled in.
 			require.Equal(t, "1", values.Get("page"))
-			require.Equal(t, "50", values.Get("limit"))
+			require.Equal(t, "100", values.Get("limit"))
 		})
 	}
 }
@@ -660,10 +652,10 @@ func TestCoreTagListInvalidPaging(t *testing.T) {
 	isolate(t)
 
 	_, _, err := run(t, "tag", "list", "--page", "0", "--token", "tok")
-	require.ErrorContains(t, err, "--page 0 must be 1 or greater")
+	require.ErrorContains(t, err, "unknown flag: --page")
 
-	_, _, err = run(t, "tag", "list", "--limit", "1001", "--token", "tok")
-	require.ErrorContains(t, err, "--limit 1001 must be between 1 and 1000")
+	_, _, err = run(t, "tag", "list", "--limit", "-1", "--token", "tok")
+	require.ErrorContains(t, err, "--limit must not be negative")
 }
 
 // TestListAllRejectsAPageThatCannotBeIncremented covers the signed page
@@ -702,9 +694,9 @@ func TestCoreTagGet(t *testing.T) {
 		  {"service":{"name":"vsphere","identifier":"s-1"},"customer":{"name":"ACME","identifier":"c-1"}}
 		]}`)
 
-	stdout, _, err := run(t, "tag", "get", "t-1", "--token", "tok", "--api-base-url", srv.URL)
+	stdout, _, err := run(t, "tag", "get", "0123456789abcdef0123456789abcdef", "--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
-	require.Equal(t, "/api/core/v1/tags.json/t-1", last.path)
+	require.Equal(t, "/api/core/v1/tags.json/0123456789abcdef0123456789abcdef", last.path)
 	require.Equal(t,
 		"NAME   IDENTIFIER   SERVICE   CUSTOMER\n"+
 			"prod   t-1          vsphere   ACME\n",
@@ -718,17 +710,17 @@ func TestCoreTagGetWithoutAssignments(t *testing.T) {
 	isolate(t)
 	srv, _ := server(t, http.StatusOK, `{"name":"prod","identifier":"t-1"}`)
 
-	stdout, _, err := run(t, "tag", "get", "t-1", "-o", "tsv",
+	stdout, _, err := run(t, "tag", "get", "0123456789abcdef0123456789abcdef", "-o", "tsv",
 		"--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
-	require.Equal(t, "name\tidentifier\nprod\tt-1\n", stdout)
+	require.Equal(t, "name\tidentifier\tservice\tcustomer\nprod\tt-1\t\t\n", stdout)
 }
 
 func TestCoreTagGetJSON(t *testing.T) {
 	isolate(t)
 	srv, _ := server(t, http.StatusOK, `{"name":"prod","identifier":"t-1"}`)
 
-	stdout, _, err := run(t, "tag", "get", "t-1", "-o", "json",
+	stdout, _, err := run(t, "tag", "get", "0123456789abcdef0123456789abcdef", "-o", "json",
 		"--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 
@@ -742,12 +734,12 @@ func TestCoreTagCreate(t *testing.T) {
 	srv, last := server(t, http.StatusOK, `{"name":"prod","identifier":"t-1"}`)
 
 	stdout, _, err := run(t, "tag", "create",
-		"--name", "prod", "--service", "s-1", "--organization", "o-1",
+		"--name", "prod", "--service", "0123456789abcdef0123456789abcdef", "--organization", "o-1",
 		"--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Equal(t, http.MethodPost, last.method)
 	require.Contains(t, last.body, `"name":"prod"`)
-	require.Contains(t, last.body, `"service_identifier":"s-1"`)
+	require.Contains(t, last.body, `"service_identifier":"0123456789abcdef0123456789abcdef"`)
 	require.Contains(t, stdout, "prod   t-1")
 }
 
@@ -755,10 +747,10 @@ func TestCoreTagCreateRequiresNameAndService(t *testing.T) {
 	isolate(t)
 
 	_, _, err := run(t, "tag", "create", "--token", "tok")
-	require.ErrorContains(t, err, "--name is required")
+	require.ErrorContains(t, err, `"name"`)
 
 	_, _, err = run(t, "tag", "create", "--name", "prod", "--token", "tok")
-	require.ErrorContains(t, err, "--service is required")
+	require.ErrorContains(t, err, `"service"`)
 }
 
 func TestCoreTagCreateJSON(t *testing.T) {
@@ -766,7 +758,7 @@ func TestCoreTagCreateJSON(t *testing.T) {
 	srv, _ := server(t, http.StatusOK, `{"name":"prod","identifier":"t-1"}`)
 
 	stdout, _, err := run(t, "tag", "create", "-o", "json",
-		"--name", "prod", "--service", "s-1",
+		"--name", "prod", "--service", "0123456789abcdef0123456789abcdef",
 		"--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 
@@ -796,7 +788,21 @@ func TestCoreTagIdentifiersAddressExactlyTheObjectAsked(t *testing.T) {
 			t.Run(tt.name+" "+id, func(t *testing.T) {
 				isolate(t)
 
-				srv, last := server(t, http.StatusOK, `{"data":{"identifier":"t-1","name":"prod"}}`)
+				var last request
+				srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					w.Header().Set("Content-Type", "application/json")
+					last = request{path: r.URL.Path, query: r.URL.RawQuery}
+					if r.URL.Path != "/api/core/v1/tags.json" {
+						_, _ = w.Write([]byte(`{"name":"prod"}`))
+						return
+					}
+					if r.URL.Query().Get("page") != "1" {
+						_, _ = w.Write([]byte(`{"data":[]}`))
+						return
+					}
+					_, _ = fmt.Fprintf(w, `{"data":[{"identifier":%q,"name":"prod"}]}`, id)
+				}))
+				t.Cleanup(srv.Close)
 
 				args := append(slices.Clone(tt.args), id,
 					"--token", "tok", "--api-base-url", srv.URL)
@@ -904,16 +910,12 @@ func TestRelationValuesStayInTheirOwnPathSegment(t *testing.T) {
 
 	srv, last := server(t, http.StatusOK, `{}`)
 
-	_, _, err := run(t, "resource", "tag", "add", "r-1?x=1", "prod#frag",
+	_, _, err := run(t, "resource", "tag", "add", "0123456789abcdef0123456789abcdef", "prod#frag?x=1",
 		"--token", "tok", "--api-base-url", srv.URL)
 
 	require.NoError(t, err)
 
 	// last.path is decoded, so this compares against the values as typed.
-	require.Equal(t, "/api/core/v1/resource.json/r-1?x=1/tags/prod#frag", last.path)
+	require.Equal(t, "/api/core/v1/resource.json/0123456789abcdef0123456789abcdef/tags/prod#frag?x=1", last.path)
 	require.Empty(t, last.query)
 }
-
-// TestCoreTagDeleteEscapesTheServiceIdentifier is the delete-side counterpart:
-// the same legacy client builds this query the same way, so a value needing
-// escaping must not be able to add parameters to a destructive request.

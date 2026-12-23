@@ -10,7 +10,7 @@ import (
 	"github.com/ProbstenHias/anexia-cli/internal/resource"
 )
 
-func newCoreServiceCommand(opts *globalOptions) *cobra.Command {
+func newInventoryServiceCommand(opts *globalOptions) *cobra.Command {
 	columns := []resource.Column[service.Service]{
 		{Name: "name", Value: func(s *service.Service) string { return s.Name }},
 		{Name: "title", Value: func(s *service.Service) string { return s.Title }},
