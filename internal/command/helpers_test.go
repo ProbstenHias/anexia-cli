@@ -3,6 +3,7 @@ package command_test
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -183,6 +184,24 @@ func TestWait(t *testing.T) {
 	require.NoError(t, c.ParseFlags([]string{"--wait", "--wait-timeout=2m"}))
 	require.True(t, *enabled)
 	require.Equal(t, 2*time.Minute, *timeout)
+}
+
+func TestPollKeepsCheckResultAtDeadline(t *testing.T) {
+	t.Parallel()
+	checkErr := errors.New("check failed")
+	for _, want := range []error{nil, checkErr, context.DeadlineExceeded} {
+		t.Run(fmt.Sprint(want), func(t *testing.T) {
+			t.Parallel()
+			err := command.Poll(t.Context(), io.Discard, "VLAN", 15*time.Millisecond, time.Hour, func(ctx context.Context) (bool, error) {
+				<-ctx.Done()
+				return want == nil, want
+			})
+			require.ErrorIs(t, err, want)
+			if errors.Is(want, context.DeadlineExceeded) {
+				require.ErrorIs(t, err, command.ErrWaitTimeout)
+			}
+		})
+	}
 }
 
 func TestReadInput(t *testing.T) {

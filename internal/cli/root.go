@@ -366,7 +366,16 @@ func newHelpCommand(root *cobra.Command) *cobra.Command {
 func markUsageErrors(cmd *cobra.Command) {
 	if validate := cmd.Args; validate != nil {
 		cmd.Args = func(cmd *cobra.Command, args []string) error {
-			return errmap.Usage(validate(cmd, args))
+			err := validate(cmd, args)
+			if err != nil && len(args) > 0 && cmd.HasSubCommands() && !cmd.DisableSuggestions {
+				if cmd.SuggestionsMinimumDistance <= 0 {
+					cmd.SuggestionsMinimumDistance = 2
+				}
+				if suggestions := cmd.SuggestionsFor(args[0]); len(suggestions) > 0 {
+					err = fmt.Errorf("%w\nDid you mean: %s?", err, strings.Join(suggestions, ", "))
+				}
+			}
+			return errmap.Usage(err)
 		}
 	}
 

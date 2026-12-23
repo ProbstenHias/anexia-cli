@@ -8,6 +8,7 @@ import (
 
 	"github.com/ProbstenHias/anexia-cli/internal/anx"
 	"github.com/ProbstenHias/anexia-cli/internal/command"
+	"github.com/ProbstenHias/anexia-cli/internal/errmap"
 	"github.com/ProbstenHias/anexia-cli/internal/resource"
 )
 
@@ -29,6 +30,12 @@ func newVLANList(opts *globalOptions) *cobra.Command {
 	var status, location string
 	columns := vlanColumns(func(v *v1.VlanListItem) string { return v.Name }, func(v *v1.VlanListItem) string { return v.Identifier }, func(v *v1.VlanListItem) string { return v.DescriptionCustomer })
 	cmd := command.List(opts, "VLANs", columns, func(ctx context.Context, cmd *cobra.Command, limit int) ([]v1.VlanListItem, error) {
+		if status == "" && cmd.Flags().Changed("status") {
+			return nil, errmap.Usagef("--status must not be empty")
+		}
+		if location == "" && cmd.Flags().Changed("location") {
+			return nil, errmap.Usagef("--location must not be empty")
+		}
 		sdk, err := opts.SDK(cmd.Flags())
 		if err != nil {
 			return nil, err

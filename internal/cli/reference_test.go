@@ -5,11 +5,37 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/ProbstenHias/anexia-cli/internal/errmap"
 )
+
+func TestReferenceUsage(t *testing.T) {
+	isolate(t)
+	for _, tt := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"vlan", "list", "--location="}, "--location"},
+		{[]string{"vlan", "list", "--status="}, "--status"},
+		{[]string{"vlan", "get"}, "accepts 1 arg"},
+		{[]string{"vlan", "get", "--bad"}, "unknown flag"},
+		{[]string{"vm", "lsit"}, "Did you mean: list"},
+		{[]string{"vm", "template", "lsit"}, "Did you mean: list"},
+		{[]string{"locaiton"}, "Did you mean: location"},
+	} {
+		t.Run(strings.Join(tt.args, " "), func(t *testing.T) {
+			_, _, err := run(t, tt.args...)
+			require.Equal(t, errmap.ExitUsage, errmap.ExitCode(err))
+			require.ErrorContains(t, err, tt.want)
+			require.Equal(t, 1, strings.Count(err.Error(), "invalid usage:"))
+		})
+	}
+}
 
 func TestReferenceLocationGet(t *testing.T) {
 	for _, input := range []string{"ANX04", "vienna", "core-id", "ANX05"} {

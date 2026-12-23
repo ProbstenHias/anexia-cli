@@ -122,11 +122,10 @@ func verb(name, help string, takesID bool, run func(*cobra.Command, []string) er
 	cmd := &cobra.Command{
 		Use:               name,
 		Short:             help,
-		Args:              func(cmd *cobra.Command, args []string) error { return errmap.Usage(validate(cmd, args)) },
+		Args:              validate,
 		RunE:              run,
 		ValidArgsFunction: cobra.NoFileCompletions,
 	}
-	cmd.SetFlagErrorFunc(func(_ *cobra.Command, err error) error { return errmap.Usage(err) })
 	return cmd
 }
 
