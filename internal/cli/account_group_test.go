@@ -2,6 +2,7 @@ package cli_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -19,7 +20,6 @@ func TestAccountGroupReadAndCreate(t *testing.T) {
 		{"list groups", http.MethodGet, "/api/core/v1/permissiongroup.json", `{"data":[{"name":"Ops"}]}`, "Ops", []string{"list", "--limit", "1"}},
 		{"get group", http.MethodGet, "/api/core/v1/permissiongroup.json/" + group, `{"name":"Ops"}`, "Ops", []string{"get", group}},
 		{"create with a permission ID", http.MethodPost, "/api/core/v1/permissiongroup.json", `{"identifier":"` + group + `"}`, group, []string{"create", "--name", "Ops", "--permission", permission}},
-		{"list permissions", http.MethodGet, "/api/core/v1/permissoingroup/permissions.json", `[{"name":"Read"}]`, "Read", []string{"permission", "list"}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			isolate(t)
@@ -35,6 +35,32 @@ func TestAccountGroupReadAndCreate(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestAccountPermissionListPlainArray(t *testing.T) {
+	isolate(t)
+	const path = "/api/core/v1/permissiongroup/permissions.json"
+	permissions := make([]map[string]string, 203)
+	for i := range permissions {
+		permissions[i] = map[string]string{"name": fmt.Sprintf("permission-%d", i), "identifier": fmt.Sprintf("%032x", i)}
+	}
+	calls := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		if r.Method != http.MethodGet || r.URL.Path != path {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		require.NoError(t, json.NewEncoder(w).Encode(permissions))
+	}))
+	t.Cleanup(srv.Close)
+	out, _, err := run(t, "permission-group", "permission", "list", "-o", "json", "--token", "tok", "--api-base-url", srv.URL)
+	require.NoError(t, err)
+	require.Equal(t, 1, calls)
+	var got []map[string]string
+	require.NoError(t, json.Unmarshal([]byte(out), &got))
+	require.Equal(t, permissions, got)
 }
 
 func TestAccountGroupDeleteConfirmsIdentity(t *testing.T) {
