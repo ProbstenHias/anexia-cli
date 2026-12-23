@@ -189,7 +189,7 @@ func inventoryResourceTagChange(opts *globalOptions, verb, help, done string) *c
 			}
 			var changed []string
 			for i, path := range paths {
-				applied, err := mutateInventoryTag(ctx, a, verb, id, path)
+				applied, err := mutateInventoryTag(ctx, a, verb, id, names[i], path)
 				if err != nil {
 					if len(changed) > 0 {
 						err = fmt.Errorf("already changed %q: %w", changed, err)
@@ -253,18 +253,23 @@ func inventoryRelationTags(ctx context.Context, cmd *cobra.Command, opts *global
 	return names, paths, nil
 }
 
-func mutateInventoryTag(ctx context.Context, a core.ResourceAPI, verb, resourceID, tag string) (bool, error) {
+func mutateInventoryTag(ctx context.Context, a core.ResourceAPI, verb, resourceID, name, path string) (bool, error) {
 	if verb == "remove" {
-		err := a.RemovesTag(ctx, resourceID, tag)
-		if common.IsNotFoundError(err) {
-			return false, nil
-		}
+		err := a.RemovesTag(ctx, resourceID, path)
 		return err == nil, err
 	}
 	for attempt := 1; ; attempt++ {
-		err := a.AssignTag(ctx, resourceID, tag)
+		err := a.AssignTag(ctx, resourceID, path)
 		if common.IsErrorWithStatusCode(err, http.StatusUnprocessableEntity) {
-			return false, nil
+			assigned, lookupErr := a.GetTags(ctx, resourceID)
+			if lookupErr == nil {
+				for _, tag := range assigned {
+					if tag.Name == name {
+						return false, nil
+					}
+				}
+			}
+			return false, err
 		}
 		if attempt == 3 || !common.IsErrorWithStatusCode(err, http.StatusConflict) {
 			return err == nil, err
