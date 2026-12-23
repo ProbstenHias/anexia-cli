@@ -200,6 +200,11 @@ so `--description ""` and `--role ""` are refused with the same "cannot be empti
 prefix; `--rdns ""` reaches the Engine and clears the reverse DNS name. The legacy update also
 carries `name`, but an address's name is the IP itself, so it is not offered, as with prefix.
 
+`kubernetes cluster update` offers `--version` only. It reads the cluster to show the current version
+in its prompt, then sends a sparse `PATCH` with the version alone to the Engine's v2 endpoint, which
+go-anxcloud does not model. It prints a `triggered update` note to stderr instead of the object,
+because the Engine answers with the target version and an OK state before the rollout has started.
+
 A field the Engine cannot change safely does not get a flag. `dns zone update` has no `--name`,
 because the Engine's zone update carries the name only in the request body with no old name
 anywhere in the request, so what a changed name does is undefined. Renaming is not offered rather
@@ -267,6 +272,8 @@ purpose.
 ```
 delete tag "t-1" [y/N]: 
 ```
+
+`kubernetes cluster update` prompts too, because it replaces nodes and cannot be undone.
 
 Only `y` or `yes`, case-insensitively, counts as yes. Everything else, including an empty line, is
 a no and exits with code 7.

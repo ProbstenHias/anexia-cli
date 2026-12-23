@@ -134,11 +134,14 @@ anexia kubernetes cluster create --name demo --location <location-id>
 anexia kubernetes node-pool create --name workers --cluster <cluster-id> --cpus 4 --memory 8 --disk 100
 anexia kubernetes cluster kubeconfig get <cluster-id> > kubeconfig
 anexia kubernetes node-pool list --cluster <cluster-id>
+anexia kubernetes cluster update <cluster-id> --version 1.35
 ```
 
 Sizes are entered in GiB on the command line and sent as bytes to the Engine. Passing an existing
 prefix turns off the Engine's automatic management of that prefix. `kubeconfig get` polls for the
-generated document and is bounded by `--timeout`.
+generated document and is bounded by `--timeout`. `cluster update` confirms first and only
+triggers the update, it does not wait for the rollout. The Engine reports the target version right
+away, so check the rollout with `kubectl get nodes`.
 
 ### Global flags
 
@@ -263,7 +266,7 @@ against the Engine.
 
 | Resource | list | get | create | update | delete | extra |
 | --- | :-: | :-: | :-: | :-: | :-: | --- |
-| `kubernetes cluster` | [x] | [x] | [x] | - | [x] | `kubeconfig get`/`delete` [x]; updates unsupported by the library |
+| `kubernetes cluster` | [x] | [x] | [x] | [x] | [x] | `kubeconfig get`/`delete` [x]; `update` changes the Kubernetes version only |
 | `kubernetes node-pool` | [x] | [x] | [x] | - | [x] | `--cluster` filter [x]; updates unsupported by the library |
 | `kubernetes disk` | [ ] | [ ] | [ ] | [ ] | [ ] | legacy client only |
 | `kubernetes network` | [ ] | [ ] | [ ] | [ ] | [ ] | legacy client only |
