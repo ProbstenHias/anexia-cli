@@ -295,17 +295,16 @@ come from v2. How the two versions are grouped in the CLI is not settled yet.
 
 | Resource | list | get | create | update | delete | extra |
 | --- | :-: | :-: | :-: | :-: | :-: | --- |
-| `storage bucket` | [ ] | [ ] | [ ] | [ ] | [ ] | `empty-and-delete` [ ] |
-| `storage tenant` | [ ] | [ ] | [ ] | [ ] | [ ] | |
-| `storage user` | [ ] | [ ] | [ ] | [ ] | [ ] | |
-| `storage key` | [ ] | [ ] | [ ] | [ ] | [ ] | |
-| `storage region` | [ ] | [ ] | [ ] | [ ] | [ ] | |
-| `storage endpoint` | [ ] | [ ] | [ ] | [ ] | [ ] | |
-| `storage backend` | [ ] | [ ] | [ ] | [ ] | [ ] | |
-| `storage server-interface` | [ ] | [ ] | [ ] | [ ] | [ ] | dynamic-volume API |
+| `storage bucket` | [x] | [x] | [x] | [x] | [x] | `delete --with-contents` |
+| `storage tenant` | [x] | [x] | n/a | [x] | [x] | |
+| `storage user` | [x] | [x] | [x] | [x] | [x] | |
+| `storage key` | [x] | [x] | [x] | [x] | [x] | create displays the secret link |
+| `storage region` | [x] | [x] | n/a | n/a | n/a | |
+| `storage endpoint` | [x] | [x] | n/a | n/a | n/a | |
+| `storage backend` | [x] | [x] | n/a | n/a | n/a | |
+| `storage server-interface` | [x] | [x] | [x] | [x] | [x] | dynamic-volume API |
 
-The object storage API is marked beta in go-anxcloud, and `region`, `endpoint` and `backend`
-handle updates differently from the other four, so their write verbs may not all work out.
+The object storage API is marked beta in go-anxcloud. The Engine does not expose tenant creation. The CLI offers only read commands for regions, endpoints, and backends.
 
 ### Cross-cutting
 

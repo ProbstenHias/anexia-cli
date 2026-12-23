@@ -6,12 +6,10 @@ import (
 	"fmt"
 	"io"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
 	"go.anx.io/go-anxcloud/pkg/api"
-	"go.anx.io/go-anxcloud/pkg/apis/common"
 	storage "go.anx.io/go-anxcloud/pkg/apis/objectstorage/v2"
 
 	"github.com/ProbstenHias/anexia-cli/internal/command"
@@ -20,11 +18,15 @@ import (
 	"github.com/ProbstenHias/anexia-cli/internal/resource"
 )
 
-type storageBucket struct{ storage.Bucket }
+type storageBucket struct {
+	storage.Bucket
+	Description        string   `json:"description,omitempty"`
+	ObjectLockLifetime *float64 `json:"object_lock_lifetime,omitempty"`
+}
 
 // The SDK decoder drops the lock lifetime and versioning fields.
 func (b *storageBucket) DecodeAPIResponse(_ context.Context, data io.Reader) error {
-	return json.NewDecoder(data).Decode(&b.Bucket)
+	return json.NewDecoder(data).Decode(b)
 }
 
 func bucketIdentity(b *storageBucket) command.Identity {
@@ -96,9 +98,14 @@ func resolveBucket(ctx context.Context, cmd *cobra.Command, a api.API, input str
 }
 
 func bucketCreate(opts *globalOptions, columns []resource.Column[storageBucket]) *cobra.Command {
-	var name, region, backend, tenant, customer string
+	var name, region, backend, tenant string
+	var flags bucketWriteFlags
 	create := command.Create(opts, "bucket", columns, func(ctx context.Context, cmd *cobra.Command) (storageBucket, error) {
-		if err := storageTextFlags(cmd, "name", "customer"); err != nil {
+		if err := storageTextFlags(cmd, "name", "region", "backend", "tenant"); err != nil {
+			return storageBucket{}, err
+		}
+		body, err := flags.body(cmd)
+		if err != nil {
 			return storageBucket{}, err
 		}
 		a, err := opts.API(cmd.Flags())
@@ -117,51 +124,73 @@ func bucketCreate(opts *globalOptions, columns []resource.Column[storageBucket])
 		if err != nil {
 			return storageBucket{}, err
 		}
-		b := storageBucket{Bucket: storage.Bucket{Name: name, Region: common.PartialResource{Identifier: regionID}, Backend: common.PartialResource{Identifier: backendID}, Tenant: common.PartialResource{Identifier: tenantID}, CustomerIdentifier: customer}}
-		err = a.Create(ctx, &b)
+		body["name"], body["region"], body["backend"], body["tenant"] = name, regionID, backendID, tenantID
+		var b storageBucket
+		err = a.Create(ctx, &storageWrite{IdentifiedObject: &b, body: body, result: &b})
 		return b, err
 	})
 	create.Flags().StringVar(&name, "name", "", "bucket name")
 	create.Flags().StringVar(&region, "region", "", "region name or identifier")
 	create.Flags().StringVar(&backend, "backend", "", "backend name or identifier")
 	create.Flags().StringVar(&tenant, "tenant", "", "tenant name or identifier")
-	create.Flags().StringVar(&customer, "customer", "", "customer identifier if required by your account")
+	flags.register(create)
 	command.Required(create, "name", "region", "backend", "tenant")
 	return create
 }
 
+type bucketWriteFlags struct {
+	description string
+	versioning  bool
+	lifetime    time.Duration
+}
+
+func (f *bucketWriteFlags) register(cmd *cobra.Command) {
+	cmd.Flags().StringVar(&f.description, "description", "", "bucket description")
+	cmd.Flags().BoolVar(&f.versioning, "versioning", false, "enable or disable versioning")
+	cmd.Flags().DurationVar(&f.lifetime, "object-lock-lifetime", 0, "object lock lifetime (maximum 168h); can only be enabled at creation and cannot be disabled once enabled")
+}
+
+func (f bucketWriteFlags) body(cmd *cobra.Command) (map[string]any, error) {
+	body := make(map[string]any)
+	if cmd.Flags().Changed("description") {
+		body["description"] = f.description
+	}
+	if cmd.Flags().Changed("versioning") {
+		body["versioning_active"] = f.versioning
+	}
+	if cmd.Flags().Changed("object-lock-lifetime") {
+		const day = 24 * time.Hour
+		if f.lifetime < 0 || f.lifetime > 7*day {
+			return nil, errmap.Usagef("--object-lock-lifetime must be between 0 and 168h")
+		}
+		body["object_lock_lifetime"] = float64(f.lifetime) / float64(day)
+	}
+	return body, nil
+}
+
 func bucketUpdate(opts *globalOptions, columns []resource.Column[storageBucket]) *cobra.Command {
-	var name string
-	var lifetime time.Duration
+	var flags bucketWriteFlags
 	update := command.Update(opts, "bucket", columns, func(ctx context.Context, cmd *cobra.Command, input string) (storageBucket, error) {
-		if err := command.RequireChanges(cmd, "name", "object-lock-lifetime"); err != nil {
+		if err := command.RequireChanges(cmd, "description", "versioning", "object-lock-lifetime"); err != nil {
 			return storageBucket{}, err
 		}
-		b := storageBucket{Bucket: storage.Bucket{Name: name}}
-		if cmd.Flags().Changed("name") && strings.TrimSpace(name) == "" {
-			return b, errmap.Usagef("--name must not be empty")
-		}
-		if cmd.Flags().Changed("object-lock-lifetime") {
-			const day = 24 * time.Hour
-			if lifetime < 0 || lifetime > 7*day || lifetime%day != 0 {
-				return b, errmap.Usagef("--object-lock-lifetime must be a duration of 0 to 7 whole days (for example 24h)")
-			}
-			days := int(lifetime / day)
-			b.ObjectLockLifetime = &days
+		body, err := flags.body(cmd)
+		if err != nil {
+			return storageBucket{}, err
 		}
 		a, err := opts.API(cmd.Flags())
 		if err != nil {
-			return b, err
+			return storageBucket{}, err
 		}
-		b.Identifier, err = resolveBucket(ctx, cmd, a, input)
+		id, err := resolveBucket(ctx, cmd, a, input)
 		if err != nil {
-			return b, err
+			return storageBucket{}, err
 		}
-		err = a.Update(ctx, &b)
+		b := storageBucket{Bucket: storage.Bucket{Identifier: id}}
+		err = a.Update(ctx, &storageWrite{IdentifiedObject: &b, body: body, result: &b})
 		return b, err
 	})
-	update.Flags().StringVar(&name, "name", "", "new bucket name")
-	update.Flags().DurationVar(&lifetime, "object-lock-lifetime", 0, "object lock lifetime, in whole days (for example 24h)")
+	flags.register(update)
 	return update
 }
 

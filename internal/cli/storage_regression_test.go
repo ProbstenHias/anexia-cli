@@ -31,28 +31,16 @@ func TestStorageKeySurvivesBrokenNotice(t *testing.T) {
 }
 
 func TestStorageCreateRejectsFlagsBeforeRequest(t *testing.T) {
-	const id = "0123456789abcdef0123456789abcdef"
-	for _, tc := range []struct{ noun, flag, message string }{
-		{"bucket", "--customer= ", "--customer must not be empty"},
-		{"tenant", "--customer= ", "--customer must not be empty"},
-		{"tenant", "--reseller= ", "--reseller must not be empty"},
-		{"tenant", "--share=false", "cannot send --share=false"},
+	for _, tc := range []struct{ noun, flag string }{
+		{"bucket", "--customer"}, {"user", "--reseller"}, {"key", "--share"},
 	} {
 		t.Run(tc.noun+tc.flag, func(t *testing.T) {
 			isolate(t)
 			srv, req := server(t, 200, `[]`)
-			backend := id
-			if tc.noun == "tenant" {
-				backend = "resolve-me"
-			}
-			args := []string{"--api-base-url", srv.URL, "--token", "test-token", "storage", tc.noun, "create", "--name", "test", "--backend", backend, tc.flag}
-			if tc.noun == "bucket" {
-				args = append(args, "--region", id, "--tenant", id)
-			}
-			_, _, err := run(t, args...)
-			require.Empty(t, req.method, "invalid flags must not trigger an API request")
+			_, _, err := run(t, "--api-base-url", srv.URL, "--token", "test-token", "storage", tc.noun, "create", tc.flag+"=false")
+			require.Empty(t, req.method)
 			require.Equal(t, errmap.ExitUsage, errmap.ExitCode(err))
-			require.ErrorContains(t, err, tc.message)
+			require.ErrorContains(t, err, "unknown flag: "+tc.flag)
 		})
 	}
 }

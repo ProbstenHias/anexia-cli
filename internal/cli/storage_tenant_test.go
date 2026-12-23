@@ -23,13 +23,11 @@ func TestStorageTenant(t *testing.T) {
 		{"list", "GET", base, "", []string{"list", "--limit", "1"}},
 		{"get by name", "GET", base + "/" + id, "", []string{"get", "team"}},
 		{"get yaml", "GET", base + "/" + id, "", []string{"get", id, "-o", "yaml"}},
-		{"create", "POST", base, `{"name":"Team","description":"team storage","user":"operator","backend":"` + id + `","password":"input-secret","quota":0}`, []string{"create", "--name", "Team", "--description", "team storage", "--user", "operator", "--backend", id, "--password-file", "-", "--quota", "0"}},
-		{"update", "PATCH", base + "/" + id, `{"name":"New","description":"new description","user":"new user","password":"input-secret","quota":0}`, []string{"update", id, "--name", "New", "--description", "new description", "--user", "new user", "--password-file", "-", "--quota", "0"}},
-		{"rejected password", "PATCH", base + "/" + id, `{"password":"input-secret"}`, []string{"update", id, "--password-file", "-"}},
+		{"update empty description and zero quota", "PATCH", base + "/" + id, `{"description":"","quota":0}`, []string{"update", id, "--description=", "--quota=0"}},
+		{"update quota only", "PATCH", base + "/" + id, `{"quota":1073741824}`, []string{"update", id, "--quota=1"}},
 		{"delete", "DELETE", base + "/" + id, "", []string{"delete", id, "--yes"}},
-		{"empty name", "", "", "", []string{"update", id, "--name="}},
-		{"empty description", "", "", "", []string{"update", id, "--description="}},
-		{"empty user", "", "", "", []string{"update", id, "--user="}},
+		{"no create", "", "", "", []string{"create"}},
+		{"no password flag", "", "", "", []string{"update", id, "--password-file=-"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			isolate(t)
@@ -46,11 +44,6 @@ func TestStorageTenant(t *testing.T) {
 						assert.Empty(t, body)
 					} else {
 						assert.JSONEq(t, tc.body, string(body))
-					}
-					if tc.name == "rejected password" {
-						w.WriteHeader(http.StatusUnprocessableEntity)
-						_, _ = io.WriteString(w, `{"error":{"message":"invalid input-secret","validation":{"password":"input-secret"}}}`)
-						return
 					}
 				} else if tc.method == "" || r.Method != "GET" || (r.URL.Path != base && r.URL.Path != base+"/"+id) {
 					t.Errorf("unexpected request %s %s", r.Method, r.URL)
@@ -69,16 +62,10 @@ func TestStorageTenant(t *testing.T) {
 			}))
 			defer srv.Close()
 			args := append([]string{"--api-base-url", srv.URL, "--token", "test-token", "-o", "json", "storage", "tenant"}, tc.args...)
-			out, notice, err := runWithInput(t, "input-secret\n", args...)
-			if tc.name == "rejected password" {
-				require.Error(t, err)
-				require.Equal(t, 1, calls)
-				require.NotContains(t, err.Error()+out+notice, "input-secret")
-				return
-			}
+			out, notice, err := run(t, args...)
 			if tc.method == "" {
 				require.Equal(t, errmap.ExitUsage, errmap.ExitCode(err))
-				require.ErrorContains(t, err, "must not be empty")
+				require.Zero(t, calls)
 				return
 			}
 			require.NoError(t, err)

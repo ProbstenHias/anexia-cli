@@ -16,7 +16,7 @@ func TestStorageUserWrites(t *testing.T) {
 		verb, method, suffix, body string
 		args                       []string
 	}{
-		{"create", "POST", "", `{"user_name":"alice","full_name":"Alice","enabled":false,"tenant":"` + id + `","backend":"` + id + `","customer_identifier":"","share":false}`, []string{"--name", "alice", "--full-name", "Alice", "--tenant", id, "--backend", id, "--enabled=false"}},
+		{"create", "POST", "", `{"user_name":"alice","full_name":"Alice","enabled":false,"tenant":"` + id + `","backend":"` + id + `"}`, []string{"--name", "alice", "--full-name", "Alice", "--tenant", id, "--backend", id, "--enabled=false"}},
 		{"update", "PATCH", "/" + id, `{"enabled":false}`, []string{id, "--enabled=false"}},
 	} {
 		t.Run(tc.verb, func(t *testing.T) {
