@@ -389,12 +389,12 @@ func TestCoreServiceList(t *testing.T) {
 	srv, last := server(t, http.StatusOK,
 		`{"data":[{"identifier":"s-1","name":"vsphere","title":"vSphere","category":"compute"}]}`)
 
-	stdout, _, err := run(t, "service", "list", "--token", "tok", "--api-base-url", srv.URL)
+	stdout, _, err := run(t, "service", "list", "--limit", "1", "--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Equal(t, "/api/core/v1/service.json", last.path)
 	require.Equal(t,
-		"IDENTIFIER   NAME      TITLE     CATEGORY\n"+
-			"s-1          vsphere   vSphere   compute\n",
+		"NAME      TITLE     CATEGORY   IDENTIFIER\n"+
+			"vsphere   vSphere   compute    s-1\n",
 		stdout)
 }
 
@@ -446,7 +446,7 @@ func TestListAllKeepsResultsWhenAPageAfterTheLastIsRejected(t *testing.T) {
 			}))
 			t.Cleanup(srv.Close)
 
-			args := append(slices.Clone(tt.args), "--all", "--limit", "1", "-o", "json",
+			args := append(slices.Clone(tt.args), "-o", "json",
 				"--token", "tok", "--api-base-url", srv.URL)
 
 			stdout, stderr, err := run(t, args...)
@@ -514,7 +514,7 @@ func TestCoreServiceListAllWalksPages(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	stdout, _, err := run(t, "service", "list", "--all", "--limit", "2", "-o", "json",
+	stdout, _, err := run(t, "service", "list", "-o", "json",
 		"--token", "tok", "--api-base-url", srv.URL)
 
 	require.NoError(t, err)
@@ -557,10 +557,10 @@ func TestCoreServiceListInvalidPaging(t *testing.T) {
 	isolate(t)
 
 	_, _, err := run(t, "service", "list", "--page", "0", "--token", "tok")
-	require.ErrorContains(t, err, "--page 0 must be 1 or greater")
+	require.ErrorContains(t, err, "unknown flag: --page")
 
-	_, _, err = run(t, "service", "list", "--limit", "0", "--token", "tok")
-	require.ErrorContains(t, err, "--limit 0 must be between 1 and 1000")
+	_, _, err = run(t, "service", "list", "--limit", "-1", "--token", "tok")
+	require.ErrorContains(t, err, "--limit must not be negative")
 }
 
 func TestCoreTagList(t *testing.T) {
@@ -689,7 +689,7 @@ func TestListAllRejectsAPageThatCannotBeIncremented(t *testing.T) {
 
 			require.Error(t, err)
 			require.Equal(t, errmap.ExitUsage, errmap.ExitCode(err))
-			require.ErrorContains(t, err, "too large for --all")
+			require.ErrorContains(t, err, "unknown flag: --all")
 			require.Empty(t, last.path, "an impossible walk must be rejected before a request")
 		})
 	}
