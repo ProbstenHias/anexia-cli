@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/spf13/cobra"
-	"go.anx.io/go-anxcloud/pkg/apis/common"
 	storage "go.anx.io/go-anxcloud/pkg/apis/objectstorage/v2"
 
 	"github.com/ProbstenHias/anexia-cli/internal/command"
@@ -14,8 +13,16 @@ import (
 	"github.com/ProbstenHias/anexia-cli/internal/resource"
 )
 
-func storageKeyObject(id string) *storage.Key { return &storage.Key{Identifier: id} }
-func storageKeyIdentity(k *storage.Key) command.Identity {
+type storageKey struct {
+	storage.Key
+	Description string `json:"description,omitempty"`
+}
+
+func storageKeyObject(id string) *storageKey {
+	return &storageKey{Key: storage.Key{Identifier: id}}
+}
+
+func storageKeyIdentity(k *storageKey) command.Identity {
 	k.SecretURL = ""
 	return command.Identity{ID: k.Identifier, Name: k.Name}
 }
@@ -38,48 +45,58 @@ func storageKeyExpiry(value string, now time.Time) (*time.Time, error) {
 
 func newStorageKey(opts *globalOptions) *cobra.Command {
 	noun := storageRead(opts, "key", "keys", storageKeyObject, storageKeyIdentity)
-	columns := []resource.Column[storage.Key]{
-		{Name: "name", Value: func(k *storage.Key) string { return k.Name }},
-		{Name: "identifier", Value: func(k *storage.Key) string { return k.Identifier }},
+	columns := []resource.Column[storageKey]{
+		{Name: "name", Value: func(k *storageKey) string { return k.Name }},
+		{Name: "identifier", Value: func(k *storageKey) string { return k.Identifier }},
 	}
-	createColumns := append(append([]resource.Column[storage.Key]{}, columns...), resource.Column[storage.Key]{Name: "secret URL", Value: func(k *storage.Key) string { return k.SecretURL }})
+	createColumns := append(append([]resource.Column[storageKey]{}, columns...), resource.Column[storageKey]{Name: "secret URL", Value: func(k *storageKey) string { return k.SecretURL }})
 	noun.AddCommand(storageKeyCreate(opts, createColumns), storageKeyUpdate(opts, columns), storageRemove(opts, "key", storageKeyObject, storageKeyIdentity))
 	return noun
 }
 
-func storageKeyCreate(opts *globalOptions, columns []resource.Column[storage.Key]) *cobra.Command {
-	var input storage.Key
-	var backend, tenant, user, expires string
-	create := command.Create(opts, "key", columns, func(ctx context.Context, cmd *cobra.Command) (storage.Key, error) {
-		if err := storageTextFlags(cmd, "name", "backend", "tenant", "user", "customer", "reseller"); err != nil {
-			return storage.Key{}, err
-		}
-		if cmd.Flags().Changed("share") && !input.Share {
-			return storage.Key{}, errmap.Usagef("omit --share to use the default; the API client cannot send --share=false")
+func storageKeyCreate(opts *globalOptions, columns []resource.Column[storageKey]) *cobra.Command {
+	var input storageKey
+	var backend, tenant, user, expires, description string
+	create := command.Create(opts, "key", columns, func(ctx context.Context, cmd *cobra.Command) (storageKey, error) {
+		if err := storageTextFlags(cmd, "name", "backend", "tenant", "user"); err != nil {
+			return storageKey{}, err
 		}
 		k := input
 		var err error
 		if cmd.Flags().Changed("expires") {
 			k.ExpireDate, err = storageKeyExpiry(expires, time.Now())
 			if err != nil {
-				return storage.Key{}, err
+				return storageKey{}, err
 			}
 		}
 		a, err := opts.API(cmd.Flags())
 		if err != nil {
-			return storage.Key{}, err
+			return storageKey{}, err
 		}
 		b, t, err := storageReferences(ctx, cmd, a, backend, tenant)
 		if err != nil {
-			return storage.Key{}, err
+			return storageKey{}, err
 		}
 		u, err := storageID(ctx, cmd, a, "user", user, storageUserObject(""), storageUserIdentity)
 		if err != nil {
-			return storage.Key{}, err
+			return storageKey{}, err
 		}
-		k.Backend, k.Tenant, k.User = &b, &t, &common.PartialResource{Identifier: u}
-		if err := a.Create(ctx, &k); err != nil {
-			return storage.Key{}, err
+		body := map[string]any{"name": k.Name, "backend": b.Identifier, "tenant": t.Identifier, "user": u}
+		if k.ExpireDate != nil {
+			body["expiry_date"] = k.ExpireDate
+		}
+		if cmd.Flags().Changed("description") {
+			body["description"] = description
+		}
+		result := struct {
+			*storageKey
+			Secret string `json:"secret"`
+		}{storageKey: &k}
+		if err := a.Create(ctx, &storageWrite{IdentifiedObject: &k, body: body, result: &result}); err != nil {
+			return storageKey{}, err
+		}
+		if result.Secret != "" {
+			k.SecretURL = result.Secret
 		}
 		if k.SecretURL != "" {
 			// A failed notice must not hide the created key.
@@ -93,43 +110,30 @@ func storageKeyCreate(opts *globalOptions, columns []resource.Column[storage.Key
 	flags.StringVar(&tenant, "tenant", "", "tenant name or identifier")
 	flags.StringVar(&user, "user", "", "user name or identifier")
 	flags.StringVar(&expires, "expires", "", "expiry as a Go duration or UTC date (YYYY-MM-DD)")
-	flags.StringVar(&input.CustomerIdentifier, "customer", "", "customer identifier")
-	flags.StringVar(&input.ResellerIdentifier, "reseller", "", "reseller identifier")
-	flags.BoolVar(&input.Share, "share", false, "share the key")
+	flags.StringVar(&description, "description", "", "key description")
 	command.Required(create, "name", "backend", "tenant", "user")
 	return create
 }
 
-func storageKeyUpdate(opts *globalOptions, columns []resource.Column[storage.Key]) *cobra.Command {
-	var name, expires string
-	update := command.Update(opts, "key", columns, func(ctx context.Context, cmd *cobra.Command, input string) (storage.Key, error) {
-		if err := command.RequireChanges(cmd, "name", "expires"); err != nil {
-			return storage.Key{}, err
-		}
-		if err := storageTextFlags(cmd, "name"); err != nil {
-			return storage.Key{}, err
-		}
-		k := storage.Key{Name: name}
-		var err error
-		if cmd.Flags().Changed("expires") {
-			k.ExpireDate, err = storageKeyExpiry(expires, time.Now())
-			if err != nil {
-				return storage.Key{}, err
-			}
+func storageKeyUpdate(opts *globalOptions, columns []resource.Column[storageKey]) *cobra.Command {
+	var description string
+	update := command.Update(opts, "key", columns, func(ctx context.Context, cmd *cobra.Command, input string) (storageKey, error) {
+		if err := command.RequireChanges(cmd, "description"); err != nil {
+			return storageKey{}, err
 		}
 		a, err := opts.API(cmd.Flags())
 		if err != nil {
-			return storage.Key{}, err
+			return storageKey{}, err
 		}
-		k.Identifier, err = storageID(ctx, cmd, a, "key", input, storageKeyObject(""), storageKeyIdentity)
+		id, err := storageID(ctx, cmd, a, "key", input, storageKeyObject(""), storageKeyIdentity)
 		if err != nil {
-			return storage.Key{}, err
+			return storageKey{}, err
 		}
-		err = a.Update(ctx, &k)
+		k := storageKeyObject(id)
+		err = a.Update(ctx, &storageWrite{IdentifiedObject: k, body: map[string]any{"description": description}, result: k})
 		k.SecretURL = ""
-		return k, err
+		return *k, err
 	})
-	update.Flags().StringVar(&name, "name", "", "new key name")
-	update.Flags().StringVar(&expires, "expires", "", "expiry as a Go duration or UTC date (YYYY-MM-DD)")
+	update.Flags().StringVar(&description, "description", "", "key description")
 	return update
 }

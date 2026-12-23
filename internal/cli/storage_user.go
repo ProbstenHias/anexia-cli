@@ -94,7 +94,7 @@ func newStorageUser(opts *globalOptions) *cobra.Command {
 	var createEnabled bool
 	var backend, tenant string
 	create := command.Create(opts, "user", columns, func(ctx context.Context, cmd *cobra.Command) (storage.User, error) {
-		if err := storageTextFlags(cmd, "name", "full-name", "backend", "tenant", "customer", "reseller"); err != nil {
+		if err := storageTextFlags(cmd, "name", "full-name", "backend", "tenant"); err != nil {
 			return storage.User{}, err
 		}
 		a, err := opts.API(cmd.Flags())
@@ -106,10 +106,11 @@ func newStorageUser(opts *globalOptions) *cobra.Command {
 		if err != nil {
 			return storage.User{}, err
 		}
+		body := map[string]any{"user_name": u.UserName, "full_name": u.FullName, "backend": u.Backend.Identifier, "tenant": u.Tenant.Identifier}
 		if cmd.Flags().Changed("enabled") {
-			u.Enabled = &createEnabled
+			body["enabled"] = createEnabled
 		}
-		err = a.Create(ctx, &u)
+		err = a.Create(ctx, &storageWrite{IdentifiedObject: &u, body: body, result: &u})
 		return u, err
 	})
 	create.Flags().StringVar(&createUser.UserName, "name", "", "username")
@@ -117,17 +118,11 @@ func newStorageUser(opts *globalOptions) *cobra.Command {
 	create.Flags().BoolVar(&createEnabled, "enabled", false, "enable the user")
 	create.Flags().StringVar(&backend, "backend", "", "backend name or identifier")
 	create.Flags().StringVar(&tenant, "tenant", "", "tenant name or identifier")
-	create.Flags().StringVar(&createUser.CustomerIdentifier, "customer", "", "customer identifier")
-	create.Flags().StringVar(&createUser.ResellerIdentifier, "reseller", "", "reseller identifier")
-	create.Flags().BoolVar(&createUser.Share, "share", false, "share the user")
 	command.Required(create, "name", "full-name", "backend", "tenant")
 	var patch storage.User
 	var updateEnabled bool
 	update := command.Update(opts, "user", columns, func(ctx context.Context, cmd *cobra.Command, input string) (storage.User, error) {
-		if err := command.RequireChanges(cmd, "name", "full-name", "enabled"); err != nil {
-			return storage.User{}, err
-		}
-		if err := storageTextFlags(cmd, "name", "full-name"); err != nil {
+		if err := command.RequireChanges(cmd, "full-name", "enabled"); err != nil {
 			return storage.User{}, err
 		}
 		a, err := opts.API(cmd.Flags())
@@ -139,13 +134,16 @@ func newStorageUser(opts *globalOptions) *cobra.Command {
 		if err != nil {
 			return storage.User{}, err
 		}
-		if cmd.Flags().Changed("enabled") {
-			u.Enabled = &updateEnabled
+		body := make(map[string]any)
+		if cmd.Flags().Changed("full-name") {
+			body["full_name"] = u.FullName
 		}
-		err = a.Update(ctx, &u)
+		if cmd.Flags().Changed("enabled") {
+			body["enabled"] = updateEnabled
+		}
+		err = a.Update(ctx, &storageWrite{IdentifiedObject: &u, body: body, result: &u})
 		return u, err
 	})
-	update.Flags().StringVar(&patch.UserName, "name", "", "new username")
 	update.Flags().StringVar(&patch.FullName, "full-name", "", "new full name")
 	update.Flags().BoolVar(&updateEnabled, "enabled", false, "set whether the user is enabled")
 	noun.AddCommand(create, update, storageRemove(opts, "user", storageUserObject, storageUserIdentity))

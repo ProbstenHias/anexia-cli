@@ -2,17 +2,12 @@ package cli
 
 import (
 	"context"
-	"errors"
-	"fmt"
 	"math"
-	"strings"
 
 	"github.com/spf13/cobra"
 	"go.anx.io/go-anxcloud/pkg/api"
 
-	"go.anx.io/go-anxcloud/pkg/apis/common"
 	storage "go.anx.io/go-anxcloud/pkg/apis/objectstorage/v2"
-	"go.anx.io/go-anxcloud/pkg/client"
 
 	"github.com/ProbstenHias/anexia-cli/internal/command"
 	"github.com/ProbstenHias/anexia-cli/internal/errmap"
@@ -70,7 +65,7 @@ func newStorageTenant(opts *globalOptions) *cobra.Command {
 		}
 		return a.Destroy(ctx, &storage.Tenant{Identifier: id})
 	})
-	return resource.Noun("tenant", "tenants", "Work with storage tenants", list, command.Get(opts, "tenant", columns, get), tenantCreate(opts, columns), tenantUpdate(opts, columns), remove)
+	return resource.Noun("tenant", "tenants", "Work with storage tenants", list, command.Get(opts, "tenant", columns, get), tenantUpdate(opts, columns), remove)
 }
 
 func resolveStorageTenant(ctx context.Context, cmd *cobra.Command, a api.API, input string) (string, error) {
@@ -84,123 +79,38 @@ func resolveStorageTenant(ctx context.Context, cmd *cobra.Command, a api.API, in
 	return id, nil
 }
 
-type tenantWriteFlags struct {
-	name, description, user, passwordFile string
-	quota                                 float64
-}
-
-func (f *tenantWriteFlags) register(cmd *cobra.Command) {
-	flags := cmd.Flags()
-	flags.StringVar(&f.name, "name", "", "tenant name")
-	flags.StringVar(&f.description, "description", "", "tenant description")
-	flags.StringVar(&f.user, "user", "", "backend username")
-	flags.StringVar(&f.passwordFile, "password-file", "", "read the backend password from a file or - for stdin")
-	flags.Float64Var(&f.quota, "quota", 0, "quota in GiB (0 means unlimited)")
-}
-
-func (f tenantWriteFlags) payload(cmd *cobra.Command) (storage.Tenant, error) {
-	for _, field := range []struct{ flag, value string }{{"name", f.name}, {"description", f.description}, {"user", f.user}, {"password-file", f.passwordFile}} {
-		if cmd.Flags().Changed(field.flag) && strings.TrimSpace(field.value) == "" {
-			return storage.Tenant{}, errmap.Usagef("--%s must not be empty", field.flag)
-		}
-	}
-	t := storage.Tenant{Name: f.name, Description: f.description, UserName: f.user}
-	if cmd.Flags().Changed("quota") {
-		quota := f.quota * (1 << 30)
-		if quota < 0 || math.IsNaN(quota) || math.IsInf(quota, 0) {
-			return storage.Tenant{}, errmap.Usagef("--quota must be a finite non-negative size")
-		}
-		t.Quota = &quota
-	}
-	if f.passwordFile != "" {
-		raw, err := command.ReadInput(cmd.InOrStdin(), f.passwordFile)
-		if err != nil {
-			return storage.Tenant{}, fmt.Errorf("reading tenant password: %w", err)
-		}
-		t.Password = strings.TrimSuffix(strings.TrimSuffix(string(raw), "\n"), "\r")
-		if t.Password == "" {
-			return storage.Tenant{}, errmap.Usagef("--password-file must contain a password")
-		}
-	}
-	return t, nil
-}
-
-func tenantCreate(opts *globalOptions, columns []resource.Column[storage.Tenant]) *cobra.Command {
-	var flags tenantWriteFlags
-	var backend, customer, reseller string
-	var share bool
-	create := command.Create(opts, "tenant", columns, func(ctx context.Context, cmd *cobra.Command) (storage.Tenant, error) {
-		if err := storageTextFlags(cmd, "customer", "reseller"); err != nil {
-			return storage.Tenant{}, err
-		}
-		if cmd.Flags().Changed("share") && !share {
-			return storage.Tenant{}, errmap.Usagef("omit --share to use the default; the API client cannot send --share=false")
-		}
-		t, err := flags.payload(cmd)
-		if err != nil {
-			return t, err
-		}
-		a, err := opts.API(cmd.Flags())
-		if err != nil {
-			return storage.Tenant{}, err
-		}
-		id, err := storageResolve(ctx, cmd, a, "backend", backend, &storage.S3Backend{}, func(b *storage.S3Backend) command.Identity { return command.Identity{ID: b.Identifier, Name: b.Name} })
-		if err != nil {
-			return storage.Tenant{}, err
-		}
-		t.Backend = common.PartialResource{Identifier: id}
-		t.CustomerIdentifier, t.ResellerIdentifier, t.Share = customer, reseller, share
-		err = a.Create(ctx, &t)
-		return tenantWriteResult(&t, err)
-	})
-	flags.register(create)
-	create.Flags().StringVar(&backend, "backend", "", "backend name or identifier")
-	create.Flags().StringVar(&customer, "customer", "", "customer identifier")
-	create.Flags().StringVar(&reseller, "reseller", "", "reseller identifier")
-	create.Flags().BoolVar(&share, "share", false, "share the tenant")
-	command.Required(create, "name", "backend")
-	return create
-}
-
 func tenantUpdate(opts *globalOptions, columns []resource.Column[storage.Tenant]) *cobra.Command {
-	var flags tenantWriteFlags
+	var description string
+	var quota float64
 	update := command.Update(opts, "tenant", columns, func(ctx context.Context, cmd *cobra.Command, input string) (storage.Tenant, error) {
-		if err := command.RequireChanges(cmd, "name", "description", "user", "password-file", "quota"); err != nil {
+		if err := command.RequireChanges(cmd, "description", "quota"); err != nil {
 			return storage.Tenant{}, err
 		}
-		t, err := flags.payload(cmd)
-		if err != nil {
-			return t, err
+		body := make(map[string]any)
+		if cmd.Flags().Changed("description") {
+			body["description"] = description
+		}
+		if cmd.Flags().Changed("quota") {
+			bytes := quota * (1 << 30)
+			if bytes < 0 || math.IsNaN(bytes) || math.IsInf(bytes, 0) {
+				return storage.Tenant{}, errmap.Usagef("--quota must be a finite non-negative size")
+			}
+			body["quota"] = bytes
 		}
 		a, err := opts.API(cmd.Flags())
 		if err != nil {
 			return storage.Tenant{}, err
 		}
-		t.Identifier, err = resolveStorageTenant(ctx, cmd, a, input)
+		id, err := resolveStorageTenant(ctx, cmd, a, input)
 		if err != nil {
 			return storage.Tenant{}, err
 		}
-		err = a.Update(ctx, &t)
-		return tenantWriteResult(&t, err)
+		t := storage.Tenant{Identifier: id}
+		err = a.Update(ctx, &storageWrite{IdentifiedObject: &t, body: body, result: &t})
+		t.Password = ""
+		return t, err
 	})
-	flags.register(update)
+	update.Flags().StringVar(&description, "description", "", "tenant description")
+	update.Flags().Float64Var(&quota, "quota", 0, "quota in GiB (0 means unlimited)")
 	return update
-}
-
-func tenantWriteResult(t *storage.Tenant, err error) (storage.Tenant, error) {
-	t.Password = ""
-	if err != nil {
-		// Engine validation errors can echo the password field.
-		var response *client.ResponseError
-		if errors.As(err, &response) {
-			clean := &client.ResponseError{}
-			clean.ErrorData.Code = response.ErrorData.Code
-			if response.Response != nil {
-				clean.ErrorData.Code = response.Response.StatusCode
-			}
-			return *t, clean
-		}
-		return *t, err
-	}
-	return *t, nil
 }
