@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"strings"
 
 	"github.com/anexia/go-anxsdk/paging"
 	"github.com/anexia/go-anxsdk/v1/lbaas"
@@ -44,7 +45,7 @@ func lbReadOnly[L, G any](opts *globalOptions, noun, plural string, identity fun
 		_, fetch := client(sdk.V1().LBaaS())
 		return fetch(ctx, id)
 	}
-	return resource.Noun(noun, plural, "Read "+plural,
+	return resource.Noun(noun, plural, "Read "+strings.ReplaceAll(plural, "-", " "),
 		command.List(opts, plural, lbIdentityColumns(identity), list), command.Get(opts, noun, lbIdentityColumns(getID), get))
 }
 
