@@ -90,7 +90,7 @@ func Poll(parent context.Context, notices io.Writer, what string, timeout, inter
 		// net/http reports the context's cause, not DeadlineExceeded, for a request cut off by the deadline.
 		expired := errors.Is(err, context.DeadlineExceeded) || errors.Is(err, ErrWaitTimeout)
 		if expired && errors.Is(context.Cause(ctx), ErrWaitTimeout) {
-			err = fmt.Errorf("waiting for %s: %w after %s; raise --wait-timeout (%w)", what, ErrWaitTimeout, timeout, context.DeadlineExceeded)
+			err = fmt.Errorf("waiting for %s: %w after %s, the --wait-timeout limit (%w)", what, ErrWaitTimeout, timeout, context.DeadlineExceeded)
 			if transient != nil {
 				err = fmt.Errorf("%w; last check failed: %v", err, transient) //nolint:errorlint // the timeout decides the exit code
 			}

@@ -203,7 +203,7 @@ func TestPollDeadlineDuringRequest(t *testing.T) {
 		}
 		return true, res.Body.Close()
 	})
-	require.ErrorContains(t, err, "raise --wait-timeout")
+	require.ErrorContains(t, err, "--wait-timeout")
 	require.Equal(t, errmap.ExitTimeout, errmap.ExitCode(err))
 }
 
