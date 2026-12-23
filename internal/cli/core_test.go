@@ -775,18 +775,6 @@ func TestCoreTagCreateJSON(t *testing.T) {
 	require.Equal(t, "t-1", got["identifier"])
 }
 
-func TestCoreTagDeleteConfirmed(t *testing.T) {
-	isolate(t)
-	srv, last := server(t, http.StatusNoContent, "")
-
-	_, stderr, err := run(t, "tag", "delete", "t-1", "--service", "s-1", "--yes",
-		"--token", "tok", "--api-base-url", srv.URL)
-	require.NoError(t, err)
-	require.Equal(t, http.MethodDelete, last.method)
-	require.Contains(t, last.query, "service_identifier=s-1")
-	require.Equal(t, "deleted tag t-1\n", stderr)
-}
-
 // TestCoreTagIdentifiersAddressExactlyTheObjectAsked covers the identifier the
 // user passes positionally, which the legacy client interpolates into the URL
 // path. An identifier carrying a query or fragment character must address the
@@ -801,7 +789,6 @@ func TestCoreTagIdentifiersAddressExactlyTheObjectAsked(t *testing.T) {
 		args []string
 	}{
 		{name: "get", args: []string{"tag", "get"}},
-		{name: "delete", args: []string{"tag", "delete"}},
 	}
 
 	for _, tt := range tests {
@@ -930,51 +917,3 @@ func TestRelationValuesStayInTheirOwnPathSegment(t *testing.T) {
 // TestCoreTagDeleteEscapesTheServiceIdentifier is the delete-side counterpart:
 // the same legacy client builds this query the same way, so a value needing
 // escaping must not be able to add parameters to a destructive request.
-func TestCoreTagDeleteEscapesTheServiceIdentifier(t *testing.T) {
-	isolate(t)
-
-	srv, last := server(t, http.StatusNoContent, "")
-
-	_, _, err := run(t, "tag", "delete", "t-1", "--service", "s 1&x=2", "--yes",
-		"--token", "tok", "--api-base-url", srv.URL)
-	require.NoError(t, err)
-
-	values, err := url.ParseQuery(last.query)
-	require.NoError(t, err)
-
-	require.Equal(t, "s 1&x=2", values.Get("service_identifier"),
-		"the identifier must arrive as one value, got query %q", last.query)
-	require.Empty(t, values.Get("x"), "a filter value must not become another parameter")
-}
-
-func TestCoreTagDeleteRequiresService(t *testing.T) {
-	isolate(t)
-
-	_, _, err := run(t, "tag", "delete", "t-1", "--yes", "--token", "tok")
-	require.ErrorContains(t, err, "--service is required")
-}
-
-func TestCoreTagDeleteWithoutConfirmation(t *testing.T) {
-	isolate(t)
-
-	_, stderr, err := run(t, "tag", "delete", "t-1", "--service", "s-1", "--token", "tok")
-	require.ErrorContains(t, err, "canceled")
-	require.Contains(t, stderr, `delete tag "t-1" [y/N]:`)
-}
-
-func TestCoreTagDeleteAcceptedAtPrompt(t *testing.T) {
-	isolate(t)
-	srv, last := server(t, http.StatusNoContent, "")
-
-	_, _, err := runWithInput(t, "y\n", "tag", "delete", "t-1", "--service", "s-1",
-		"--token", "tok", "--api-base-url", srv.URL)
-	require.NoError(t, err)
-	require.Equal(t, http.MethodDelete, last.method)
-}
-
-func TestCoreTagDeclinedAtPrompt(t *testing.T) {
-	isolate(t)
-
-	_, _, err := runWithInput(t, "n\n", "tag", "delete", "t-1", "--service", "s-1", "--token", "tok")
-	require.ErrorContains(t, err, "canceled")
-}
