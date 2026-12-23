@@ -72,7 +72,7 @@ func newKubernetesClusterCommand(opts *globalOptions) *cobra.Command {
 			return c, err
 		}
 		createdID := c.Identifier
-		if err := k8sWait(cmd, "cluster creation", func(poll context.Context) (bool, error) {
+		if err := k8sWait(cmd, opts, "cluster creation", func(poll context.Context) (bool, error) {
 			current := k8sv1.Cluster{Identifier: createdID}
 			if err := a.Get(poll, &current); err != nil {
 				return false, err
@@ -106,7 +106,7 @@ func newKubernetesClusterCommand(opts *globalOptions) *cobra.Command {
 		if wait, err := cmd.Flags().GetBool("wait"); err != nil || !wait {
 			return err
 		}
-		return k8sWait(cmd, "cluster deletion", func(poll context.Context) (bool, error) {
+		return k8sWait(cmd, opts, "cluster deletion", func(poll context.Context) (bool, error) {
 			err := a.Get(poll, &c)
 			if errmap.IsNotFound(err) {
 				return true, nil
@@ -155,7 +155,7 @@ func k8sValidateWait(cmd *cobra.Command) error {
 	return nil
 }
 
-func k8sWait(cmd *cobra.Command, what string, check func(context.Context) (bool, error)) error {
+func k8sWait(cmd *cobra.Command, opts *globalOptions, what string, check func(context.Context) (bool, error)) error {
 	wait, err := cmd.Flags().GetBool("wait")
 	if err != nil {
 		return err
@@ -168,5 +168,9 @@ func k8sWait(cmd *cobra.Command, what string, check func(context.Context) (bool,
 	if err != nil {
 		return err
 	}
-	return command.Poll(cmd.Context(), cmd.ErrOrStderr(), what, timeout, 5*time.Second, check)
+	return command.Poll(cmd.Context(), cmd.ErrOrStderr(), what, timeout, 5*time.Second, func(poll context.Context) (bool, error) {
+		ctx, cancel := opts.Context(poll)
+		defer cancel()
+		return check(ctx)
+	})
 }
