@@ -125,6 +125,9 @@ func newStorageUser(opts *globalOptions) *cobra.Command {
 		if err := command.RequireChanges(cmd, "full-name", "enabled"); err != nil {
 			return storage.User{}, err
 		}
+		if err := storageTextFlags(cmd, "full-name"); err != nil {
+			return storage.User{}, err
+		}
 		a, err := opts.API(cmd.Flags())
 		if err != nil {
 			return storage.User{}, err
