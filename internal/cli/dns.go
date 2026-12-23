@@ -230,6 +230,10 @@ func zoneCreateFlags(flags *pflag.FlagSet) func(*clouddnsv1.Zone) error {
 // keeps the value the preceding read returned unless a flag was passed.
 func zoneUpdateFlags(flags *pflag.FlagSet) func(*clouddnsv1.Zone) error {
 	fields := registerZoneFields(flags)
+	// Unset flags keep the zone's values, so help must not show the create defaults.
+	for name, zero := range map[string]string{"master": "false", "dnssec-mode": "", "refresh": "0", "retry": "0", "expire": "0", "ttl": "0"} {
+		flags.Lookup(name).DefValue = zero
+	}
 
 	return func(z *clouddnsv1.Zone) error {
 		changed := 0

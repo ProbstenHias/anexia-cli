@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -843,6 +844,16 @@ func TestDNSZoneDocumentHelpMarksFileRequired(t *testing.T) {
 			require.NoError(t, err)
 			require.Contains(t, stdout, "standard input (required)")
 		})
+	}
+}
+
+func TestDNSUpdateHelpShowsNoCreateDefaults(t *testing.T) {
+	isolate(t)
+	for _, noun := range []string{"zone", "record"} {
+		stdout, _, err := run(t, "dns", noun, "update", "--help")
+		require.NoError(t, err)
+		local, _, _ := strings.Cut(stdout, "Global Flags:")
+		require.NotContains(t, local, "(default ")
 	}
 }
 
