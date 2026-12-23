@@ -145,6 +145,7 @@ func TestAddressUpdateReadsBack(t *testing.T) {
 		warn               bool
 	}{
 		{"clear", "", "null", http.StatusOK, false},
+		{"clear not applied", "", `"old.example.com"`, http.StatusOK, true},
 		{"not applied", "cli-test.example.com", "null", http.StatusOK, true},
 		{"normalized name", "cli-test.example.com", `"CLI-TEST.EXAMPLE.COM."`, http.StatusOK, false},
 		{"read failed", "cli-test.example.com", "null", http.StatusForbidden, false},
@@ -174,7 +175,7 @@ func TestAddressUpdateReadsBack(t *testing.T) {
 			}
 			require.NoError(t, err)
 			require.Contains(t, out, `"name": "10.0.0.4"`)
-			require.Equal(t, tt.warn, strings.Contains(notices, "Engine did not set the reverse DNS name"))
+			require.Equal(t, tt.warn, strings.Contains(notices, "its reverse DNS name is"))
 		})
 	}
 }
