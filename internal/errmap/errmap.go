@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"sort"
 	"strings"
@@ -108,6 +109,14 @@ func isRateLimited(err error) bool {
 	}
 
 	return hasStatus(err, http.StatusTooManyRequests)
+}
+
+// IsTransient reports whether repeating a read may succeed.
+func IsTransient(err error) bool {
+	var network *net.OpError
+	return errors.Is(err, context.DeadlineExceeded) || errors.As(err, &network) || isRateLimited(err) ||
+		hasStatus(err, http.StatusInternalServerError) || hasStatus(err, http.StatusBadGateway) ||
+		hasStatus(err, http.StatusServiceUnavailable) || hasStatus(err, http.StatusGatewayTimeout)
 }
 
 // hasStatus reports whether err carries the given HTTP status from the Engine.

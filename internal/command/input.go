@@ -75,6 +75,7 @@ func WaitFlags(cmd *cobra.Command) (*bool, *time.Duration) {
 var ErrWaitTimeout = errors.New("wait timeout")
 
 // Poll checks immediately and then at interval until completion or cancellation.
+// Transient request errors do not end the wait; the last one is reported if it times out.
 func Poll(parent context.Context, notices io.Writer, what string, timeout, interval time.Duration, check func(context.Context) (bool, error)) (err error) {
 	if timeout <= 0 {
 		return errmap.Usagef("--wait-timeout must be greater than zero")
@@ -84,11 +85,15 @@ func Poll(parent context.Context, notices io.Writer, what string, timeout, inter
 	}
 	ctx, cancel := context.WithTimeoutCause(parent, timeout, ErrWaitTimeout)
 	defer cancel()
+	var transient error
 	defer func() {
 		// net/http reports the context's cause, not DeadlineExceeded, for a request cut off by the deadline.
 		expired := errors.Is(err, context.DeadlineExceeded) || errors.Is(err, ErrWaitTimeout)
 		if expired && errors.Is(context.Cause(ctx), ErrWaitTimeout) {
 			err = fmt.Errorf("waiting for %s: %w after %s; raise --wait-timeout (%w)", what, ErrWaitTimeout, timeout, context.DeadlineExceeded)
+			if transient != nil {
+				err = fmt.Errorf("%w; last check failed: %v", err, transient) //nolint:errorlint // the timeout decides the exit code
+			}
 		}
 	}()
 	if err := ctx.Err(); err != nil {
@@ -101,10 +106,11 @@ func Poll(parent context.Context, notices io.Writer, what string, timeout, inter
 	defer ticker.Stop()
 	for ctx.Err() == nil {
 		done, err := check(ctx)
-		if err != nil {
+		if err != nil && (ctx.Err() != nil || !errmap.IsTransient(err)) {
 			return err
 		}
-		if done {
+		transient = err
+		if err == nil && done {
 			return nil
 		}
 		select {

@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -18,6 +19,7 @@ import (
 	v1 "github.com/anexia/go-anxsdk/v1/common"
 	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/require"
+	"go.anx.io/go-anxcloud/pkg/api"
 	core "go.anx.io/go-anxcloud/pkg/apis/core/v1"
 
 	"github.com/ProbstenHias/anexia-cli/internal/anx"
@@ -221,6 +223,35 @@ func TestPollKeepsCheckResultAtDeadline(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestPollRetriesTransientErrors(t *testing.T) {
+	t.Parallel()
+	u, err := url.Parse("https://engine.test/vlan")
+	require.NoError(t, err)
+	for _, tt := range []struct {
+		err   error
+		calls int
+	}{
+		{api.NewHTTPError(http.StatusServiceUnavailable, http.MethodGet, u, nil), 2},
+		{fmt.Errorf("reading: %w", context.DeadlineExceeded), 2},
+		{api.NewHTTPError(http.StatusForbidden, http.MethodGet, u, nil), 1},
+	} {
+		calls := 0
+		err := command.Poll(t.Context(), io.Discard, "VLAN", time.Minute, time.Millisecond, func(context.Context) (bool, error) {
+			calls++
+			if calls == 1 {
+				return false, tt.err
+			}
+			return true, nil
+		})
+		require.Equal(t, tt.calls, calls)
+		require.Equal(t, tt.calls == 1, err != nil)
+	}
+	failed := api.NewHTTPError(http.StatusBadGateway, http.MethodGet, u, nil)
+	err = command.Poll(t.Context(), io.Discard, "VLAN", 50*time.Millisecond, time.Hour, func(context.Context) (bool, error) { return false, failed })
+	require.Equal(t, errmap.ExitTimeout, errmap.ExitCode(err))
+	require.ErrorContains(t, err, failed.Error())
 }
 
 func TestReadInput(t *testing.T) {
