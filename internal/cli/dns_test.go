@@ -359,11 +359,9 @@ func TestDNSRecordListReportsAMissingZoneBeforeAMissingToken(t *testing.T) {
 	require.Contains(t, errmap.Message(err), "--zone is required")
 }
 
-// TestDNSRecordEscapesTheZoneName is the reason --zone is escaped by hand even
-// though the generic client escapes what it appends itself. go-anxcloud
-// interpolates the zone into a path string it then parses, so an unescaped
-// question mark ends the path and the rest becomes query parameters, addressing
-// a different collection than the user named.
+// TestDNSRecordEscapesTheZoneName pins that the zone name is escaped exactly
+// once. go-anxcloud does it, so an escape in the CLI would double it, and none
+// at all would let a question mark end the path and address another collection.
 func TestDNSRecordEscapesTheZoneName(t *testing.T) {
 	isolate(t)
 	srv, last := server(t, http.StatusOK, twoRecords)
@@ -541,9 +539,8 @@ func TestDNSRecordUpdateReadsTheZoneFirst(t *testing.T) {
 
 // TestDNSRecordUpdateKeepsTheEscapedZone covers the trap in doing an update as
 // a list followed by a write. Decoding the list overwrites the record's zone
-// with a value read back out of the request URL, and that value arrives
-// decoded, so handing it straight to the update rebuilds a different path than
-// the one the user named. The validated zone has to go back on in between.
+// with a value read back out of the request URL, and the write has to address
+// the same zone with it.
 func TestDNSRecordUpdateKeepsTheEscapedZone(t *testing.T) {
 	isolate(t)
 

@@ -416,12 +416,10 @@ in the hand-written commands.
 
 Within the generic half the answer still differs by field, the same way it differs by client. An
 identifier the client appends itself is escaped by the client, so escaping it first double-encodes
-it. A field the object interpolates into its own path is not: `clouddnsv1.Record` builds its
-endpoint by formatting the zone name into a string it then parses, so an unescaped question mark
-there ends the path and the rest becomes query parameters, addressing a different zone's records
-than the user named. That one the CLI escapes. The rule is the same as for the legacy clients, read
-the object before adding or removing an escape, and pin the answer with a test that fails when the
-escape is dropped.
+it. The zone name in `clouddnsv1.Record` is escaped by the object since go-anxcloud v0.14.6, so the
+CLI passes it through as typed. Before that version the CLI had to escape it. The rule is the same
+as for the legacy clients, read the object before adding or removing an escape, and pin the answer
+with a test that fails when the value is escaped twice or not at all.
 
 Paging is the one place where the two halves cannot share an implementation. The legacy clients
 discard every byte of page metadata before returning, so `FetchPages` has only the page contents
