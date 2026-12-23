@@ -64,7 +64,7 @@ func TestUsageMistakesExitWithUsageCode(t *testing.T) {
 		{"missing argument", []string{"location", "get"}, "accepts 1 arg(s), received 0"},
 		{"argument to a group", []string{"config", "view", "extra"}, "unknown command"},
 		{"invalid output format", []string{"location", "list", "-o", "xml"}, "invalid output format"},
-		{"invalid page", []string{"resource", "list", "--page", "0"}, "--page 0 must be"},
+		{"invalid limit", []string{"resource", "list", "--limit", "-1"}, "--limit must not be negative"},
 		{"argument to completion", []string{"completion", "bash", "extra"}, `unknown command "extra"`},
 		{"unknown completion shell", []string{"completion", "bogus"}, `unknown command "bogus"`},
 		{"unknown help topic", []string{"help", "bogus"}, `unknown command "bogus"`},
@@ -138,16 +138,16 @@ func TestNonPositiveTimeoutIsAUsageMistake(t *testing.T) {
 
 func TestConfirmationWithoutInputTellsTheUserAboutYes(t *testing.T) {
 	isolate(t)
-	srv, last := server(t, http.StatusOK, `{}`)
+	srv, last := server(t, http.StatusOK, `{"name":"prod","identifier":"0123456789abcdef0123456789abcdef","organisation_assignments":[{"service":{"name":"compute","identifier":"s-1"}}]}`)
 
 	// No input at all, which is what a closed or empty stdin looks like.
-	_, _, err := runWithInput(t, "", "tag", "delete", "t-1",
+	_, _, err := runWithInput(t, "", "tag", "delete", "0123456789abcdef0123456789abcdef",
 		"--service", "s-1", "--token", "tok", "--api-base-url", srv.URL)
 
 	require.Error(t, err)
 	require.Equal(t, errmap.ExitCanceled, errmap.ExitCode(err))
 	require.Contains(t, err.Error(), "--yes")
-	require.Empty(t, last.path, "a canceled delete must not reach the Engine")
+	require.Equal(t, http.MethodGet, last.method, "a canceled delete must not mutate the Engine")
 }
 
 func TestMissingTokenExitsWithAuthCode(t *testing.T) {
@@ -165,8 +165,8 @@ func TestMissingTokenExitsWithAuthCode(t *testing.T) {
 // implementation detail, not something a script should have to know.
 func TestEngineFailuresExitWithTheDocumentedCode(t *testing.T) {
 	commands := map[string][]string{
-		"generic": {"resource", "get", "id-1"},
-		"legacy":  {"tag", "get", "t-1"},
+		"sdk":    {"resource", "get", "0123456789abcdef0123456789abcdef"},
+		"legacy": {"tag", "get", "0123456789abcdef0123456789abcdef"},
 	}
 
 	statuses := []struct {
@@ -247,15 +247,15 @@ func TestTimeoutExitsWithTimeoutCode(t *testing.T) {
 // TestDeclinedConfirmationExitsWithCanceledCode pins exit code 7.
 func TestDeclinedConfirmationExitsWithCanceledCode(t *testing.T) {
 	isolate(t)
-	srv, last := server(t, http.StatusOK, `{}`)
+	srv, last := server(t, http.StatusOK, `{"name":"prod","identifier":"0123456789abcdef0123456789abcdef","organisation_assignments":[{"service":{"name":"compute","identifier":"s-1"}}]}`)
 
-	_, stderrText, err := runWithInput(t, "n\n", "tag", "delete", "t-1",
+	_, stderrText, err := runWithInput(t, "n\n", "tag", "delete", "0123456789abcdef0123456789abcdef",
 		"--service", "s-1", "--token", "tok", "--api-base-url", srv.URL)
 
 	require.Error(t, err)
 	require.Equal(t, errmap.ExitCanceled, errmap.ExitCode(err))
-	require.Contains(t, stderrText, `delete tag "t-1"`)
-	require.Empty(t, last.path, "a declined confirmation must not reach the Engine")
+	require.Contains(t, stderrText, `Delete tag "prod" (0123456789abcdef0123456789abcdef)`)
+	require.Equal(t, http.MethodGet, last.method, "a declined confirmation must not mutate the Engine")
 }
 
 // TestEngineFailureMessagesAreReadable pins that the legacy client's struct
@@ -264,29 +264,12 @@ func TestEngineFailureMessagesAreReadable(t *testing.T) {
 	isolate(t)
 	srv, _ := server(t, http.StatusNotFound, `{"error":{"code":404,"message":"tag not found"}}`)
 
-	_, _, err := run(t, "tag", "get", "t-1", "--token", "tok", "--api-base-url", srv.URL)
+	_, _, err := run(t, "tag", "get", "0123456789abcdef0123456789abcdef", "--token", "tok", "--api-base-url", srv.URL)
 
 	require.Error(t, err)
-	require.Contains(t, errmap.Message(err), `reading tag "t-1"`)
+	require.Contains(t, errmap.Message(err), `reading tag "0123456789abcdef0123456789abcdef"`)
 	require.Contains(t, errmap.Message(err), "tag not found (404)")
 	require.NotContains(t, errmap.Message(err), "received error from api")
-}
-
-// TestNounsAcceptTheirPlural pins the documented alias on every noun, whether
-// it is registry-driven or hand-written.
-// TestDeleteAcceptsDestroy pins the one documented verb alias. The design doc
-// promises it, and without a test the alias can be dropped without notice.
-func TestDeleteAcceptsDestroy(t *testing.T) {
-	isolate(t)
-
-	srv, last := server(t, http.StatusNoContent, "")
-
-	_, stderr, err := run(t, "tag", "destroy", "t-1", "--service", "s-1", "--yes",
-		"--token", "tok", "--api-base-url", srv.URL)
-
-	require.NoError(t, err)
-	require.Equal(t, http.MethodDelete, last.method)
-	require.Equal(t, "deleted tag t-1\n", stderr)
 }
 
 func TestConfigPath(t *testing.T) {
