@@ -63,7 +63,7 @@ func TestUsageMistakesExitWithUsageCode(t *testing.T) {
 		{"missing argument", []string{"location", "get"}, "accepts 1 arg(s), received 0"},
 		{"argument to a group", []string{"config", "view", "extra"}, "unknown command"},
 		{"invalid output format", []string{"location", "list", "-o", "xml"}, "invalid output format"},
-		{"invalid page", []string{"location", "list", "--page", "0"}, "--page 0 must be"},
+		{"invalid page", []string{"resource", "list", "--page", "0"}, "--page 0 must be"},
 		{"argument to completion", []string{"completion", "bash", "extra"}, `unknown command "extra"`},
 		{"unknown completion shell", []string{"completion", "bogus"}, `unknown command "bogus"`},
 		{"unknown help topic", []string{"help", "bogus"}, `unknown command "bogus"`},

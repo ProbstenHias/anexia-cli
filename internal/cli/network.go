@@ -1,172 +1,176 @@
 package cli
 
 import (
-	"github.com/spf13/cobra"
-	"github.com/spf13/pflag"
-	corev1 "go.anx.io/go-anxcloud/pkg/apis/core/v1"
-	vlanv1 "go.anx.io/go-anxcloud/pkg/apis/vlan/v1"
+	"context"
 
-	"github.com/ProbstenHias/anexia-cli/internal/errmap"
+	v1 "github.com/anexia/go-anxsdk/v1"
+	"github.com/spf13/cobra"
+
+	"github.com/ProbstenHias/anexia-cli/internal/anx"
+	"github.com/ProbstenHias/anexia-cli/internal/command"
 	"github.com/ProbstenHias/anexia-cli/internal/resource"
 )
 
 func newNetworkCommands(opts *globalOptions) []*cobra.Command {
-	return []*cobra.Command{
-		newNetworkVlanCommand(opts),
-		newNetworkPrefixCommand(opts),
-		newNetworkAddressCommand(opts),
-	}
+	return []*cobra.Command{newVLANCommand(opts), newNetworkPrefixCommand(opts), newNetworkAddressCommand(opts)}
 }
 
-// newNetworkVlanCommand builds "network vlan". VLANs are the one object in
-// this group go-anxcloud models generically, so this is a Spec with every verb.
-// prefix and address are hand-written against legacy clients with their
-// supported verbs, including address reservation.
-func newNetworkVlanCommand(opts *globalOptions) *cobra.Command {
-	return resource.Command(opts, resource.Spec[vlanv1.VLAN, *vlanv1.VLAN]{
-		Noun:   "vlan",
-		Short:  "Work with Anexia VLANs",
-		List:   true,
-		Get:    true,
-		Delete: true,
-		Identify: func(v *vlanv1.VLAN, id string) {
-			v.Identifier = id
-		},
-		CreatePayload: vlanCreateFlags,
-		UpdatePayload: vlanUpdateFlags,
-		Filters: func(flags *pflag.FlagSet) func(*vlanv1.VLAN) {
-			// Status and Locations are the only two fields go-anxcloud
-			// marks filterable, and it refuses more than one location,
-			// so --location takes a single identifier.
-			status := flags.String("status", "", "only list VLANs in this status")
-			location := flags.String("location", "", "only list VLANs in this location")
+func newVLANCommand(opts *globalOptions) *cobra.Command {
+	return resource.Noun("vlan", "vlans", "Work with Anexia VLANs",
+		newVLANList(opts), newVLANGet(opts), newVLANCreate(opts), newVLANUpdate(opts), newVLANDelete(opts),
+	)
+}
 
-			return func(v *vlanv1.VLAN) {
-				if *status != "" {
-					v.Status = vlanv1.Status(*status)
-				}
+func vlanColumns[T any](name, id, description func(*T) string) []resource.Column[T] {
+	return []resource.Column[T]{{Name: "name", Value: name}, {Name: "identifier", Value: id}, {Name: "description", Value: description}}
+}
 
-				if *location != "" {
-					v.Locations = []corev1.Location{{Identifier: *location}}
+func newVLANList(opts *globalOptions) *cobra.Command {
+	var status, location string
+	columns := vlanColumns(func(v *v1.VlanListItem) string { return v.Name }, func(v *v1.VlanListItem) string { return v.Identifier }, func(v *v1.VlanListItem) string { return v.DescriptionCustomer })
+	cmd := command.List(opts, "VLANs", columns, func(ctx context.Context, cmd *cobra.Command, limit int) ([]v1.VlanListItem, error) {
+		sdk, err := opts.SDK(cmd.Flags())
+		if err != nil {
+			return nil, err
+		}
+		vlans := sdk.V1().Vlans()
+		fetch := vlans.ListPageFetcher(v1.VlanListParams{})
+		if status != "" || location != "" {
+			params := v1.VlanFilteredParams{Status: status}
+			if location != "" {
+				params.LocationIdentifier, err = command.CoreLocation(ctx, cmd.ErrOrStderr(), sdk, location)
+				if err != nil {
+					return nil, err
 				}
 			}
-		},
-		Columns: []resource.Column[vlanv1.VLAN]{
-			{Name: "identifier", Value: func(v *vlanv1.VLAN) string { return v.Identifier }},
-			{Name: "name", Value: func(v *vlanv1.VLAN) string { return v.Name }},
-			{Name: "status", Value: func(v *vlanv1.VLAN) string { return string(v.Status) }},
-			{Name: "location", Value: vlanLocation},
-		},
+			fetch = vlans.ListFilteredPageFetcher(params)
+		}
+		return command.Walk(ctx, cmd.ErrOrStderr(), limit, command.SDKPage(fetch))
+	})
+	cmd.Flags().StringVar(&status, "status", "", "filter VLANs by status")
+	cmd.Flags().StringVar(&location, "location", "", "filter by location name, code or identifier")
+	return cmd
+}
+
+func newVLANGet(opts *globalOptions) *cobra.Command {
+	columns := vlanColumns(func(v *v1.VlanGetResponse) string { return v.Name }, func(v *v1.VlanGetResponse) string { return v.Identifier }, func(v *v1.VlanGetResponse) string { return v.DescriptionCustomer })
+	columns = append(columns,
+		resource.Column[v1.VlanGetResponse]{Name: "status", Value: func(v *v1.VlanGetResponse) string { return v.Status }},
+		resource.Column[v1.VlanGetResponse]{Name: "location", Value: vlanLocation},
+	)
+	return command.Get(opts, "VLAN", columns, func(ctx context.Context, cmd *cobra.Command, input string) (v1.VlanGetResponse, error) {
+		return getVLAN(ctx, cmd, opts, input)
 	})
 }
 
-// vlanFields registers the flags shared by vlan create and update, returning
-// the values so each verb can decide which are required.
-type vlanFields struct {
-	location       *string
-	description    *string
-	vmProvisioning *bool
-}
-
-// registerVlanFields declares every VLAN payload flag except --location, which
-// only create takes. go-anxcloud documents that the location cannot be changed
-// through the API, so update does not pretend otherwise.
-func registerVlanFields(flags *pflag.FlagSet) vlanFields {
-	return vlanFields{
-		description:    flags.String("description", "", "customer description of the VLAN"),
-		vmProvisioning: flags.Bool("vm-provisioning", false, "allow virtual machines to be provisioned into the VLAN"),
-	}
-}
-
-func vlanCreateFlags(flags *pflag.FlagSet) func(*vlanv1.VLAN) error {
-	fields := registerVlanFields(flags)
-	fields.location = flags.String("location", "", "location identifier the VLAN is created in")
-
-	return func(v *vlanv1.VLAN) error {
-		if *fields.location == "" {
-			return errmap.Usagef("--location is required")
-		}
-
-		v.Locations = []corev1.Location{{Identifier: *fields.location}}
-		v.DescriptionCustomer = *fields.description
-		v.VMProvisioning = *fields.vmProvisioning
-
-		return nil
-	}
-}
-
-// vlanUpdateFlags applies only the flags the user actually set, so
-// "--vm-provisioning=false" counts as a change rather than as the default.
-//
-// The Engine's VLAN update changes description_customer and vm_provisioning
-// and nothing else (go-anxcloud's legacy vlan.UpdateDefinition is the
-// contract); name, role and status are Engine-assigned and the location is
-// fixed at creation. The read that precedes the write fills them all in, so
-// those are cleared again rather than echoed back at an endpoint that does not
-// take them. The identifier stays so the object still addresses the same VLAN.
-func vlanUpdateFlags(flags *pflag.FlagSet) func(*vlanv1.VLAN) error {
-	fields := registerVlanFields(flags)
-
-	return func(v *vlanv1.VLAN) error {
-		// go-anxcloud marks description_customer omitempty, so an empty
-		// string never reaches the Engine and the "cleared" description
-		// would be reported as a success that changed nothing.
-		if flags.Changed("description") && *fields.description == "" {
-			return errmap.Usagef("--description cannot be emptied: go-anxcloud drops an empty description from the request")
-		}
-
-		changed := 0
-
-		for name, apply := range map[string]func(){
-			"description":     func() { v.DescriptionCustomer = *fields.description },
-			"vm-provisioning": func() { v.VMProvisioning = *fields.vmProvisioning },
-		} {
-			if flags.Changed(name) {
-				apply()
-
-				changed++
-			}
-		}
-
-		if changed == 0 {
-			return errmap.Usagef("nothing to update: pass at least one field to change")
-		}
-
-		*v = vlanv1.VLAN{
-			Identifier:          v.Identifier,
-			DescriptionCustomer: v.DescriptionCustomer,
-			VMProvisioning:      v.VMProvisioning,
-		}
-
-		return nil
-	}
-}
-
-// vlanLocation renders the one location a VLAN has. The Engine returns an
-// array and go-anxcloud says there is no way to configure more than one, so
-// anything past the first is not something a column can show honestly; the
-// full array is one "-o json" away.
-//
-// The two endpoints disagree on where the site code lives. core/location fills
-// "code" and gives "name" the long form, while the VLAN endpoint sends the code
-// as "name" and no "code" at all. Both decode into the same struct, so the
-// column takes whichever field arrived rather than picking one and rendering
-// blank against the other.
-//
-// A create has neither: the Engine assigns the name and the user typed only a
-// location identifier, so that is what a failed create is described by.
-func vlanLocation(v *vlanv1.VLAN) string {
+func vlanLocation(v *v1.VlanGetResponse) string {
 	if len(v.Locations) == 0 {
 		return ""
 	}
-
-	if code := v.Locations[0].Code; code != "" {
-		return code
+	l := v.Locations[0]
+	for _, value := range []string{l.Code, l.Name, l.Identifier} {
+		if value != "" {
+			return value
+		}
 	}
+	return ""
+}
 
-	if name := v.Locations[0].Name; name != "" {
-		return name
+func getVLAN(ctx context.Context, cmd *cobra.Command, opts *globalOptions, input string) (v1.VlanGetResponse, error) {
+	sdk, err := opts.SDK(cmd.Flags())
+	if err != nil {
+		return v1.VlanGetResponse{}, err
 	}
+	vlans := sdk.V1().Vlans()
+	id, err := vlanPath(ctx, cmd, vlans, input)
+	if err != nil {
+		return v1.VlanGetResponse{}, err
+	}
+	return vlans.Get(ctx, id)
+}
 
-	return v.Locations[0].Identifier
+func newVLANCreate(opts *globalOptions) *cobra.Command {
+	var payload v1.VlanCreateRequest
+	var location string
+	columns := vlanColumns(func(v *v1.VlanCreateResponse) string { return v.Name }, func(v *v1.VlanCreateResponse) string { return v.Identifier }, func(v *v1.VlanCreateResponse) string { return v.DescriptionCustomer })
+	cmd := command.Create(opts, "VLAN", columns, func(ctx context.Context, cmd *cobra.Command) (v1.VlanCreateResponse, error) {
+		sdk, err := opts.SDK(cmd.Flags())
+		if err != nil {
+			return v1.VlanCreateResponse{}, err
+		}
+		request := payload
+		request.LocationIdentifier, err = command.CoreLocation(ctx, cmd.ErrOrStderr(), sdk, location)
+		if err != nil {
+			return v1.VlanCreateResponse{}, err
+		}
+		return sdk.V1().Vlans().Create(ctx, request)
+	})
+	cmd.Flags().StringVar(&location, "location", "", "location name, code or identifier")
+	cmd.Flags().StringVar(&payload.DescriptionCustomer, "description", "", "customer description")
+	cmd.Flags().BoolVar(&payload.VMProvisioning, "vm-provisioning", false, "allow VM provisioning")
+	command.Required(cmd, "location")
+	return cmd
+}
+
+func newVLANUpdate(opts *globalOptions) *cobra.Command {
+	var description string
+	var vmProvisioning bool
+	columns := vlanColumns(func(v *v1.VlanUpdateResponse) string { return v.Name }, func(v *v1.VlanUpdateResponse) string { return v.Identifier }, func(v *v1.VlanUpdateResponse) string { return v.DescriptionCustomer })
+	cmd := command.Update(opts, "VLAN", columns, func(ctx context.Context, cmd *cobra.Command, input string) (v1.VlanUpdateResponse, error) {
+		if err := command.RequireChanges(cmd, "description", "vm-provisioning"); err != nil {
+			return v1.VlanUpdateResponse{}, err
+		}
+		var request v1.VlanUpdateRequest
+		if cmd.Flags().Changed("description") {
+			request.DescriptionCustomer = &description
+		}
+		if cmd.Flags().Changed("vm-provisioning") {
+			request.VMProvisioning = &vmProvisioning
+		}
+		sdk, err := opts.SDK(cmd.Flags())
+		if err != nil {
+			return v1.VlanUpdateResponse{}, err
+		}
+		vlans := sdk.V1().Vlans()
+		id, err := vlanPath(ctx, cmd, vlans, input)
+		if err != nil {
+			return v1.VlanUpdateResponse{}, err
+		}
+		return anx.UpdateVLAN(ctx, vlans, id, request)
+	})
+	cmd.Flags().StringVar(&description, "description", "", "customer description")
+	cmd.Flags().BoolVar(&vmProvisioning, "vm-provisioning", false, "allow VM provisioning")
+	return cmd
+}
+
+func newVLANDelete(opts *globalOptions) *cobra.Command {
+	return command.Delete(opts, "VLAN", false, func(ctx context.Context, cmd *cobra.Command, input string) (command.Identity, error) {
+		vlan, err := getVLAN(ctx, cmd, opts, input)
+		return command.Identity{ID: vlan.Identifier, Name: vlan.Name}, err
+	}, func(ctx context.Context, cmd *cobra.Command, id string) error {
+		path, err := command.PathID("VLAN", id)
+		if err != nil {
+			return err
+		}
+		sdk, err := opts.SDK(cmd.Flags())
+		if err != nil {
+			return err
+		}
+		return sdk.V1().Vlans().Delete(ctx, path)
+	})
+}
+
+func vlanPath(ctx context.Context, cmd *cobra.Command, vlans v1.VlansAPI, input string) (string, error) {
+	id, err := command.Resolve(ctx, "VLAN", input, func(ctx context.Context) ([]command.Identity, error) {
+		items, err := command.Walk(ctx, cmd.ErrOrStderr(), 0, command.SDKPage(vlans.ListPageFetcher(v1.VlanListParams{})))
+		identities := make([]command.Identity, 0, len(items))
+		for _, v := range items {
+			identities = append(identities, command.Identity{ID: v.Identifier, Name: v.Name})
+		}
+		return identities, err
+	})
+	if err != nil {
+		return "", err
+	}
+	return command.PathID("VLAN", id)
 }

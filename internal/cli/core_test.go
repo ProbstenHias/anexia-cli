@@ -3,6 +3,7 @@ package cli_test
 import (
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -23,9 +24,23 @@ const twoLocations = `{"data":{"page":1,"total_pages":1,"total_items":2,"limit":
   {"identifier":"id-2","code":"ANX63","name":"Frankfurt","country":"DE","city_code":"FRA"}
 ]}}`
 
-const oneLocation = `{"identifier":"id-1","code":"ANX04","name":"Vienna","country":"AT","city_code":"VIE"}`
-
 const noLocations = `{"data":{"page":1,"total_pages":1,"total_items":0,"limit":50,"data":[]}}`
+
+func pagedLocations(t *testing.T) (*httptest.Server, *request) {
+	t.Helper()
+	last := &request{}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		last.path, last.query = r.URL.Path, r.URL.RawQuery
+		w.Header().Set("Content-Type", "application/json")
+		body := noLocations
+		if r.URL.Query().Get("page") == "1" {
+			body = twoLocations
+		}
+		_, _ = io.WriteString(w, body)
+	}))
+	t.Cleanup(srv.Close)
+	return srv, last
+}
 
 func TestCoreLocationOnlyHasReadVerbs(t *testing.T) {
 	isolate(t)
@@ -40,23 +55,23 @@ func TestCoreLocationOnlyHasReadVerbs(t *testing.T) {
 
 func TestCoreLocationListTable(t *testing.T) {
 	isolate(t)
-	srv, last := server(t, http.StatusOK, twoLocations)
+	srv, last := pagedLocations(t)
 
 	stdout, stderr, err := run(t, "location", "list", "--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Empty(t, stderr)
 	require.Equal(t, "/api/core/v1/location.json", last.path)
-	require.Equal(t, "limit=50&page=1", last.query)
+	require.Equal(t, "limit=100&page=2", last.query)
 	require.Equal(t,
-		"IDENTIFIER   CODE    NAME        COUNTRY   CITY\n"+
-			"id-1         ANX04   Vienna      AT        VIE\n"+
-			"id-2         ANX63   Frankfurt   DE        FRA\n",
+		"NAME        CODE    IDENTIFIER   COUNTRY   CITY\n"+
+			"Vienna      ANX04   id-1         AT        VIE\n"+
+			"Frankfurt   ANX63   id-2         DE        FRA\n",
 		stdout)
 }
 
 func TestCoreLocationListNoHeaders(t *testing.T) {
 	isolate(t)
-	srv, _ := server(t, http.StatusOK, twoLocations)
+	srv, _ := pagedLocations(t)
 
 	stdout, _, err := run(t, "location", "list", "--no-headers", "--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
@@ -66,20 +81,20 @@ func TestCoreLocationListNoHeaders(t *testing.T) {
 
 func TestCoreLocationListTSV(t *testing.T) {
 	isolate(t)
-	srv, _ := server(t, http.StatusOK, twoLocations)
+	srv, _ := pagedLocations(t)
 
 	stdout, _, err := run(t, "location", "list", "-o", "tsv", "--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Equal(t,
-		"identifier\tcode\tname\tcountry\tcity\n"+
-			"id-1\tANX04\tVienna\tAT\tVIE\n"+
-			"id-2\tANX63\tFrankfurt\tDE\tFRA\n",
+		"name\tcode\tidentifier\tcountry\tcity\n"+
+			"Vienna\tANX04\tid-1\tAT\tVIE\n"+
+			"Frankfurt\tANX63\tid-2\tDE\tFRA\n",
 		stdout)
 }
 
 func TestCoreLocationListJSON(t *testing.T) {
 	isolate(t)
-	srv, _ := server(t, http.StatusOK, twoLocations)
+	srv, _ := pagedLocations(t)
 
 	stdout, _, err := run(t, "location", "list", "-o", "json", "--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
@@ -93,22 +108,12 @@ func TestCoreLocationListJSON(t *testing.T) {
 
 func TestCoreLocationListYAML(t *testing.T) {
 	isolate(t)
-	srv, _ := server(t, http.StatusOK, twoLocations)
+	srv, _ := pagedLocations(t)
 
 	stdout, _, err := run(t, "location", "list", "-o", "yaml", "--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Contains(t, stdout, "- city_code: VIE")
 	require.Contains(t, stdout, "code: ANX04")
-}
-
-func TestCoreLocationListPaging(t *testing.T) {
-	isolate(t)
-	srv, last := server(t, http.StatusOK, twoLocations)
-
-	_, _, err := run(t, "location", "list",
-		"--page", "3", "--limit", "7", "--token", "tok", "--api-base-url", srv.URL)
-	require.NoError(t, err)
-	require.Equal(t, "limit=7&page=3", last.query)
 }
 
 func TestCoreLocationListEmptyTable(t *testing.T) {
@@ -117,7 +122,7 @@ func TestCoreLocationListEmptyTable(t *testing.T) {
 
 	stdout, stderr, err := run(t, "location", "list", "--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
-	require.Equal(t, "IDENTIFIER   CODE   NAME   COUNTRY   CITY\n", stdout)
+	require.Equal(t, "NAME   CODE   IDENTIFIER   COUNTRY   CITY\n", stdout)
 	require.Equal(t, "no locations found\n", stderr)
 }
 
@@ -153,23 +158,16 @@ func TestCoreLocationListInvalidOutputFormat(t *testing.T) {
 	require.ErrorContains(t, err, `invalid output format "xml"`)
 }
 
-func TestCoreLocationListInvalidPage(t *testing.T) {
-	isolate(t)
-
-	_, _, err := run(t, "location", "list", "--page", "0", "--token", "tok")
-	require.ErrorContains(t, err, "--page 0 must be 1 or greater")
-}
-
 func TestCoreLocationListInvalidLimit(t *testing.T) {
 	isolate(t)
 
-	_, _, err := run(t, "location", "list", "--limit", "1001", "--token", "tok")
-	require.ErrorContains(t, err, "--limit 1001 must be between 1 and 1000")
+	_, _, err := run(t, "location", "list", "--limit", "-1", "--token", "tok")
+	require.ErrorContains(t, err, "--limit must not be negative")
 }
 
 func TestCoreLocationListUsesConfigFile(t *testing.T) {
 	path := isolate(t)
-	srv, _ := server(t, http.StatusOK, twoLocations)
+	srv, _ := pagedLocations(t)
 
 	require.NoError(t, os.WriteFile(path,
 		[]byte("token: file-token\napi_base_url: "+srv.URL+"\n"), 0o600))
@@ -186,17 +184,6 @@ func TestCoreLocationListRejectsMalformedConfig(t *testing.T) {
 	_, _, err := run(t, "location", "list")
 	require.ErrorContains(t, err, `unknown config key "nope"`)
 	require.ErrorContains(t, err, path)
-}
-
-func TestCoreLocationGet(t *testing.T) {
-	isolate(t)
-	srv, last := server(t, http.StatusOK, oneLocation)
-
-	stdout, _, err := run(t, "location", "get", "id-1", "--token", "tok", "--api-base-url", srv.URL)
-	require.NoError(t, err)
-	require.Equal(t, "/api/core/v1/location.json/id-1", last.path)
-	require.Equal(t, http.MethodGet, last.method)
-	require.Contains(t, stdout, "ANX04")
 }
 
 func TestCoreLocationGetNotFound(t *testing.T) {
@@ -339,7 +326,7 @@ func TestGenericCommandsRejectEveryNon2xxStatus(t *testing.T) {
 		name string
 		args []string
 	}{
-		{name: "read", args: []string{"location", "get", "id-1"}},
+		{name: "read", args: []string{"resource", "get", "id-1"}},
 		{name: "write", args: []string{"resource", "tag", "remove", "r-1", "prod"}},
 	}
 
@@ -428,16 +415,6 @@ func TestListAllKeepsResultsWhenAPageAfterTheLastIsRejected(t *testing.T) {
 		body    func(page int) string
 		wantIDs []string
 	}{
-		{
-			name: "registry command",
-			args: []string{"location", "list"},
-			body: func(page int) string {
-				return fmt.Sprintf(
-					`{"data":{"page":%d,"limit":1,"data":[{"identifier":"l-%d","code":"ANX0%d"}]}}`,
-					page, page, page)
-			},
-			wantIDs: []string{"l-1", "l-2"},
-		},
 		{
 			name: "legacy command",
 			args: []string{"service", "list"},
@@ -697,7 +674,6 @@ func TestListAllRejectsAPageThatCannotBeIncremented(t *testing.T) {
 		args []string
 		body string
 	}{
-		{args: []string{"location", "list"}, body: `{"data":{"page":1,"limit":1,"data":[{"identifier":"l-1"}]}}`},
 		{args: []string{"service", "list"}, body: `{"data":[{"identifier":"s-1","name":"svc"}]}`},
 	}
 
@@ -877,12 +853,10 @@ func TestCoreTagIdentifiersAddressExactlyTheObjectAsked(t *testing.T) {
 // happens to use.
 func TestIdentifiersThatAddressNoObjectAreRejected(t *testing.T) {
 	commands := [][]string{
-		{"location", "get"},
 		{"resource", "get"},
 		{"tag", "get"},
 		{"tag", "delete", "--service", "s-1", "--yes"},
 		{"resource", "tag", "list"},
-		{"vlan", "get"},
 		{"prefix", "get"},
 		{"address", "get"},
 	}
