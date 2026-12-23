@@ -59,11 +59,11 @@ func newVMCreate(opts *globalOptions) *cobra.Command {
 		}},
 		{Name: "task", Value: func(result *vmCreateResult) string { return result.TaskID }},
 	}
-	cmd := command.Create(opts, "VM", columns, func(ctx context.Context, cmd *cobra.Command) (vmCreateResult, error) {
+	cmd := command.Create(opts, "VM", columns, func(_ context.Context, cmd *cobra.Command) (vmCreateResult, error) {
 		if *wait && *timeout <= 0 {
 			return vmCreateResult{}, errmap.Usagef("--wait-timeout must be greater than zero")
 		}
-		definition, err := prepareVMDefinition(ctx, cmd, opts, &input)
+		definition, err := prepareVMDefinition(cmd, opts, &input)
 		if err != nil {
 			return vmCreateResult{}, err
 		}
@@ -71,7 +71,7 @@ func newVMCreate(opts *globalOptions) *cobra.Command {
 		if err != nil {
 			return vmCreateResult{}, err
 		}
-		return provisionVM(ctx, cmd, opts, c, &definition, *wait, *timeout)
+		return provisionVM(cmd, opts, c, &definition, *wait, *timeout)
 	})
 	flags := cmd.Flags()
 	flags.StringVar(&input.name, "name", "", "VM hostname")
@@ -95,7 +95,7 @@ func newVMCreate(opts *globalOptions) *cobra.Command {
 	return cmd
 }
 
-func prepareVMDefinition(ctx context.Context, cmd *cobra.Command, opts *globalOptions, in *vmCreateFlags) (vm.Definition, error) {
+func prepareVMDefinition(cmd *cobra.Command, opts *globalOptions, in *vmCreateFlags) (vm.Definition, error) {
 	if err := validateVMCreate(cmd, in); err != nil {
 		return vm.Definition{}, err
 	}
@@ -103,6 +103,12 @@ func prepareVMDefinition(ctx context.Context, cmd *cobra.Command, opts *globalOp
 	if err != nil {
 		return vm.Definition{}, err
 	}
+	def := vm.Definition{Hostname: in.name, Memory: memory, CPUs: in.cpus, Disk: in.disk, TemplateType: string(vspherev1.TypeTemplate)}
+	if err := readVMCreateFiles(cmd, in, &def); err != nil {
+		return vm.Definition{}, err
+	}
+	ctx, cancel := opts.Context(cmd.Context())
+	defer cancel()
 	location, err := vmLocationPath(ctx, cmd, opts, in.location)
 	if err != nil {
 		return vm.Definition{}, err
@@ -135,17 +141,12 @@ func prepareVMDefinition(ctx context.Context, cmd *cobra.Command, opts *globalOp
 	if err != nil {
 		return vm.Definition{}, err
 	}
-	def := vm.Definition{
-		Location: location, TemplateType: string(vspherev1.TypeTemplate), TemplateID: templateID,
-		Hostname: in.name, Memory: memory, CPUs: in.cpus, Disk: in.disk, DiskType: disk, CPUPerformanceType: cpu, Network: []vm.Network{network},
-	}
+	def.Location, def.TemplateID = location, templateID
+	def.DiskType, def.CPUPerformanceType, def.Network = disk, cpu, []vm.Network{network}
 	for i, dest := range []*string{&def.DNS1, &def.DNS2, &def.DNS3, &def.DNS4} {
 		if i < len(in.dns) {
 			*dest = in.dns[i]
 		}
-	}
-	if err := readVMCreateFiles(cmd, in, &def); err != nil {
-		return vm.Definition{}, err
 	}
 	return def, nil
 }
@@ -301,32 +302,42 @@ type vmProvisionError struct {
 func (e vmProvisionError) Error() string { return e.message }
 func (e vmProvisionError) Unwrap() error { return e.cause }
 
-func provisionVM(ctx context.Context, cmd *cobra.Command, opts *globalOptions, c client.Client, def *vm.Definition, wait bool, timeout time.Duration) (vmCreateResult, error) {
+func provisionVM(cmd *cobra.Command, opts *globalOptions, c client.Client, def *vm.Definition, wait bool, timeout time.Duration) (vmCreateResult, error) {
+	ctx, cancel := opts.Context(cmd.Context())
 	result, err := vm.NewAPI(c).Provision(ctx, *def, true)
+	cancel()
 	if err != nil {
 		return vmCreateResult{}, vmProvisionError{"provisioning request failed; Engine details withheld", err}
 	}
 	task, err := command.PathID("provisioning task", result.Identifier)
 	if err != nil || (def.Password != "" && strings.Contains(result.Identifier, def.Password)) {
-		return vmCreateResult{}, errors.New("provisioning started but returned an invalid task identifier")
+		return vmCreateResult{}, errors.New("provisioning started but returned an invalid task identifier; do not retry creation")
 	}
 	if !wait {
-		_, err := fmt.Fprintln(cmd.ErrOrStderr(), "started VM provisioning")
-		return vmCreateResult{TaskID: result.Identifier}, err
+		if _, err := fmt.Fprintln(cmd.ErrOrStderr(), "started VM provisioning"); err != nil {
+			return vmCreateResult{}, fmt.Errorf("provisioning started (task %q); do not retry creation: %w", result.Identifier, err)
+		}
+		return vmCreateResult{TaskID: result.Identifier}, nil
 	}
-	id, err := waitVMProvisioning(cmd, opts, c, task, timeout)
+	vmID, err := waitVMProvisioning(cmd, opts, c, task, timeout)
 	if err != nil {
-		return vmCreateResult{}, err
+		return vmCreateResult{}, fmt.Errorf("provisioning started (task %q); do not retry creation: %w", result.Identifier, err)
 	}
-	ctx, cancel := opts.Context(cmd.Context())
+	id, err := command.PathID("VM", vmID)
+	if err != nil || (def.Password != "" && strings.Contains(vmID, def.Password)) {
+		return vmCreateResult{}, fmt.Errorf("provisioning started (task %q); do not retry creation: provisioning completed without a usable VM identifier", result.Identifier)
+	}
+	ctx, cancel = opts.Context(cmd.Context())
 	defer cancel()
 	item, err := info.NewAPI(c).Get(ctx, id)
 	if err != nil {
-		return vmCreateResult{}, vmProvisionError{"provisioned VM but could not read its details", err}
+		return vmCreateResult{}, fmt.Errorf("provisioning started (task %q, VM %q); do not retry creation: %w", result.Identifier, vmID,
+			vmProvisionError{"could not read its details", err})
 	}
 	state, err := powercontrol.NewAPI(c).Get(ctx, id)
 	if err != nil {
-		return vmCreateResult{}, vmProvisionError{"provisioned VM but could not read its power state", err}
+		return vmCreateResult{}, fmt.Errorf("provisioning started (task %q, VM %q); do not retry creation: %w", result.Identifier, vmID,
+			vmProvisionError{"could not read its power state", err})
 	}
 	return vmCreateResult{vmDetails: &vmDetails{Info: item, PowerState: state}}, nil
 }
@@ -337,8 +348,14 @@ func waitVMProvisioning(cmd *cobra.Command, opts *globalOptions, c client.Client
 		ctx, cancel := opts.Context(ctx)
 		defer cancel()
 		state, err := progress.NewAPI(c).Get(ctx, task)
-		if err != nil || len(state.Errors) != 0 {
-			return false, vmProvisionError{"provisioning progress reported an error; Engine details withheld", err}
+		if errmap.IsNotFound(err) {
+			return false, nil
+		}
+		if err != nil && !errors.Is(err, progress.ErrProgress) {
+			return false, vmProvisionError{"reading provisioning progress failed; Engine details withheld", err}
+		}
+		if len(state.Errors) != 0 {
+			return false, errors.New("provisioning task reported errors; Engine details withheld")
 		}
 		switch state.Status {
 		case progress.StatusFailed, progress.StatusCancelled:
@@ -351,10 +368,7 @@ func waitVMProvisioning(cmd *cobra.Command, opts *globalOptions, c client.Client
 				return false, nil
 			}
 		}
-		id, err = command.PathID("VM", state.VMIdentifier)
-		if err != nil {
-			return false, errors.New("provisioning completed without a usable VM identifier")
-		}
+		id = state.VMIdentifier
 		return true, nil
 	})
 	return id, err
