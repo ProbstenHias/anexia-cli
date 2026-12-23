@@ -36,13 +36,13 @@ func (*clusterVersionBump) FilterAPIRequest(_ context.Context, req *http.Request
 	return req, nil
 }
 
-// newKubernetesClusterUpdateCommand moves a cluster to the next Kubernetes
+// newKubernetesClusterUpgradeCommand moves a cluster to the next Kubernetes
 // minor version. It confirms first, because Kubernetes has no downgrade.
-func newKubernetesClusterUpdateCommand(opts *globalOptions) *cobra.Command {
+func newKubernetesClusterUpgradeCommand(opts *globalOptions) *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "update <id>",
-		Short: "Trigger the update of a cluster to the next Kubernetes minor version",
-		Long:  "Trigger the update of a cluster to the next Kubernetes minor version. The Engine picks the version. The command returns once the Engine accepts the update and does not wait for the rollout. Check the rollout with \"kubectl version\" and \"kubectl get nodes\".",
+		Use:   "upgrade <name-or-id>",
+		Short: "Trigger the upgrade of a cluster to the next Kubernetes minor version",
+		Long:  "Trigger the upgrade of a cluster to the next Kubernetes minor version. The Engine picks the version. The command returns once the Engine accepts the upgrade and does not wait for the rollout. Check the rollout with \"kubectl version\" and \"kubectl get nodes\".",
 		Args:  cobra.ExactArgs(1),
 	}
 	cmd.RunE = func(cmd *cobra.Command, args []string) error {
@@ -60,7 +60,7 @@ func newKubernetesClusterUpdateCommand(opts *globalOptions) *cobra.Command {
 		if err := apiClient.Get(readCtx, &cluster); err != nil {
 			return opts.Fail(fmt.Errorf("reading cluster %q: %w", args[0], err))
 		}
-		question := fmt.Sprintf("update cluster %q from Kubernetes %s to the next minor version", cluster.Name, cluster.Version)
+		question := fmt.Sprintf("upgrade cluster %q from Kubernetes %s to the next minor version", cluster.Name, cluster.Version)
 		if err := confirm.Prompt(cmd.InOrStdin(), cmd.ErrOrStderr(), question, opts.AssumeYes()); err != nil {
 			return err
 		}
@@ -69,9 +69,9 @@ func newKubernetesClusterUpdateCommand(opts *globalOptions) *cobra.Command {
 		ctx, cancel := opts.Context(cmd.Context())
 		defer cancel()
 		if err := apiClient.Create(ctx, &clusterVersionBump{Cluster: args[0]}); err != nil {
-			return opts.Fail(fmt.Errorf("updating cluster %q: %w", args[0], err))
+			return opts.Fail(fmt.Errorf("upgrading cluster %q: %w", args[0], err))
 		}
-		if _, err := fmt.Fprintf(cmd.ErrOrStderr(), "triggered update of cluster %q from Kubernetes %s to the next minor version\n", cluster.Name, cluster.Version); err != nil {
+		if _, err := fmt.Fprintf(cmd.ErrOrStderr(), "started upgrade of cluster %q from Kubernetes %s to the next minor version\n", cluster.Name, cluster.Version); err != nil {
 			return fmt.Errorf("writing status: %w", err)
 		}
 		return nil

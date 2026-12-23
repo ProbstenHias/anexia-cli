@@ -115,7 +115,7 @@ func newKubernetesClusterCommand(opts *globalOptions) *cobra.Command {
 		})
 	})
 	command.WaitFlags(remove)
-	return resource.Noun("cluster", "clusters", "Work with Kubernetes clusters", list, get, create, remove, newKubernetesClusterUpdateCommand(opts))
+	return resource.Noun("cluster", "clusters", "Work with Kubernetes clusters", list, get, create, remove, newKubernetesClusterUpgradeCommand(opts), newK8sClusterSettings(opts, columns))
 }
 
 func k8sReadCluster(ctx context.Context, cmd *cobra.Command, a api.API, input string) (k8sv1.Cluster, error) {

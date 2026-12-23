@@ -11,10 +11,10 @@ import (
 	"github.com/ProbstenHias/anexia-cli/internal/errmap"
 )
 
-func TestKubernetesClusterUpdate(t *testing.T) {
+func TestKubernetesClusterUpgrade(t *testing.T) {
 	read := request{method: http.MethodGet, path: "/api/kubernetes/v1/cluster.json/c-1"}
 	trigger := request{method: http.MethodPost, path: "/api/kubernetes/v2/cluster/c-1/trigger/bump_kubernetes_minor_version"}
-	const triggered = "triggered update of cluster \"demo\" from Kubernetes 1.34 to the next minor version\n"
+	const triggered = "started upgrade of cluster \"demo\" from Kubernetes 1.34 to the next minor version\n"
 
 	tests := []struct {
 		name          string
@@ -55,7 +55,7 @@ func TestKubernetesClusterUpdate(t *testing.T) {
 			flags:         []string{"--yes"},
 			triggerStatus: http.StatusUnprocessableEntity,
 			wantRequests:  []request{read, trigger},
-			wantError:     `updating cluster "c-1"`,
+			wantError:     `upgrading cluster "c-1"`,
 		},
 		{
 			name:      "identifier that would change the path",
@@ -81,7 +81,7 @@ func TestKubernetesClusterUpdate(t *testing.T) {
 			}))
 			t.Cleanup(srv.Close)
 
-			args := append([]string{"k8s", "cluster", "update", tt.id}, tt.flags...)
+			args := append([]string{"k8s", "cluster", "upgrade", tt.id}, tt.flags...)
 			args = append(args, "--token", "tok", "--api-base-url", srv.URL)
 			stdout, stderr, err := runWithInput(t, tt.input, args...)
 
@@ -97,4 +97,29 @@ func TestKubernetesClusterUpdate(t *testing.T) {
 			require.Contains(t, stderr, tt.wantStatus)
 		})
 	}
+}
+
+func TestK8sClusterSettings(t *testing.T) {
+	isolate(t)
+	const id = "11111111111111111111111111111111"
+	var last request
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet {
+			body, err := io.ReadAll(r.Body)
+			if err != nil {
+				t.Error(err)
+			}
+			last = request{method: r.Method, path: r.URL.Path, body: string(body)}
+		}
+		w.Header().Set("Content-Type", "application/json")
+		if _, err := io.WriteString(w, `{"identifier":"`+id+`","name":"demo"}`); err != nil {
+			t.Error(err)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	_, _, err := run(t, "k8s", "cluster", "update", id, "--enable-autoscaling=false", "--api-server-allowlist=", "--token", "tok", "--api-base-url", srv.URL)
+	require.NoError(t, err)
+	require.Equal(t, http.MethodPatch, last.method)
+	require.Equal(t, "/api/kubernetes/v2/cluster/"+id, last.path)
+	require.JSONEq(t, `{"autoscaling":false,"apiserver_allowlist":""}`, last.body)
 }
