@@ -39,7 +39,7 @@ jobs:
       - uses: goreleaser/goreleaser-action@v7
         if: ${{ steps.release.outputs.release_created }}
         with:
-          version: v2.17.1
+          version: v2.20.7
           args: release --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

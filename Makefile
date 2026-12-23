@@ -9,48 +9,50 @@ LDFLAGS     := -s -w \
 	-X $(PKG)/internal/cli.date=$(DATE)
 
 GOLANGCI_LINT := github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
-GOFUMPT       := mvdan.cc/gofumpt@v0.9.1
-GOIMPORTS     := golang.org/x/tools/cmd/goimports@v0.39.0
-GORELEASER    := github.com/goreleaser/goreleaser/v2@v2.17.1
+GORELEASER    := github.com/goreleaser/goreleaser/v2@v2.20.7
+INSTALL_DIR   := $(or $(GOBIN),$(shell go env GOPATH)/bin)
 
-.PHONY: all build install test cover lint fmt fmt-check vet tidy ci release-snapshot clean
+.PHONY: help build install test cover lint fmt tidy ci release-snapshot clean
 
-all: build
+help:
+	@printf '%s\n' 'build             Build bin/anexia' \
+	  'install           Install anexia into GOBIN or GOPATH/bin' \
+	  'test              Run tests with the race detector' \
+	  'cover             Run race tests and write coverage reports' \
+	  'lint              Check Go code and formatting' \
+	  'fmt               Format Go code' \
+	  'tidy              Update go.mod and go.sum' \
+	  'ci                Run lint and coverage with the 80% minimum' \
+	  'clean             Remove build, coverage and release output' \
+	  'release-snapshot  Build local release archives without publishing'
 
 build:
 	go build -trimpath -ldflags '$(LDFLAGS)' -o bin/$(BINARY) .
 
 # go install names the binary after the module, so build and copy instead.
 install: build
-	install -m 0755 bin/$(BINARY) $(or $(GOBIN),$(shell go env GOPATH)/bin)/$(BINARY)
+	mkdir -p "$(INSTALL_DIR)"
+	install -m 0755 bin/$(BINARY) "$(INSTALL_DIR)/$(BINARY)"
 
 test:
 	go test -race ./...
 
 cover:
 	go test -race -coverprofile=coverage.out -covermode=atomic ./...
-	go tool cover -func=coverage.out | tail -1
 	go tool cover -html=coverage.out -o coverage.html
+	@summary=$$(go tool cover -func=coverage.out) && \
+	  printf '%s\n' "$$summary" | awk '/^total:/ { print; ok = ($$NF + 0 >= 80) } END { if (!ok) { print "Coverage must be at least 80%"; exit 1 } }'
 
 lint:
 	go run $(GOLANGCI_LINT) run
 
 fmt:
-	go run $(GOFUMPT) -w .
-	go run $(GOIMPORTS) -w -local $(PKG) .
-
-fmt-check:
-	@out=$$(go run $(GOFUMPT) -l .; go run $(GOIMPORTS) -l -local $(PKG) .); \
-	if [ -n "$$out" ]; then echo "not formatted:"; echo "$$out"; exit 1; fi
-
-vet:
-	go vet ./...
+	go run $(GOLANGCI_LINT) fmt
 
 tidy:
 	go mod tidy
-	git diff --exit-code go.mod go.sum
 
-ci: fmt-check vet lint test
+ci: lint cover
 
 release-snapshot:
 	go run $(GORELEASER) release --snapshot --clean

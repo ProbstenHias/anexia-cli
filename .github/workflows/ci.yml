@@ -16,10 +16,6 @@ jobs:
           go-version-file: go.mod
           cache: true
 
-      - run: make fmt-check
-
-      - run: make vet
-
       - run: make lint
 
   test:
@@ -36,12 +32,10 @@ jobs:
 
       - run: make cover
 
-      # Enforces the coverage threshold everywhere and, on main only, commits the
-      # badge SVG to the orphan `badges` branch. The token is deliberately empty
-      # off main so fork pull requests skip the write they are not allowed to make.
-      - uses: vladopajic/go-test-coverage@v2
+      # make cover enforces the threshold. Publish the badge only on main.
+      - if: github.ref == 'refs/heads/main'
+        uses: vladopajic/go-test-coverage@v2
         with:
           profile: coverage.out
-          threshold-total: 80
-          git-token: ${{ github.ref_name == 'main' && secrets.GITHUB_TOKEN || '' }}
+          git-token: ${{ secrets.GITHUB_TOKEN }}
           git-branch: badges
