@@ -2,8 +2,10 @@ package cli
 
 import (
 	"context"
+	"fmt"
 	"strings"
 
+	"github.com/anexia/go-anxsdk/v1/common"
 	"github.com/spf13/cobra"
 	"go.anx.io/go-anxcloud/pkg/api/types"
 
@@ -55,6 +57,9 @@ func lbCRUD[T any, P lbObject[T]](opts *globalOptions, spec lbSpec[T], flags fun
 		var item T
 		for _, parent := range []string{spec.parent, spec.otherParent} {
 			if cmd.Flags().Changed(parent) {
+				if common.IsEngineIdentifier(input) {
+					return item, errmap.Usagef("--%s only narrows name lookup; omit it when using an identifier", parent)
+				}
 				value, err := cmd.Flags().GetString(parent)
 				if err != nil {
 					return item, err
@@ -105,8 +110,11 @@ func lbCRUD[T any, P lbObject[T]](opts *globalOptions, spec lbSpec[T], flags fun
 		if err := a.Create(ctx, P(&item)); err != nil {
 			return item, err
 		}
-		err = lbWait(opts, cmd, a, spec, P(&item), false)
-		return item, err
+		created := spec.identity(&item)
+		if err := lbWait(opts, cmd, a, spec, P(&item), false); err != nil {
+			return item, fmt.Errorf("created %s %s, but could not finish waiting: %w", spec.noun, created, err)
+		}
+		return item, nil
 	})
 	update := command.Update(opts, spec.noun, spec.columns, func(ctx context.Context, cmd *cobra.Command, input string) (T, error) {
 		item, err := get(ctx, cmd, input)
@@ -158,18 +166,6 @@ func lbCRUD[T any, P lbObject[T]](opts *globalOptions, spec lbSpec[T], flags fun
 		return lbWait(opts, cmd, a, spec, P(&item), true)
 	}
 	remove := command.Delete(opts, spec.noun, true, identify, destroy)
-	start := remove.RunE
-	finish := command.Delete(opts, spec.noun, false, identify, destroy).RunE
-	remove.RunE = func(cmd *cobra.Command, args []string) error {
-		wait, err := cmd.Flags().GetBool("wait")
-		if err != nil {
-			return err
-		}
-		if wait {
-			return finish(cmd, args)
-		}
-		return start(cmd, args)
-	}
 	listing := command.List(opts, spec.plural, spec.columns, list)
 	reading := command.Get(opts, spec.noun, spec.columns, get)
 	for _, cmd := range []*cobra.Command{create, update, remove} {
@@ -177,8 +173,9 @@ func lbCRUD[T any, P lbObject[T]](opts *globalOptions, spec lbSpec[T], flags fun
 	}
 	for _, parent := range []string{spec.parent, spec.otherParent} {
 		if parent != "" {
-			for _, cmd := range []*cobra.Command{listing, reading, update, remove} {
-				cmd.Flags().String(parent, "", parent+" name or identifier")
+			listing.Flags().String(parent, "", "filter by "+parent+" name or identifier")
+			for _, cmd := range []*cobra.Command{reading, update, remove} {
+				cmd.Flags().String(parent, "", parent+" name or identifier (only narrows name lookup)")
 			}
 		}
 	}

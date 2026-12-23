@@ -57,6 +57,9 @@ func lbWait[T any, P lbObject[T]](opts *globalOptions, cmd *cobra.Command, a api
 			}
 			return false, err
 		}
+		if deleting {
+			return false, nil
+		}
 		*item = current
 		state := lbResourceState(item)
 		if state.ID == "" {
@@ -68,7 +71,7 @@ func lbWait[T any, P lbObject[T]](opts *globalOptions, cmd *cobra.Command, a api
 		if state.StateError() {
 			return false, fmt.Errorf("%s %s entered error state %q (%s)", spec.noun, id, state.Text, state.ID)
 		}
-		return !deleting && state.StateOK(), nil
+		return state.StateOK(), nil
 	})
 }
 
