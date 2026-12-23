@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -19,10 +20,8 @@ import (
 func TestVMCreate(t *testing.T) {
 	const base = "/api/vsphere/v1/"
 	const id = "0123456789abcdef0123456789abcdef"
-	const secret = `private"password`
-	escaped, err := json.Marshal(secret)
-	require.NoError(t, err)
-	escapedSecret := string(escaped[1 : len(escaped)-1])
+	const defaultSecret = `private"password`
+	const escapedSecret = `private\"password`
 	for _, tt := range []struct {
 		name, template, response, progress         string
 		flags                                      []string
@@ -32,6 +31,7 @@ func TestVMCreate(t *testing.T) {
 		wantError, wantContext                     string
 		missingFile, separateTimeout               bool
 		postStatus                                 int
+		password, echoed, hint                     string
 	}{
 		{name: "accepts task", template: "Linux", post: true},
 		{name: "shows provisioned VM", template: "Linux", flags: []string{"--wait"}, progress: `{"status":"1","vm_identifier":"` + id + `"}`, post: true},
@@ -45,6 +45,10 @@ func TestVMCreate(t *testing.T) {
 		{name: "identifier accepts latest build keyword", template: "new", flags: []string{"--build=latest"}, post: true},
 		{name: "redacts synchronous error", template: "Linux", response: `{"errors":["` + escapedSecret + `"]}`, post: true, exit: 1, wantError: "the VM may still be created"},
 		{name: "definite validation rejection", template: "Linux", postStatus: http.StatusBadRequest, post: true, exit: 1, wantError: "Invalid NIC type ([redacted]); encoded [redacted]"},
+		{name: "unescaped ampersand in JSON echo", template: "Linux", postStatus: http.StatusBadRequest, post: true, exit: 1, password: `a"b&c`, echoed: `a\"b&c`, wantError: "Engine details withheld"},
+		{name: "unicode JSON echo", template: "Linux", postStatus: http.StatusBadRequest, post: true, exit: 1, password: "päss/word", echoed: `p\u00e4ss\/word`, wantError: "Engine details withheld"}, //nolint:gosec // Synthetic fixture credential.
+		{name: "auth hint once", template: "Linux", postStatus: http.StatusForbidden, post: true, exit: errmap.ExitAuth, hint: "--token and ANEXIA_TOKEN override the saved token"},
+		{name: "rate limit hint once", template: "Linux", postStatus: http.StatusTooManyRequests, post: true, exit: errmap.ExitRateLimited, hint: "retry later or lower the request rate"},
 		{name: "failed lookup", template: "missing", exit: errmap.ExitNotFound},
 		{name: "contradictory credentials", template: "Linux", flags: []string{"--ssh-key=-"}, exit: errmap.ExitUsage},
 		{name: "selects explicit build", template: "Linux", flags: []string{"--build=b2"}, post: true},
@@ -52,6 +56,12 @@ func TestVMCreate(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			isolate(t)
+			secret, echo := defaultSecret, escapedSecret
+			if tt.password != "" {
+				secret, echo = tt.password, tt.echoed
+			}
+			escaped, err := json.Marshal(secret)
+			require.NoError(t, err)
 			path := filepath.Join(t.TempDir(), "password")
 			if !tt.missingFile {
 				require.NoError(t, os.WriteFile(path, []byte(secret+"\n"), 0o600))
@@ -99,7 +109,7 @@ func TestVMCreate(t *testing.T) {
 					if err != nil {
 						t.Error(err)
 					}
-					want := `{"hostname":"web","memory_mb":1536,"cpus":2,"disk_gb":20,"network":[{"nic_type":"vmxnet3","vlan":"` + id + `","ips":["192.0.2.1","2001:db8::1"]}],"dns1":"192.0.2.53","password":` + string(escaped) + `}`
+					want := `{"hostname":"web","memory_mb":1536,"cpus":2,"disk_gb":20,"network":[{"nic_type":"virtio","vlan":"` + id + `","ips":["192.0.2.1","2001:db8::1"]}],"dns1":"192.0.2.53","password":` + string(escaped) + `}`
 					if string(data) != want+"\n" {
 						t.Error("provisioning payload mismatch")
 					}
@@ -123,7 +133,7 @@ func TestVMCreate(t *testing.T) {
 				}
 				if status != 0 {
 					w.WriteHeader(status)
-					validation, marshalErr := json.Marshal("Invalid NIC type (" + secret + "); encoded " + escapedSecret)
+					validation, marshalErr := json.Marshal("Invalid NIC type (" + secret + "); encoded " + echo)
 					if marshalErr != nil {
 						t.Error(marshalErr)
 					}
@@ -136,7 +146,10 @@ func TestVMCreate(t *testing.T) {
 			out, notices, err := run(t, append(args, tt.flags...)...)
 			message := errmap.Message(err)
 			require.NotContains(t, out+notices+message, secret)
-			require.NotContains(t, out+notices+message, escapedSecret)
+			require.NotContains(t, out+notices+message, echo)
+			if tt.hint != "" {
+				require.Equal(t, 1, strings.Count(message, tt.hint), "%s", message)
+			}
 			if tt.postStatus == http.StatusBadRequest {
 				require.NotContains(t, message, "may still be created")
 			}
