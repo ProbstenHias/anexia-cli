@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/anexia/go-anxsdk"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 	"go.anx.io/go-anxcloud/pkg/api"
@@ -92,6 +93,16 @@ func (g *globalOptions) Client(flags *pflag.FlagSet) (client.Client, error) {
 
 	c, err := anx.NewClient(opts)
 
+	return c, explicitBaseURLError(flags, err)
+}
+
+// SDK builds the go-anxsdk client.
+func (g *globalOptions) SDK(flags *pflag.FlagSet) (*anxsdk.Client, error) {
+	opts, err := g.options(flags)
+	if err != nil {
+		return nil, err
+	}
+	c, err := anx.NewSDK(opts)
 	return c, explicitBaseURLError(flags, err)
 }
 

@@ -176,7 +176,7 @@ func TestExitCodeFromLegacyStatusWithoutBodyCode(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			err := fmt.Errorf("listing tags: %w", bodylessResponseError(tt.status, ""))
+			err := fmt.Errorf("listing tags: %w", error(bodylessResponseError(tt.status, "")))
 
 			assert.Equal(t, tt.want, errmap.ExitCode(err))
 		})
@@ -212,7 +212,7 @@ func TestExitCodeFindsAStatusInEveryJoinedBranch(t *testing.T) {
 func TestMessageReportsTheStatusWithoutABodyCode(t *testing.T) {
 	t.Parallel()
 
-	err := fmt.Errorf("reading tag %q: %w", "t-1", bodylessResponseError(http.StatusNotFound, "nope"))
+	err := fmt.Errorf("reading tag %q: %w", "t-1", error(bodylessResponseError(http.StatusNotFound, "nope")))
 
 	assert.Equal(t, `reading tag "t-1": nope (404)`, errmap.Message(err))
 }
@@ -388,5 +388,5 @@ func TestMessageOrdersValidationFields(t *testing.T) {
 
 	assert.Equal(t,
 		"creating tag: validation failed (422) (account: closed, name: required, service: unknown)",
-		errmap.Message(fmt.Errorf("creating tag: %w", responseErr)))
+		errmap.Message(fmt.Errorf("creating tag: %w", error(responseErr))))
 }
