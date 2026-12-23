@@ -29,7 +29,7 @@ func TestKubernetesHelpListsResourcesAndVerbs(t *testing.T) {
 		wantUpdate bool
 	}{
 		{name: "cluster", args: []string{"k8s", "cluster"}, wantUpdate: true},
-		{name: "node-pool", args: []string{"k8s", "node-pool"}},
+		{name: "node-pool", args: []string{"k8s", "node-pool"}, wantUpdate: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -114,15 +114,15 @@ func TestKubernetesClusterCreateFlags(t *testing.T) {
 }
 
 func TestKubernetesNodePoolCreateFlags(t *testing.T) {
-	base := []string{"--name", "workers", "--cluster", "c-1", "--cpus", "4", "--memory", "4", "--disk", "20"}
+	base := []string{"--name", "workers", "--cluster", "11111111111111111111111111111111", "--cpus", "4", "--memory", "4", "--disk", "20"}
 	tests := []struct {
 		name      string
 		flags     []string
 		wantError string
 		want      map[string]any
 	}{
-		{name: "missing name", flags: withoutFlag(base, "--name"), wantError: "--name is required"},
-		{name: "missing cluster", flags: withoutFlag(base, "--cluster"), wantError: "--cluster is required"},
+		{name: "missing name", flags: withoutFlag(base, "--name"), wantError: `required flag(s) "name"`},
+		{name: "missing cluster", flags: withoutFlag(base, "--cluster"), wantError: `required flag(s) "cluster"`},
 		{name: "cpus below range", flags: replaceFlag(base, "--cpus", "0"), wantError: "--cpus must be between 1 and 16"},
 		{name: "cpus above range", flags: replaceFlag(base, "--cpus", "17"), wantError: "--cpus must be between 1 and 16"},
 		{name: "memory below range", flags: replaceFlag(base, "--memory", "1"), wantError: "--memory must be between 2 and 64"},
@@ -134,7 +134,7 @@ func TestKubernetesNodePoolCreateFlags(t *testing.T) {
 			flags: append(append([]string{}, base...), "--replicas", "3"),
 			want: map[string]any{
 				"name":      "workers",
-				"cluster":   "c-1",
+				"cluster":   "11111111111111111111111111111111",
 				"cpus":      float64(4),
 				"memory":    float64(4 << 30),
 				"disk_size": float64(20 << 30),
@@ -191,14 +191,14 @@ func TestKubernetesListColumns(t *testing.T) {
 		{
 			name: "cluster partial objects",
 			args: []string{"k8s", "cluster", "list", "--limit", "2"},
-			body: `{"data":{"data":[{"identifier":"c-1","name":"demo"},{"identifier":"c-2","name":"other"}]}}`,
-			want: "demo\tc-1\nother\tc-2\n",
+			body: `{"data":{"data":[{"identifier":"11111111111111111111111111111111","name":"demo"},{"identifier":"c-2","name":"other"}]}}`,
+			want: "demo\t11111111111111111111111111111111\nother\tc-2\n",
 		},
 		{
 			name: "node pool partial objects",
-			args: []string{"k8s", "node-pool", "list"},
+			args: []string{"k8s", "node-pool", "list", "--limit", "2"},
 			body: `{"data":{"data":[{"identifier":"np-1","name":"workers"},{"identifier":"np-2","name":"other"}]}}`,
-			want: "np-1\tworkers\nnp-2\tother\n",
+			want: "workers\tnp-1\nother\tnp-2\n",
 		},
 	}
 
@@ -218,11 +218,11 @@ func TestKubernetesNodePoolClusterFilter(t *testing.T) {
 	isolate(t)
 	srv, last := server(t, http.StatusOK, `{"data":{"data":[]}}`)
 
-	_, _, err := run(t, "k8s", "node-pools", "list", "--cluster", "c-1", "--token", "tok", "--api-base-url", srv.URL)
+	_, _, err := run(t, "k8s", "node-pools", "list", "--cluster", "11111111111111111111111111111111", "--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	query, err := url.ParseQuery(last.query)
 	require.NoError(t, err)
-	require.Equal(t, "cluster=c-1", query.Get("filters"))
+	require.Equal(t, "cluster=11111111111111111111111111111111", query.Get("filters"))
 }
 
 func TestKubernetesKubeconfigOperations(t *testing.T) {
