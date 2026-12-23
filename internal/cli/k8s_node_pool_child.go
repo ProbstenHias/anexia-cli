@@ -141,7 +141,7 @@ func newK8sNodePoolChild(opts *globalOptions, noun string) *cobra.Command {
 		}
 		if obj.data == nil {
 			if err := a.Get(ctx, &obj); err != nil {
-				return nil, err
+				return nil, fmt.Errorf("update was applied, but reading it back failed: %w", err)
 			}
 		}
 		return obj.data, nil
