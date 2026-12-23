@@ -16,12 +16,15 @@ import (
 	"github.com/ProbstenHias/anexia-cli/internal/errmap"
 )
 
+// Identity holds the values used to find and describe a resource.
 type Identity struct {
 	ID, Name, Code string
 }
 
+// String renders the name and identifier for prompts and ambiguity errors.
 func (i Identity) String() string { return fmt.Sprintf("%q (%s)", i.Name, i.ID) }
 
+// Resolve finds an exact case-insensitive match or passes through an Engine ID.
 func Resolve(ctx context.Context, noun, input string, list func(context.Context) ([]Identity, error)) (string, error) {
 	if common.IsEngineIdentifier(input) {
 		return input, nil
@@ -51,6 +54,7 @@ func Resolve(ctx context.Context, noun, input string, list func(context.Context)
 	}
 }
 
+// CoreLocation resolves a location against the Engine core list.
 func CoreLocation(ctx context.Context, notices io.Writer, sdk *anxsdk.Client, input string) (string, error) {
 	return Resolve(ctx, "location", input, func(ctx context.Context) ([]Identity, error) {
 		items, err := Walk(ctx, notices, 0, SDKPage(sdk.V1().Core().Locations().ListPageFetcher(core.LocationListParams{})))
@@ -62,6 +66,7 @@ func CoreLocation(ctx context.Context, notices io.Writer, sdk *anxsdk.Client, in
 	})
 }
 
+// VSphereLocation resolves a location against the vSphere provisioning list.
 func VSphereLocation(ctx context.Context, notices io.Writer, sdk *anxsdk.Client, input string) (string, error) {
 	return Resolve(ctx, "vSphere location", input, func(ctx context.Context) ([]Identity, error) {
 		items, err := Walk(ctx, notices, 0, SDKPage(sdk.V1().VSphere().Provisioning().ListLocationPageFetcher()))
@@ -73,6 +78,7 @@ func VSphereLocation(ctx context.Context, notices io.Writer, sdk *anxsdk.Client,
 	})
 }
 
+// PathID validates and escapes an identifier for one SDK path segment.
 func PathID(noun, id string) (string, error) {
 	switch strings.TrimSpace(id) {
 	case "", ".", "..":

@@ -14,10 +14,13 @@ import (
 	"github.com/ProbstenHias/anexia-cli/internal/errmap"
 )
 
+// Page fetches one page of results, starting at page one.
 type Page[T any] func(ctx context.Context, page, limit int) ([]T, error)
 
+// ErrPageBackstop reports a listing that did not end within 1000 pages.
 var ErrPageBackstop = errors.New("listing exceeded 1000 pages; narrow the filters or use --limit")
 
+// Walk collects results until an empty page or the requested limit.
 func Walk[T any](ctx context.Context, notices io.Writer, limit int, fetch Page[T]) ([]T, error) {
 	if limit < 0 {
 		return nil, errmap.Usagef("--limit must not be negative")
@@ -53,6 +56,7 @@ func Walk[T any](ctx context.Context, notices io.Writer, limit int, fetch Page[T
 	return nil, ErrPageBackstop
 }
 
+// SDKPage adapts a go-anxsdk page fetcher without relying on reported totals.
 func SDKPage[T any](fetch paging.PageFetcher[T]) Page[T] {
 	return func(ctx context.Context, page, limit int) ([]T, error) {
 		res, err := fetch(ctx, paging.NewParams(page, limit))
@@ -60,6 +64,7 @@ func SDKPage[T any](fetch paging.PageFetcher[T]) Page[T] {
 	}
 }
 
+// LegacyPage adapts the go-anxcloud generic List API.
 func LegacyPage[T any](a api.API, filter types.FilterObject) Page[T] {
 	return func(ctx context.Context, page, limit int) ([]T, error) {
 		if hook, ok := filter.(types.PaginationSupportHook); ok && page > 1 {

@@ -2,6 +2,7 @@ package command
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -12,6 +13,7 @@ import (
 	"github.com/ProbstenHias/anexia-cli/internal/errmap"
 )
 
+// ReadInput reads a file or standard input when path is "-".
 func ReadInput(in io.Reader, path string) ([]byte, error) {
 	if path == "" {
 		return nil, errmap.Usagef("--file is required")
@@ -30,10 +32,11 @@ func ReadInput(in io.Reader, path string) ([]byte, error) {
 	return data, nil
 }
 
-func Required(cmd *cobra.Command, names ...string) error {
+// Required marks registered flags in help and reports omissions as usage errors.
+func Required(cmd *cobra.Command, names ...string) {
 	for _, name := range names {
 		if err := cmd.MarkFlagRequired(name); err != nil {
-			return err
+			panic(err)
 		}
 		cmd.Flags().Lookup(name).Usage += " (required)"
 	}
@@ -50,23 +53,42 @@ func Required(cmd *cobra.Command, names ...string) error {
 		}
 		return nil
 	}
-	return nil
 }
 
+// RequireChanges reports a usage error if none of the named flags was set.
+func RequireChanges(cmd *cobra.Command, names ...string) error {
+	for _, name := range names {
+		if cmd.Flags().Changed(name) {
+			return nil
+		}
+	}
+	return errmap.Usagef("nothing to update")
+}
+
+// WaitFlags registers the optional completion wait and its deadline.
 func WaitFlags(cmd *cobra.Command) (*bool, *time.Duration) {
 	return cmd.Flags().Bool("wait", false, "wait for completion"),
 		cmd.Flags().Duration("wait-timeout", 15*time.Minute, "maximum time to wait for completion")
 }
 
-func Poll(parent context.Context, notices io.Writer, what string, timeout, interval time.Duration, check func(context.Context) (bool, error)) error {
+// ErrWaitTimeout distinguishes a completion deadline from a request timeout.
+var ErrWaitTimeout = errors.New("wait timeout")
+
+// Poll checks immediately and then at interval until completion or cancellation.
+func Poll(parent context.Context, notices io.Writer, what string, timeout, interval time.Duration, check func(context.Context) (bool, error)) (err error) {
 	if timeout <= 0 {
 		return errmap.Usagef("--wait-timeout must be greater than zero")
 	}
 	if interval <= 0 {
 		return fmt.Errorf("%w: poll interval must be greater than zero", errmap.ErrUsage)
 	}
-	ctx, cancel := context.WithTimeout(parent, timeout)
+	ctx, cancel := context.WithTimeoutCause(parent, timeout, ErrWaitTimeout)
 	defer cancel()
+	defer func() {
+		if context.Cause(ctx) == ErrWaitTimeout {
+			err = fmt.Errorf("waiting for %s: %w after %s; raise --wait-timeout (%w)", what, ErrWaitTimeout, timeout, context.DeadlineExceeded)
+		}
+	}()
 	if err := ctx.Err(); err != nil {
 		return err
 	}

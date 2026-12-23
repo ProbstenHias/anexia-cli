@@ -17,6 +17,7 @@ import (
 	"go.anx.io/go-anxcloud/pkg/client"
 
 	"github.com/ProbstenHias/anexia-cli/internal/anx"
+	"github.com/ProbstenHias/anexia-cli/internal/command"
 	"github.com/ProbstenHias/anexia-cli/internal/config"
 	"github.com/ProbstenHias/anexia-cli/internal/errmap"
 	"github.com/ProbstenHias/anexia-cli/internal/output"
@@ -159,7 +160,7 @@ func (g *globalOptions) AssumeYes() bool {
 
 // Fail augments a deadline error with actionable advice.
 func (g *globalOptions) Fail(err error) error {
-	if errors.Is(err, context.DeadlineExceeded) {
+	if errors.Is(err, context.DeadlineExceeded) && !errors.Is(err, command.ErrWaitTimeout) {
 		return fmt.Errorf("%w (timeout was %s, raise it with --timeout)", err, g.timeout)
 	}
 

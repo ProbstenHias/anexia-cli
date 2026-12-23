@@ -168,6 +168,7 @@ func TestWait(t *testing.T) {
 		return false, nil
 	})
 	require.ErrorIs(t, err, context.DeadlineExceeded)
+	require.ErrorContains(t, err, "--wait-timeout")
 	require.Contains(t, progress.String(), "VLAN")
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
@@ -236,7 +237,7 @@ func TestVerbs(t *testing.T) {
 				cmd = command.Update(env{}, "VLAN", columns, withID)
 			case "delete":
 				args = []string{"VLAN"}
-				cmd = command.Delete(env{}, "VLAN", func(_ context.Context, _ *cobra.Command, name string) (command.Identity, error) {
+				cmd = command.Delete(env{}, "VLAN", false, func(_ context.Context, _ *cobra.Command, name string) (command.Identity, error) {
 					return command.Identity{Name: name, ID: "vlan-id"}, nil
 				}, func(_ context.Context, _ *cobra.Command, id string) error {
 					deleted = id == "vlan-id"
@@ -254,6 +255,7 @@ func TestVerbs(t *testing.T) {
 			} else {
 				require.True(t, deleted)
 				require.Contains(t, notices.String(), `"VLAN" (vlan-id)`)
+				require.Contains(t, notices.String(), `deleted VLAN "VLAN" (vlan-id)`)
 			}
 		})
 	}
@@ -266,7 +268,7 @@ func TestRequired(t *testing.T) {
 		return nil
 	}}
 	c.Flags().String("name", "", "VLAN name")
-	require.NoError(t, command.Required(c, "name"))
+	command.Required(c, "name")
 	require.Contains(t, c.UsageString(), "VLAN name (required)")
 	c.SetArgs(nil)
 	require.Equal(t, errmap.ExitUsage, errmap.ExitCode(c.ExecuteContext(t.Context())))

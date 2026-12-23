@@ -21,6 +21,7 @@ type Env interface {
 	AssumeYes() bool
 }
 
+// List builds a listing command with a result limit and format-aware output.
 func List[T any](env Env, plural string, columns []resource.Column[T], fetch func(context.Context, *cobra.Command, int) ([]T, error)) *cobra.Command {
 	var limit int
 	cmd := verb("list", "List "+plural, false, func(cmd *cobra.Command, _ []string) error {
@@ -43,21 +44,25 @@ func List[T any](env Env, plural string, columns []resource.Column[T], fetch fun
 	return cmd
 }
 
+// Get builds a command that reads and renders one resource.
 func Get[T any](env Env, noun string, columns []resource.Column[T], get func(context.Context, *cobra.Command, string) (T, error)) *cobra.Command {
 	return objectVerb(env, "get", "Get "+noun, "reading "+noun, true, columns, get)
 }
 
+// Create builds a command that creates and renders one resource.
 func Create[T any](env Env, noun string, columns []resource.Column[T], create func(context.Context, *cobra.Command) (T, error)) *cobra.Command {
 	return objectVerb(env, "create", "Create "+noun, "creating "+noun, false, columns, func(ctx context.Context, cmd *cobra.Command, _ string) (T, error) {
 		return create(ctx, cmd)
 	})
 }
 
+// Update builds a command that updates and renders one resource.
 func Update[T any](env Env, noun string, columns []resource.Column[T], update func(context.Context, *cobra.Command, string) (T, error)) *cobra.Command {
 	return objectVerb(env, "update", "Update "+noun, "updating "+noun, true, columns, update)
 }
 
-func Delete(env Env, noun string, identify func(context.Context, *cobra.Command, string) (Identity, error), remove func(context.Context, *cobra.Command, string) error) *cobra.Command {
+// Delete confirms removal and reports either its completion or its start.
+func Delete(env Env, noun string, async bool, identify func(context.Context, *cobra.Command, string) (Identity, error), remove func(context.Context, *cobra.Command, string) error) *cobra.Command {
 	return verb("delete", "Delete "+noun, true, func(cmd *cobra.Command, args []string) error {
 		ctx, cancel := env.Context(cmd.Context())
 		item, err := identify(ctx, cmd, args[0])
@@ -73,7 +78,12 @@ func Delete(env Env, noun string, identify func(context.Context, *cobra.Command,
 		if err := remove(ctx, cmd, item.ID); err != nil {
 			return env.Fail(fmt.Errorf("deleting %s %s: %w", noun, item, err))
 		}
-		return nil
+		message := "deleted"
+		if async {
+			message = "started deletion of"
+		}
+		_, err = fmt.Fprintf(cmd.ErrOrStderr(), "%s %s %s\n", message, noun, item)
+		return err
 	})
 }
 
