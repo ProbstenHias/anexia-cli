@@ -6,13 +6,9 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
-	"github.com/knadh/koanf/parsers/yaml"
-	"github.com/knadh/koanf/providers/env/v2"
-	"github.com/knadh/koanf/providers/file"
-	"github.com/knadh/koanf/providers/posflag"
-	"github.com/knadh/koanf/v2"
 	"github.com/spf13/pflag"
 	goyaml "gopkg.in/yaml.v3"
 )
@@ -22,8 +18,8 @@ var Keys = []string{"token", "api_base_url"}
 
 // Config holds the persisted and resolved settings for anexia.
 type Config struct {
-	Token      string `koanf:"token"        yaml:"token,omitempty"`
-	APIBaseURL string `koanf:"api_base_url" yaml:"api_base_url,omitempty"`
+	Token      string `yaml:"token,omitempty"`
+	APIBaseURL string `yaml:"api_base_url,omitempty"`
 }
 
 func unknownKeyError(key string) error {
@@ -61,33 +57,22 @@ func Load(explicit string) (Config, error) {
 		return Config{}, err
 	}
 
-	if _, err := os.Stat(path); errors.Is(err, os.ErrNotExist) {
+	raw, err := os.ReadFile(path) //nolint:gosec // G304: path resolved by Path, not caller-supplied
+	if errors.Is(err, os.ErrNotExist) {
 		return Config{}, nil
 	} else if err != nil {
 		return Config{}, fmt.Errorf("reading config %s: %w", path, err)
 	}
 
-	k := koanf.New(".")
-	if err := k.Load(file.Provider(path), yaml.Parser()); err != nil {
+	var values map[string]any
+	if err := goyaml.Unmarshal(raw, &values); err != nil {
 		return Config{}, fmt.Errorf("parsing config %s: %w", path, err)
 	}
 
-	if err := validateKeys(k, path); err != nil {
+	if err := validateKeys(values, path); err != nil {
 		return Config{}, err
 	}
 
-	// The path is the one koanf just read through the same resolution, so this
-	// opens no file the caller had not already asked for.
-	raw, err := os.ReadFile(path) //nolint:gosec // G304: path resolved by Path, not caller-supplied
-	if err != nil {
-		return Config{}, fmt.Errorf("reading config %s: %w", path, err)
-	}
-
-	// Decoded straight into the string fields rather than through koanf,
-	// whose parser resolves an unquoted scalar by YAML's type rules first.
-	// That turns a token of nothing but digits into a number and back into a
-	// different string, which fails authentication while looking correct in
-	// "config view". koanf is still used above, for the unknown-key check.
 	var document goyaml.Node
 	if err := goyaml.Unmarshal(raw, &document); err != nil {
 		return Config{}, fmt.Errorf("decoding config %s: %w", path, err)
@@ -102,6 +87,9 @@ func Load(explicit string) (Config, error) {
 		}
 	}
 
+	// Decoded into string fields, not taken from values: there an unquoted
+	// token of nothing but digits is already a number and may not convert back
+	// to the same string.
 	var cfg Config
 	if err := goyaml.Unmarshal(raw, &cfg); err != nil {
 		return Config{}, fmt.Errorf("decoding config %s: %w", path, err)
@@ -165,17 +153,11 @@ func resolveAlias(node *goyaml.Node) *goyaml.Node {
 	return node
 }
 
-// validateKeys rejects keys koanf would otherwise silently ignore.
-func validateKeys(k *koanf.Koanf, path string) error {
-	known := make(map[string]struct{}, len(Keys))
-	for _, key := range Keys {
-		known[key] = struct{}{}
-	}
-
-	for key := range k.All() {
-		top := strings.SplitN(key, ".", 2)[0]
-		if _, ok := known[top]; !ok {
-			return fmt.Errorf("reading config %s: %w", path, unknownKeyError(top))
+// validateKeys rejects keys that would otherwise be silently ignored.
+func validateKeys(values map[string]any, path string) error {
+	for key := range values {
+		if !slices.Contains(Keys, key) {
+			return fmt.Errorf("reading config %s: %w", path, unknownKeyError(key))
 		}
 	}
 
@@ -283,34 +265,11 @@ func Mask(s string) string {
 	}
 }
 
-// envToKey maps a supported environment variable to its config key. Anything
-// else, and any empty value, maps to the empty key, which the provider drops.
-func envToKey(name, value string) (key string, parsed any) {
-	if value == "" {
-		return "", nil
-	}
-
-	switch name {
-	case "ANEXIA_TOKEN":
-		return "token", value
-	case "ANEXIA_API_BASE_URL":
-		return "api_base_url", value
-	default:
-		return "", nil
-	}
-}
-
-// flagToKey maps a command-line flag name to its config key.
-var flagToKey = map[string]string{
-	"token":        "token",
-	"api-base-url": "api_base_url",
-}
-
 // Resolve layers the config file, then the environment, then any flags the
 // user explicitly changed, and returns the effective configuration. A nil
 // flags argument means no flag layer; a nil environ defaults to os.Environ.
 func Resolve(explicit string, flags *pflag.FlagSet, environ func() []string) (Config, error) {
-	fileCfg, err := Load(explicit)
+	cfg, err := Load(explicit)
 	if err != nil {
 		return Config{}, err
 	}
@@ -319,68 +278,32 @@ func Resolve(explicit string, flags *pflag.FlagSet, environ func() []string) (Co
 		environ = os.Environ
 	}
 
-	k := koanf.New(".")
+	for _, entry := range environ() {
+		name, value, _ := strings.Cut(entry, "=")
+		if value == "" {
+			continue
+		}
 
-	if err := k.Load(mapProvider{values: fileCfg.values()}, nil); err != nil {
-		return Config{}, fmt.Errorf("layering config file values: %w", err)
-	}
-
-	envProvider := env.Provider(".", env.Opt{TransformFunc: envToKey, EnvironFunc: environ})
-	if err := k.Load(envProvider, nil); err != nil {
-		return Config{}, fmt.Errorf("layering environment values: %w", err)
+		switch name {
+		case "ANEXIA_TOKEN":
+			cfg.Token = value
+		case "ANEXIA_API_BASE_URL":
+			cfg.APIBaseURL = value
+		}
 	}
 
 	if flags != nil {
-		if err := k.Load(posflag.ProviderWithFlag(flags, ".", k, flagValue(flags)), nil); err != nil {
-			return Config{}, fmt.Errorf("layering flag values: %w", err)
-		}
-	}
-
-	var cfg Config
-	if err := k.Unmarshal("", &cfg); err != nil {
-		return Config{}, fmt.Errorf("decoding resolved config: %w", err)
+		// Visit covers only flags the user changed, so unset defaults never
+		// clobber file or environment values.
+		flags.Visit(func(f *pflag.Flag) {
+			switch f.Name {
+			case "token":
+				cfg.Token = f.Value.String()
+			case "api-base-url":
+				cfg.APIBaseURL = f.Value.String()
+			}
+		})
 	}
 
 	return cfg, nil
-}
-
-// flagValue renames known flags to config keys and drops everything else.
-// ProviderWithFlag only invokes the callback for flags the user changed, so
-// unset defaults can never clobber file or environment values.
-func flagValue(flags *pflag.FlagSet) func(*pflag.Flag) (string, any) {
-	return func(f *pflag.Flag) (string, any) {
-		key, ok := flagToKey[f.Name]
-		if !ok {
-			return "", nil
-		}
-
-		return key, posflag.FlagVal(flags, f)
-	}
-}
-
-// values returns the non-empty fields of c keyed by config key.
-func (c Config) values() map[string]any {
-	values := map[string]any{}
-	if c.Token != "" {
-		values["token"] = c.Token
-	}
-
-	if c.APIBaseURL != "" {
-		values["api_base_url"] = c.APIBaseURL
-	}
-
-	return values
-}
-
-// mapProvider adapts a plain map to the koanf Provider interface.
-type mapProvider struct {
-	values map[string]any
-}
-
-func (m mapProvider) ReadBytes() ([]byte, error) {
-	return nil, errors.New("mapProvider does not support ReadBytes")
-}
-
-func (m mapProvider) Read() (map[string]any, error) {
-	return m.values, nil
 }
