@@ -58,7 +58,7 @@ func TestKubernetesClusterCreateFlags(t *testing.T) {
 			flags: []string{
 				"--name", "demo", "--location", "11111111111111111111111111111111", "--version", "1.29",
 				"--needs-service-vms=false", "--enable-nat-gateways", "--enable-lbaas=false", "--enable-autoscaling",
-				"--internal-ipv4-prefix", "p-in", "--external-ipv4-prefix", "p-out", "--external-ipv6-prefix", "p-v6",
+				"--internal-ipv4-prefix", "22222222222222222222222222222222", "--external-ipv4-prefix", "33333333333333333333333333333333", "--external-ipv6-prefix", "44444444444444444444444444444444",
 				"--api-server-allowlist", "10.0.0.0/8 192.0.2.0/24",
 			},
 			wantFields: map[string]any{
@@ -69,11 +69,11 @@ func TestKubernetesClusterCreateFlags(t *testing.T) {
 				"enable_nat_gateways":         true,
 				"enable_lbaas":                false,
 				"autoscaling":                 true,
-				"internal_ipv4_prefix":        "p-in",
+				"internal_ipv4_prefix":        "22222222222222222222222222222222",
 				"manage_internal_ipv4_prefix": false,
-				"external_ipv4_prefix":        "p-out",
+				"external_ipv4_prefix":        "33333333333333333333333333333333",
 				"manage_external_ipv4_prefix": false,
-				"external_ipv6_prefix":        "p-v6",
+				"external_ipv6_prefix":        "44444444444444444444444444444444",
 				"manage_external_ipv6_prefix": false,
 				"apiserver_allowlist":         "10.0.0.0/8 192.0.2.0/24",
 			},

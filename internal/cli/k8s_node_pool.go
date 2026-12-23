@@ -3,12 +3,14 @@ package cli
 import (
 	"context"
 	"fmt"
-	"github.com/ProbstenHias/anexia-cli/internal/command"
+
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 	"go.anx.io/go-anxcloud/pkg/api"
 	kubernetesv1 "go.anx.io/go-anxcloud/pkg/apis/kubernetes/v1"
 	"go.anx.io/go-anxcloud/pkg/utils/pointer"
+
+	"github.com/ProbstenHias/anexia-cli/internal/command"
 
 	"github.com/ProbstenHias/anexia-cli/internal/errmap"
 	"github.com/ProbstenHias/anexia-cli/internal/resource"
@@ -45,7 +47,7 @@ func newKubernetesNodePoolCommand(opts *globalOptions) *cobra.Command {
 		}
 		return k8sNodePools(ctx, cmd, a, &filter, limit)
 	})
-	list.Flags().StringVar(&cluster, "cluster", "", "only list node pools in this cluster")
+	list.Flags().StringVar(&cluster, "cluster", "", "only list pools in this cluster (name or identifier)")
 	read := func(ctx context.Context, cmd *cobra.Command, input string) (kubernetesv1.NodePool, error) {
 		a, err := opts.API(cmd.Flags())
 		if err != nil {
@@ -75,8 +77,9 @@ func newKubernetesNodePoolCommand(opts *globalOptions) *cobra.Command {
 		if err := a.Create(ctx, &p); err != nil {
 			return p, err
 		}
+		createdID := p.Identifier
 		err = k8sWait(cmd, "node pool creation", func(poll context.Context) (bool, error) {
-			current := kubernetesv1.NodePool{Identifier: p.Identifier}
+			current := kubernetesv1.NodePool{Identifier: createdID}
 			if err := a.Get(poll, &current); err != nil {
 				return false, err
 			}
@@ -86,8 +89,11 @@ func newKubernetesNodePoolCommand(opts *globalOptions) *cobra.Command {
 			}
 			return p.StateOK(), nil
 		})
+		if err != nil {
+			return p, fmt.Errorf("node pool was created with ID %s, but readiness could not be confirmed: %w", createdID, err)
+		}
 		p.Cluster.KubeConfig = nil
-		return p, err
+		return p, nil
 	})
 	fill = nodePoolCreateFlags(create.Flags())
 	command.Required(create, "name", "cluster", "cpus", "memory", "disk")
@@ -96,9 +102,6 @@ func newKubernetesNodePoolCommand(opts *globalOptions) *cobra.Command {
 		p, err := read(ctx, cmd, input)
 		return command.Identity{ID: p.Identifier, Name: p.Name}, err
 	}, func(ctx context.Context, cmd *cobra.Command, id string) error {
-		if err := k8sValidateWait(cmd); err != nil {
-			return err
-		}
 		a, err := opts.API(cmd.Flags())
 		if err != nil {
 			return err
@@ -119,7 +122,8 @@ func newKubernetesNodePoolCommand(opts *globalOptions) *cobra.Command {
 		})
 	})
 	command.WaitFlags(remove)
-	return resource.Noun("node-pool", "node-pools", "Work with Kubernetes node pools", list, get, create, remove, newK8sNodePoolUpdate(opts, columns))
+	remove.PreRunE = func(cmd *cobra.Command, _ []string) error { return k8sValidateWait(cmd) }
+	return resource.Noun("node-pool", "node-pools", "Work with Kubernetes node pools", list, get, create, remove, newK8sNodePoolUpdate(opts, columns), newK8sNodePoolChild(opts, "disk"), newK8sNodePoolChild(opts, "network"))
 }
 
 func k8sNodePools(ctx context.Context, cmd *cobra.Command, a api.API, filter *kubernetesv1.NodePool, limit int) ([]kubernetesv1.NodePool, error) {
@@ -131,14 +135,7 @@ func k8sNodePools(ctx context.Context, cmd *cobra.Command, a api.API, filter *ku
 }
 
 func k8sReadNodePool(ctx context.Context, cmd *cobra.Command, a api.API, input string) (kubernetesv1.NodePool, error) {
-	id, err := command.Resolve(ctx, "node pool", input, func(ctx context.Context) ([]command.Identity, error) {
-		items, err := k8sNodePools(ctx, cmd, a, &kubernetesv1.NodePool{}, 0)
-		ids := make([]command.Identity, 0, len(items))
-		for _, p := range items {
-			ids = append(ids, command.Identity{ID: p.Identifier, Name: p.Name})
-		}
-		return ids, err
-	})
+	id, err := k8sNodePoolID(ctx, cmd, a, input)
 	if err != nil {
 		return kubernetesv1.NodePool{}, err
 	}
@@ -151,11 +148,23 @@ func k8sReadNodePool(ctx context.Context, cmd *cobra.Command, a api.API, input s
 	return p, err
 }
 
+func k8sNodePoolID(ctx context.Context, cmd *cobra.Command, a api.API, input string) (string, error) {
+	return command.Resolve(ctx, "node pool", input, func(ctx context.Context) ([]command.Identity, error) {
+		items, err := k8sNodePools(ctx, cmd, a, &kubernetesv1.NodePool{}, 0)
+		ids := make([]command.Identity, 0, len(items))
+		for i := range items {
+			p := &items[i]
+			ids = append(ids, command.Identity{ID: p.Identifier, Name: p.Name})
+		}
+		return ids, err
+	})
+}
+
 // nodePoolCreateFlags validates human-sized resource values and converts them
 // to the byte representation required by the Engine.
 func nodePoolCreateFlags(flags *pflag.FlagSet) func(*kubernetesv1.NodePool) error {
 	name := flags.String("name", "", "node pool name")
-	cluster := flags.String("cluster", "", "cluster identifier")
+	cluster := flags.String("cluster", "", "cluster name or identifier")
 	cpus := flags.Int("cpus", 0, "CPU cores per node")
 	memory := flags.Int("memory", 0, "memory per node in GiB")
 	disk := flags.Int("disk", 0, "disk per node in GiB")
