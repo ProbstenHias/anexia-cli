@@ -78,7 +78,7 @@ func newKubernetesClusterUpgradeCommand(opts *globalOptions) *cobra.Command {
 			return opts.Fail(fmt.Errorf("upgrading cluster %q: %w", args[0], err))
 		}
 		if *wait {
-			if err := k8sWait(cmd, "cluster upgrade", func(poll context.Context) (bool, error) {
+			if err := k8sWait(cmd, opts, "cluster upgrade", func(poll context.Context) (bool, error) {
 				c := kubernetesv1.Cluster{Identifier: cluster.Identifier}
 				if err := apiClient.Get(poll, &c); err != nil {
 					return false, err

@@ -78,7 +78,7 @@ func newKubernetesNodePoolCommand(opts *globalOptions) *cobra.Command {
 			return p, err
 		}
 		createdID := p.Identifier
-		err = k8sWait(cmd, "node pool creation", func(poll context.Context) (bool, error) {
+		err = k8sWait(cmd, opts, "node pool creation", func(poll context.Context) (bool, error) {
 			current := kubernetesv1.NodePool{Identifier: createdID}
 			if err := a.Get(poll, &current); err != nil {
 				return false, err
@@ -113,7 +113,7 @@ func newKubernetesNodePoolCommand(opts *globalOptions) *cobra.Command {
 		if wait, err := cmd.Flags().GetBool("wait"); err != nil || !wait {
 			return err
 		}
-		return k8sWait(cmd, "node pool deletion", func(poll context.Context) (bool, error) {
+		return k8sWait(cmd, opts, "node pool deletion", func(poll context.Context) (bool, error) {
 			err := a.Get(poll, &p)
 			if errmap.IsNotFound(err) {
 				return true, nil
