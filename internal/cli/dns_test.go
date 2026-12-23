@@ -770,8 +770,19 @@ func TestDNSZoneDocumentVerbsRequireAFile(t *testing.T) {
 				"--token", "tok", "--api-base-url", srv)
 			require.Error(t, err)
 			require.Equal(t, errmap.ExitUsage, errmap.ExitCode(err))
-			require.Contains(t, errmap.Message(err), "--file is required")
+			require.Contains(t, errmap.Message(err), `"file" not set`)
 			require.Empty(t, sent)
+		})
+	}
+}
+
+func TestDNSZoneDocumentHelpMarksFileRequired(t *testing.T) {
+	isolate(t)
+	for _, verb := range []string{"import", "apply"} {
+		t.Run(verb, func(t *testing.T) {
+			stdout, _, err := run(t, "dns", "zone", verb, "--help")
+			require.NoError(t, err)
+			require.Contains(t, stdout, "standard input (required)")
 		})
 	}
 }
