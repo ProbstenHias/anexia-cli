@@ -15,6 +15,8 @@ import (
 func newFunctionCommand(opts *globalOptions) *cobra.Command {
 	cmd := resource.Noun("function", "functions", "Manage e5e functions and applications", newFunctionAppCommand(opts))
 	cmd.Aliases = append(cmd.Aliases, "e5e")
+	cmd.AddCommand(functionResource(opts).reads()...)
+
 	return cmd
 }
 
@@ -27,6 +29,7 @@ type e5eResource[T any, P interface {
 	identity     func(*T) command.Identity
 	object       func(string) P
 	columns      []resource.Column[T]
+	redact       func(*T)
 }
 
 func (r e5eResource[T, P]) list(ctx context.Context, cmd *cobra.Command, limit int) ([]T, error) {
@@ -70,8 +73,22 @@ func (r e5eResource[T, P]) get(ctx context.Context, cmd *cobra.Command, input st
 
 func (r e5eResource[T, P]) reads() []*cobra.Command {
 	return []*cobra.Command{
-		command.List(r.opts, r.plural, r.columns, r.list),
-		command.Get(r.opts, r.noun, r.columns, r.get),
+		command.List(r.opts, r.plural, r.columns, func(ctx context.Context, cmd *cobra.Command, limit int) ([]T, error) {
+			items, err := r.list(ctx, cmd, limit)
+			if r.redact != nil {
+				for i := range items {
+					r.redact(&items[i])
+				}
+			}
+			return items, err
+		}),
+		command.Get(r.opts, r.noun, r.columns, func(ctx context.Context, cmd *cobra.Command, input string) (T, error) {
+			item, err := r.get(ctx, cmd, input)
+			if r.redact != nil {
+				r.redact(&item)
+			}
+			return item, err
+		}),
 		command.Delete(r.opts, r.noun, false, func(ctx context.Context, cmd *cobra.Command, input string) (command.Identity, error) {
 			item, err := r.get(ctx, cmd, input)
 			if err != nil {
@@ -136,4 +153,32 @@ func newFunctionAppCommand(opts *globalOptions) *cobra.Command {
 		command.Required(cmd, "name")
 	}
 	return resource.Noun("app", "apps", "Manage e5e applications", append(r.reads(), create, update)...)
+}
+
+func functionResource(opts *globalOptions) e5eResource[e5e.Function, *e5e.Function] {
+	return e5eResource[e5e.Function, *e5e.Function]{
+		opts: opts, noun: "function", plural: "functions",
+		object:   func(id string) *e5e.Function { return &e5e.Function{Identifier: id} },
+		identity: func(f *e5e.Function) command.Identity { return command.Identity{ID: f.Identifier, Name: f.Name} },
+		redact:   redactFunction,
+		columns: []resource.Column[e5e.Function]{
+			{Name: "name", Value: func(f *e5e.Function) string { return f.Name }},
+			{Name: "runtime", Value: func(f *e5e.Function) string { return f.Runtime }},
+			{Name: "state", Value: func(f *e5e.Function) string { return f.State }},
+			{Name: "identifier", Value: func(f *e5e.Function) string { return f.Identifier }},
+		},
+	}
+}
+
+func redactFunction(f *e5e.Function) {
+	f.StorageBackendMeta = nil
+	if f.EnvironmentVariables == nil {
+		return
+	}
+	for i := range *f.EnvironmentVariables {
+		variable := &(*f.EnvironmentVariables)[i]
+		if variable.Secret {
+			variable.Value = ""
+		}
+	}
 }

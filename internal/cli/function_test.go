@@ -54,3 +54,29 @@ func TestFunctionAppVerbs(t *testing.T) {
 		})
 	}
 }
+
+func TestFunctionReadsRedactSecrets(t *testing.T) {
+	isolate(t)
+	const id = "0123456789abcdef0123456789abcdef"
+	const object = `{"identifier":"` + id + `","name":"demo","storage_backend_meta":{"git_password":"fixture-password","s3_access_key":"fixture-access-key"},"environment_variables":[{"name":"SECRET","value":"fixture-value","secret":true},{"name":"PUBLIC","value":"visible"}]}`
+	for _, tt := range []struct {
+		verb, format, body string
+		args               []string
+	}{
+		{"list", "json", `{"data":{"data":[` + object + `]}}`, []string{"--limit", "1"}},
+		{"get", "yaml", object, []string{id}},
+		{"get", "table", object, []string{id}},
+		{"delete", "tsv", object, []string{id, "--yes"}},
+	} {
+		t.Run(tt.verb+"/"+tt.format, func(t *testing.T) {
+			srv, last := server(t, 200, tt.body)
+			out, notices, err := run(t, append([]string{"--api-base-url", srv.URL, "--token", "token", "-o", tt.format, "function", tt.verb}, tt.args...)...)
+			require.NoError(t, err)
+			require.NotContains(t, out+notices, "fixture-")
+			require.Contains(t, out+notices, "demo")
+			if tt.verb == "delete" {
+				require.Equal(t, "DELETE", last.method)
+			}
+		})
+	}
+}
