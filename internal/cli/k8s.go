@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"net/url"
@@ -17,13 +18,14 @@ import (
 	"github.com/ProbstenHias/anexia-cli/internal/resource"
 )
 
-// newKubernetesCommand groups cluster and node-pool operations under one
-// command tree so both resources use the standard Engine verbs.
-func newKubernetesCommand(opts *globalOptions) *cobra.Command {
-	return resource.Group("kubernetes", "Kubernetes clusters and node pools",
+func newK8sCommand(opts *globalOptions) *cobra.Command {
+	cmd := resource.Group("k8s", "Kubernetes clusters, node pools, and kubeconfigs",
 		newKubernetesClusterCommand(opts),
 		newKubernetesNodePoolCommand(opts),
+		newKubernetesKubeconfigCommand(opts),
 	)
+	cmd.Aliases = []string{"kubernetes"}
+	return cmd
 }
 
 // newKubernetesClusterCommand exposes the lifecycle supported by the library.
@@ -44,7 +46,7 @@ func newKubernetesClusterCommand(opts *globalOptions) *cobra.Command {
 			{Name: "name", Value: func(cluster *kubernetesv1.Cluster) string { return cluster.Name }},
 		},
 	})
-	cmd.AddCommand(newKubernetesClusterUpdateCommand(opts), newKubernetesKubeconfigCommand(opts))
+	cmd.AddCommand(newKubernetesClusterUpdateCommand(opts))
 	return cmd
 }
 
@@ -130,6 +132,9 @@ func newKubernetesKubeconfigGetCommand(opts *globalOptions) *cobra.Command {
 		}
 		ctx, cancel := opts.Context(cmd.Context())
 		defer cancel()
+		// The library polls without a limit of its own.
+		ctx, cancelPoll := context.WithTimeout(ctx, opts.timeout)
+		defer cancelPoll()
 		config, err := kubernetesv1.GetKubeConfig(ctx, apiClient, args[0])
 		if err != nil {
 			return opts.Fail(fmt.Errorf("reading kubeconfig of cluster %q: %w", args[0], err))

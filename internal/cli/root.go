@@ -10,12 +10,14 @@ import (
 	"strings"
 	"time"
 
+	"github.com/anexia/go-anxsdk"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 	"go.anx.io/go-anxcloud/pkg/api"
 	"go.anx.io/go-anxcloud/pkg/client"
 
 	"github.com/ProbstenHias/anexia-cli/internal/anx"
+	"github.com/ProbstenHias/anexia-cli/internal/command"
 	"github.com/ProbstenHias/anexia-cli/internal/config"
 	"github.com/ProbstenHias/anexia-cli/internal/errmap"
 	"github.com/ProbstenHias/anexia-cli/internal/output"
@@ -54,6 +56,33 @@ type globalOptions struct {
 	timeout      time.Duration
 }
 
+const requestTimeoutAnnotation = "anexia.request-timeout"
+
+// withRequestTimeout sets a default for a command and its descendants.
+func withRequestTimeout(cmd *cobra.Command, timeout time.Duration) *cobra.Command {
+	if cmd.Annotations == nil {
+		cmd.Annotations = make(map[string]string)
+	}
+	cmd.Annotations[requestTimeoutAnnotation] = timeout.String()
+	if cmd.Long == "" {
+		cmd.Long = cmd.Short
+	}
+	cmd.Long += "\n\nDefault request timeout for this command and its subcommands: " + timeout.String() + "."
+	return cmd
+}
+
+func requestTimeout(cmd *cobra.Command, fallback time.Duration) time.Duration {
+	if cmd.Flags().Changed("timeout") {
+		return fallback
+	}
+	for c := cmd; c != nil; c = c.Parent() {
+		if timeout, err := time.ParseDuration(c.Annotations[requestTimeoutAnnotation]); err == nil {
+			return timeout
+		}
+	}
+	return fallback
+}
+
 // resolve layers the config file, the environment, and any changed flags.
 func (g *globalOptions) resolve(flags *pflag.FlagSet) (config.Config, error) {
 	return config.Resolve(g.configPath, flags, nil)
@@ -66,7 +95,7 @@ func (g *globalOptions) options(flags *pflag.FlagSet) (anx.Options, error) {
 		return anx.Options{}, err
 	}
 
-	return anx.Options{Token: cfg.Token, BaseURL: cfg.APIBaseURL}, nil
+	return anx.Options{Token: cfg.Token, BaseURL: cfg.APIBaseURL, Timeout: g.timeout}, nil
 }
 
 // Writer builds an output writer for the requested format.
@@ -95,6 +124,16 @@ func (g *globalOptions) Client(flags *pflag.FlagSet) (client.Client, error) {
 	return c, explicitBaseURLError(flags, err)
 }
 
+// SDK builds the go-anxsdk client.
+func (g *globalOptions) SDK(flags *pflag.FlagSet) (*anxsdk.Client, error) {
+	opts, err := g.options(flags)
+	if err != nil {
+		return nil, err
+	}
+	c, err := anx.NewSDK(opts)
+	return c, explicitBaseURLError(flags, err)
+}
+
 // API builds the generic Anexia client.
 func (g *globalOptions) API(flags *pflag.FlagSet) (api.API, error) {
 	opts, err := g.options(flags)
@@ -119,9 +158,9 @@ func explicitBaseURLError(flags *pflag.FlagSet, err error) error {
 	return err
 }
 
-// Context derives a context honoring the --timeout flag.
+// Context derives a cancelable command context; clients bound each request.
 func (g *globalOptions) Context(parent context.Context) (context.Context, context.CancelFunc) {
-	return context.WithTimeout(parent, g.timeout)
+	return context.WithCancel(parent)
 }
 
 // validate rejects global flag values that cannot lead anywhere. Commands call
@@ -148,7 +187,7 @@ func (g *globalOptions) AssumeYes() bool {
 
 // Fail augments a deadline error with actionable advice.
 func (g *globalOptions) Fail(err error) error {
-	if errors.Is(err, context.DeadlineExceeded) {
+	if errors.Is(err, context.DeadlineExceeded) && !errors.Is(err, command.ErrWaitTimeout) {
 		return fmt.Errorf("%w (timeout was %s, raise it with --timeout)", err, g.timeout)
 	}
 
@@ -162,14 +201,14 @@ func NewRootCommand(d Deps) *cobra.Command {
 	root := &cobra.Command{
 		Use:   "anexia",
 		Short: "Command-line interface for the Anexia Engine API",
-		Long:  "anexia talks to the Anexia Engine API using the official go-anxcloud client.",
 		// Errors are reported by main, so cobra must not add usage noise.
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		Args:          cobra.NoArgs,
 		// Only root defines this, so cobra runs it for every command in the
 		// tree and global flag values are checked exactly once.
-		PersistentPreRunE: func(_ *cobra.Command, _ []string) error {
+		PersistentPreRunE: func(cmd *cobra.Command, _ []string) error {
+			opts.timeout = requestTimeout(cmd, opts.timeout)
 			return opts.validate()
 		},
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -195,26 +234,34 @@ func NewRootCommand(d Deps) *cobra.Command {
 	flags.StringVarP(&opts.outputFormat, "output", "o", string(output.FormatTable), "output format: "+output.FormatNames())
 	flags.BoolVar(&opts.noHeaders, "no-headers", false, "omit the header row in table and tsv output")
 	flags.BoolVarP(&opts.assumeYes, "yes", "y", false, "skip confirmation prompts")
-	flags.DurationVar(&opts.timeout, "timeout", 30*time.Second, "timeout for API requests")
+	flags.DurationVar(&opts.timeout, "timeout", 30*time.Second, "timeout per API request (default 30s unless the command sets a longer default)")
+	flags.Lookup("timeout").DefValue = "0s"
 
-	root.AddCommand(
-		newCoreCommand(opts),
-		newNetworkCommand(opts),
-		newDNSCommand(opts),
-		newKubernetesCommand(opts),
-		newVSphereCommand(opts),
-		newConfigCommand(opts),
-		newVersionCommand(),
-		newMovedCommand("location", "anexia core location list"),
-		newCompletionCommand(root),
-	)
 	help := newHelpCommand(root)
 	root.SetHelpCommand(help)
-	root.AddCommand(help)
+	addGroup(root, "compute", "Compute:", newLocationCommand(opts), newVMCommand(opts), newK8sCommand(opts), newFunctionCommand(opts))
+	addGroup(root, "network", "Networking:", append(newNetworkCommands(opts), newDNSCommand(opts), newLBCommand(opts), newAPIGatewayCommand(opts))...)
+	addGroup(root, "inventory", "Inventory and accounts:", append(newInventoryCommands(opts), newAccountCommands(opts)...)...)
+	addGroup(root, "storage", "Storage:", newStorageCommand(opts))
+	addGroup(root, "local", "Local setup:", newLoginCommand(opts), newConfigCommand(opts), newVersionCommand(), newCompletionCommand(root), help)
 
 	markUsageErrors(root)
 
 	return root
+}
+
+func addGroup(root *cobra.Command, id, title string, commands ...*cobra.Command) {
+	visible := false
+	for _, cmd := range commands {
+		if !cmd.Hidden {
+			visible = true
+			cmd.GroupID = id
+		}
+	}
+	if visible {
+		root.AddGroup(&cobra.Group{ID: id, Title: title})
+	}
+	root.AddCommand(commands...)
 }
 
 func newCompletionCommand(root *cobra.Command) *cobra.Command {
@@ -342,31 +389,22 @@ func newHelpCommand(root *cobra.Command) *cobra.Command {
 	}
 }
 
-// newMovedCommand points a command that used to exist at its replacement.
-// Cobra's suggestions cannot help here, because the old name is not a near
-// miss of any current one, so without this the user only sees "unknown
-// command" and has to find the migration note in the README.
-//
-// It is hidden, so it does not appear in help or completion as if it worked.
-func newMovedCommand(name, replacement string) *cobra.Command {
-	return &cobra.Command{
-		Use:                name,
-		Short:              "Moved to " + replacement,
-		Hidden:             true,
-		DisableFlagParsing: true,
-		RunE: func(_ *cobra.Command, _ []string) error {
-			return errmap.Usagef("%q has moved, use %q instead", name, replacement)
-		},
-	}
-}
-
 // markUsageErrors makes every argument validator in the tree report a usage
 // error. Cobra's validators produce a good message but no way to classify it,
 // and doing this once here beats wrapping 20 call sites that would drift.
 func markUsageErrors(cmd *cobra.Command) {
 	if validate := cmd.Args; validate != nil {
 		cmd.Args = func(cmd *cobra.Command, args []string) error {
-			return errmap.Usage(validate(cmd, args))
+			err := validate(cmd, args)
+			if err != nil && len(args) > 0 && cmd.HasSubCommands() && !cmd.DisableSuggestions {
+				if cmd.SuggestionsMinimumDistance <= 0 {
+					cmd.SuggestionsMinimumDistance = 2
+				}
+				if suggestions := cmd.SuggestionsFor(args[0]); len(suggestions) > 0 {
+					err = fmt.Errorf("%w\nDid you mean: %s?", err, strings.Join(suggestions, ", "))
+				}
+			}
+			return errmap.Usage(err)
 		}
 	}
 

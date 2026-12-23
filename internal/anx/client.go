@@ -13,6 +13,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"time"
 
 	"go.anx.io/go-anxcloud/pkg/api"
 	"go.anx.io/go-anxcloud/pkg/client"
@@ -22,7 +23,7 @@ import (
 
 // ErrNoToken is returned when no API token could be resolved from any source.
 // It wraps errmap.ErrAuth so the CLI exits with the authentication code.
-var ErrNoToken = fmt.Errorf("%w: pass --token, set ANEXIA_TOKEN, or run 'anexia config set token <value>'", errmap.ErrAuth)
+var ErrNoToken = fmt.Errorf("%w: run 'anexia login', pass --token, or set ANEXIA_TOKEN", errmap.ErrAuth)
 
 // Options carries the fully resolved settings needed to reach the Anexia API.
 // It performs no lookups of its own: callers resolve flags, environment, and
@@ -30,6 +31,7 @@ var ErrNoToken = fmt.Errorf("%w: pass --token, set ANEXIA_TOKEN, or run 'anexia 
 type Options struct {
 	Token   string
 	BaseURL string
+	Timeout time.Duration
 }
 
 // clientOptions turns the resolved settings into go-anxcloud client options.
@@ -50,7 +52,7 @@ func (o Options) clientOptions() ([]client.Option, error) {
 // can send the token to a login endpoint and replaces the useful 3xx with an
 // HTML decode error.
 
-func engineHTTPClient(guardGenericStatus bool) *http.Client {
+func engineHTTPClient(guardGenericStatus bool, timeout time.Duration) *http.Client {
 	var transport http.RoundTripper = errorBodyTransport{}
 	if guardGenericStatus {
 		// The generic API classifies errors from status alone and never needs
@@ -59,6 +61,7 @@ func engineHTTPClient(guardGenericStatus bool) *http.Client {
 	}
 
 	return &http.Client{
+		Timeout:   timeout,
 		Transport: transport,
 		CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
 			return http.ErrUseLastResponse
@@ -87,7 +90,7 @@ func NewClient(opts Options) (client.Client, error) {
 	if err != nil {
 		return nil, err
 	}
-	options = append(options, client.WithClient(engineHTTPClient(false)))
+	options = append(options, client.WithClient(engineHTTPClient(false, opts.Timeout)))
 
 	c, err := client.New(options...)
 	if err != nil {
@@ -194,7 +197,7 @@ func NewAPI(opts Options) (api.API, error) {
 	if err != nil {
 		return nil, err
 	}
-	options = append(options, client.WithClient(engineHTTPClient(true)))
+	options = append(options, client.WithClient(engineHTTPClient(true, opts.Timeout)))
 
 	a, err := api.NewAPI(api.WithClientOptions(options...))
 	if err != nil {

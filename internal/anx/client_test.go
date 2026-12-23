@@ -22,7 +22,7 @@ func TestNewClientRequiresToken(t *testing.T) {
 
 	_, err := anx.NewClient(anx.Options{})
 	require.ErrorIs(t, err, anx.ErrNoToken)
-	require.EqualError(t, err, "not authenticated: pass --token, set ANEXIA_TOKEN, or run 'anexia config set token <value>'")
+	require.EqualError(t, err, "not authenticated: run 'anexia login', pass --token, or set ANEXIA_TOKEN")
 }
 
 func TestNewClientDefaultBaseURL(t *testing.T) {

@@ -5,12 +5,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"os"
 	"strconv"
 
 	"github.com/spf13/cobra"
 	"go.anx.io/go-anxcloud/pkg/clouddns/zone"
 
+	"github.com/ProbstenHias/anexia-cli/internal/command"
 	"github.com/ProbstenHias/anexia-cli/internal/confirm"
 	"github.com/ProbstenHias/anexia-cli/internal/errmap"
 	"github.com/ProbstenHias/anexia-cli/internal/resource"
@@ -18,35 +18,6 @@ import (
 
 // stdinFile is the --file value meaning "read the document from stdin".
 const stdinFile = "-"
-
-// readDocument reads the document a zone operation applies, from a file or
-// from stdin.
-//
-// Both operations take a document rather than a set of fields: a BIND zone file
-// for import, a create/delete changeset for apply. Spelling a changeset out as
-// repeated flags would need a small language to parse, document and escape,
-// where a file hands the Engine's own format straight through.
-func readDocument(cmd *cobra.Command, path string) ([]byte, error) {
-	if path == "" {
-		return nil, errmap.Usagef("--file is required")
-	}
-
-	if path == stdinFile {
-		data, err := io.ReadAll(cmd.InOrStdin())
-		if err != nil {
-			return nil, fmt.Errorf("reading standard input: %w", err)
-		}
-
-		return data, nil
-	}
-
-	data, err := os.ReadFile(path) //nolint:gosec // G304: reading the file the user named is the point of --file
-	if err != nil {
-		return nil, fmt.Errorf("reading %s: %w", path, err)
-	}
-
-	return data, nil
-}
 
 // confirmDocument asks before an operation that replaces or removes records.
 //
@@ -83,7 +54,7 @@ func newDNSZoneImportCommand(opts *globalOptions) *cobra.Command {
 				return err
 			}
 
-			data, err := readDocument(cmd, file)
+			data, err := command.ReadInput(cmd.InOrStdin(), file)
 			if err != nil {
 				return err
 			}
@@ -153,7 +124,7 @@ create and a list to delete:
 				return err
 			}
 
-			data, err := readDocument(cmd, file)
+			data, err := command.ReadInput(cmd.InOrStdin(), file)
 			if err != nil {
 				return err
 			}

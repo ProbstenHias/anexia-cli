@@ -8,36 +8,12 @@ import (
 	"github.com/ProbstenHias/anexia-cli/internal/resource"
 )
 
-// newCoreCommand builds the "core" group, covering the Engine's cross-cutting
-// objects: where things run, what exists, and how it is labeled.
-func newCoreCommand(opts *globalOptions) *cobra.Command {
-	return resource.Group("core", "Locations, resources, tags, and services",
-		newCoreLocationCommand(opts),
+func newInventoryCommands(opts *globalOptions) []*cobra.Command {
+	return []*cobra.Command{
 		newCoreResourceCommand(opts),
 		newCoreTagCommand(opts),
 		newCoreServiceCommand(opts),
-	)
-}
-
-// newCoreLocationCommand builds "core location". Locations are read-only in
-// the Engine, so only list and get are wired.
-func newCoreLocationCommand(opts *globalOptions) *cobra.Command {
-	return resource.Command(opts, resource.Spec[corev1.Location, *corev1.Location]{
-		Noun:  "location",
-		Short: "Work with Anexia locations",
-		List:  true,
-		Get:   true,
-		Identify: func(l *corev1.Location, id string) {
-			l.Identifier = id
-		},
-		Columns: []resource.Column[corev1.Location]{
-			{Name: "identifier", Value: func(l *corev1.Location) string { return l.Identifier }},
-			{Name: "code", Value: func(l *corev1.Location) string { return l.Code }},
-			{Name: "name", Value: func(l *corev1.Location) string { return l.Name }},
-			{Name: "country", Value: func(l *corev1.Location) string { return l.CountryCode }},
-			{Name: "city", Value: func(l *corev1.Location) string { return l.CityCode }},
-		},
-	})
+	}
 }
 
 // newCoreResourceCommand builds "core resource". Resources are the Engine's

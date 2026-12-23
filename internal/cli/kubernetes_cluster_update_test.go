@@ -81,7 +81,7 @@ func TestKubernetesClusterUpdate(t *testing.T) {
 			}))
 			t.Cleanup(srv.Close)
 
-			args := append([]string{"kubernetes", "cluster", "update", tt.id}, tt.flags...)
+			args := append([]string{"k8s", "cluster", "update", tt.id}, tt.flags...)
 			args = append(args, "--token", "tok", "--api-base-url", srv.URL)
 			stdout, stderr, err := runWithInput(t, tt.input, args...)
 

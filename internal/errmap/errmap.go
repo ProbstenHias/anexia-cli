@@ -4,12 +4,16 @@ package errmap
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
 	"sort"
 	"strings"
 
+	v1 "github.com/anexia/go-anxsdk/v1/common"
+	v2 "github.com/anexia/go-anxsdk/v2/common"
 	"go.anx.io/go-anxcloud/pkg/api"
 	"go.anx.io/go-anxcloud/pkg/client"
 )
@@ -43,6 +47,9 @@ var ErrCanceled = errors.New("canceled")
 
 // ErrAuth marks a missing or rejected credential.
 var ErrAuth = errors.New("not authenticated")
+
+// ErrAuthAdvice marks an authentication failure with command-specific advice.
+var ErrAuthAdvice = errors.New("authentication advice already provided")
 
 // Usagef builds a usage error, which the CLI reports with ExitUsage.
 func Usagef(format string, args ...any) error {
@@ -104,6 +111,14 @@ func isRateLimited(err error) bool {
 	return hasStatus(err, http.StatusTooManyRequests)
 }
 
+// IsTransient reports whether repeating a read may succeed.
+func IsTransient(err error) bool {
+	var network *net.OpError
+	return errors.Is(err, context.DeadlineExceeded) || errors.As(err, &network) || isRateLimited(err) ||
+		hasStatus(err, http.StatusInternalServerError) || hasStatus(err, http.StatusBadGateway) ||
+		hasStatus(err, http.StatusServiceUnavailable) || hasStatus(err, http.StatusGatewayTimeout)
+}
+
 // hasStatus reports whether err carries the given HTTP status from the Engine.
 //
 // The two go-anxcloud clients report status differently: the generic one
@@ -127,6 +142,10 @@ func hasStatusInTree(err error, status, depth int) bool {
 		if legacyStatus(e) == status {
 			return true
 		}
+	case *v1.APIError:
+		return e.StatusCode == status
+	case *v2.APIError:
+		return e.StatusCode == status
 	}
 
 	switch e := err.(type) { //nolint:errorlint // walking the tree needs the concrete unwrap shapes
@@ -166,7 +185,14 @@ func Message(err error) string {
 
 	switch ExitCode(err) {
 	case ExitAuth:
-		return text + " (check your token with 'anexia config view')"
+		if errors.Is(err, ErrAuthAdvice) {
+			return text
+		}
+		const overrides = "--token and ANEXIA_TOKEN override the saved token"
+		if strings.Contains(text, "anexia login") {
+			return text + " (" + overrides + ")"
+		}
+		return text + " (run 'anexia login'; " + overrides + ")"
 	case ExitRateLimited:
 		return text + " (retry later or lower the request rate)"
 	default:
@@ -210,16 +236,16 @@ const maxErrorDepth = 100
 // responseErrors collects every legacy Engine error in the chain, outermost
 // first. Joined errors branch, so the whole tree is walked rather than the
 // single Unwrap chain errors.As follows.
-func responseErrors(err error) []*client.ResponseError {
+func responseErrors(err error) []error {
 	return collectResponseErrors(err, maxErrorDepth)
 }
 
-func collectResponseErrors(err error, depth int) []*client.ResponseError {
+func collectResponseErrors(err error, depth int) []error {
 	if err == nil || depth <= 0 {
 		return nil
 	}
 
-	var found []*client.ResponseError
+	var found []error
 
 	switch e := err.(type) { //nolint:errorlint // walking the tree needs the concrete shapes
 	case interface{ Unwrap() []error }:
@@ -228,15 +254,8 @@ func collectResponseErrors(err error, depth int) []*client.ResponseError {
 		}
 	case interface{ Unwrap() error }:
 		found = collectResponseErrors(e.Unwrap(), depth-1)
-	}
-
-	var responseErr *client.ResponseError
-	if e, ok := err.(*client.ResponseError); ok { //nolint:errorlint // this frame only, children are handled above
-		responseErr = e
-	}
-
-	if responseErr != nil {
-		found = append([]*client.ResponseError{responseErr}, found...)
+	case *client.ResponseError, *v1.APIError, *v2.APIError:
+		return []error{err}
 	}
 
 	return found
@@ -245,20 +264,76 @@ func collectResponseErrors(err error, depth int) []*client.ResponseError {
 // engineMessage renders one legacy Engine error as the Engine's own wording
 // plus its status, keeping any field-level validation detail: when the Engine
 // rejects a field, naming it is the only actionable part of the message.
-func engineMessage(err *client.ResponseError) string {
-	status := legacyStatus(err)
+func engineMessage(err error) string {
+	switch e := err.(type) { //nolint:errorlint // caller already selected the concrete errors
+	case *client.ResponseError:
+		return formatEngineMessage(legacyStatus(e), e.ErrorData.Message, e.ErrorData.Validation)
+	case *v1.APIError:
+		return sdkMessage(e.StatusCode, e.Body)
+	case *v2.APIError:
+		return sdkMessage(e.StatusCode, e.Body)
+	default:
+		return err.Error()
+	}
+}
 
-	text := fmt.Sprintf("%s (%d)", err.ErrorData.Message, status)
-	if err.ErrorData.Message == "" {
+func sdkMessage(status int, body string) string {
+	var data map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(body), &data); err != nil {
+		return formatEngineMessage(status, jsonText([]byte(body)), nil)
+	}
+	message := jsonText(data["message"])
+	fields := make(map[string]string)
+	readValidation(data, fields)
+	var inner map[string]json.RawMessage
+	if json.Unmarshal(data["error"], &inner) == nil {
+		readValidation(inner, fields)
+		if text := jsonText(inner["message"]); text != "" {
+			message = text
+		}
+	} else if message == "" {
+		message = jsonText(data["error"])
+	}
+	return formatEngineMessage(status, message, fields)
+}
+
+func readValidation(data map[string]json.RawMessage, fields map[string]string) {
+	for _, key := range []string{"validation", "errors"} {
+		var values map[string]json.RawMessage
+		if json.Unmarshal(data[key], &values) == nil {
+			for field, value := range values {
+				if text := jsonText(value); text != "" {
+					fields[field] = text
+				}
+			}
+		}
+	}
+}
+
+func jsonText(raw json.RawMessage) string {
+	var text string
+	if json.Unmarshal(raw, &text) == nil {
+		return text
+	}
+	var parts []string
+	if json.Unmarshal(raw, &parts) == nil {
+		return strings.Join(parts, "; ")
+	}
+	return ""
+}
+
+func formatEngineMessage(status int, message string, validation map[string]string) string {
+	text := fmt.Sprintf("%s (%d)", message, status)
+	if message == "" {
 		text = fmt.Sprintf("the Engine returned status %d", status)
 	}
 
-	if len(err.ErrorData.Validation) == 0 {
+	if len(validation) == 0 {
 		return text
 	}
 
-	fields := make([]string, 0, len(err.ErrorData.Validation))
-	for field, reason := range err.ErrorData.Validation {
+	fields := make([]string, 0, len(validation))
+	for field, reason := range validation {
 		fields = append(fields, fmt.Sprintf("%s: %s", field, reason))
 	}
 

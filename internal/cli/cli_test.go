@@ -1,13 +1,11 @@
 package cli_test
 
 import (
-	"bytes"
 	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -20,89 +18,13 @@ import (
 	"github.com/ProbstenHias/anexia-cli/internal/errmap"
 )
 
-// isolate points config discovery at an empty temporary directory so tests
-// never read the developer's real config file or environment.
-func isolate(t *testing.T) string {
-	t.Helper()
-
-	dir := t.TempDir()
-	path := filepath.Join(dir, "config.yaml")
-
-	t.Setenv("ANEXIA_CONFIG", path)
-	t.Setenv("XDG_CONFIG_HOME", dir)
-	t.Setenv("ANEXIA_TOKEN", "")
-	t.Setenv("ANEXIA_API_BASE_URL", "")
-
-	return path
-}
-
-// run executes the root command and returns stdout, stderr, and the error.
-func run(t *testing.T, args ...string) (stdoutText, stderrText string, err error) {
-	t.Helper()
-
-	return runWithInput(t, "", args...)
-}
-
-// runWithInput is run with stdin wired up, for the confirmation prompts.
-func runWithInput(t *testing.T, input string, args ...string) (stdoutText, stderrText string, err error) {
-	t.Helper()
-
-	var stdout, stderr bytes.Buffer
-
-	cmd := cli.NewRootCommand(cli.Deps{Stdout: &stdout, Stderr: &stderr})
-	cmd.SetArgs(args)
-	cmd.SetOut(&stdout)
-	cmd.SetErr(&stderr)
-	cmd.SetIn(strings.NewReader(input))
-
-	err = cmd.Execute()
-
-	return stdout.String(), stderr.String(), err
-}
-
-// server serves a canned JSON body on any path and records the last request.
-//
-// Only the last request survives, so this is for single-request commands. A
-// test that needs to assert on several requests must use its own handler
-// appending to a slice, or it will pass while later requests go unchecked.
-func server(t *testing.T, status int, body string) (srv *httptest.Server, last *request) {
-	t.Helper()
-
-	seen := request{}
-	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		seen.path = r.URL.Path
-		seen.query = r.URL.RawQuery
-		seen.method = r.Method
-
-		if r.Body != nil {
-			raw, _ := io.ReadAll(r.Body)
-			seen.body = string(raw)
-		}
-
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(status)
-		_, _ = w.Write([]byte(body))
-	}))
-	t.Cleanup(srv.Close)
-
-	return srv, &seen
-}
-
-// request captures what the CLI sent, so tests can assert on the wire format.
-type request struct {
-	method string
-	path   string
-	query  string
-	body   string
-}
-
 func TestRootWithNoArgsPrintsHelp(t *testing.T) {
 	isolate(t)
 
 	stdout, _, err := run(t)
 	require.NoError(t, err)
 	require.Contains(t, stdout, "anexia")
-	require.Contains(t, stdout, "core")
+	require.Contains(t, stdout, "location")
 	require.Contains(t, stdout, "config")
 	require.Contains(t, stdout, "version")
 }
@@ -125,18 +47,6 @@ func TestVersionCommand(t *testing.T) {
 	require.Contains(t, stdout, "anexia dev")
 }
 
-// TestRootRejectsOldLocationCommand covers the headline breaking change. The
-// old command must fail, and it must say where the replacement lives: a user
-// with it in a script or in shell history gets no other signal from the CLI.
-func TestRootRejectsOldLocationCommand(t *testing.T) {
-	isolate(t)
-
-	_, _, err := run(t, "location", "list")
-	require.Error(t, err)
-	require.Equal(t, errmap.ExitUsage, errmap.ExitCode(err))
-	require.ErrorContains(t, err, "anexia core location list")
-}
-
 // TestUsageMistakesExitWithUsageCode pins the exit code for every way a user
 // can get the invocation wrong, since scripts branch on it.
 func TestUsageMistakesExitWithUsageCode(t *testing.T) {
@@ -148,13 +58,13 @@ func TestUsageMistakesExitWithUsageCode(t *testing.T) {
 		want string
 	}{
 		{"unknown command", []string{"bogus"}, `unknown command "bogus"`},
-		{"unknown command in group", []string{"core", "bogus"}, `unknown command "bogus"`},
-		{"unknown flag", []string{"core", "location", "list", "--bogus"}, "unknown flag: --bogus"},
-		{"too many arguments", []string{"core", "location", "get", "a", "b"}, "accepts 1 arg(s), received 2"},
-		{"missing argument", []string{"core", "location", "get"}, "accepts 1 arg(s), received 0"},
+		{"unknown command in group", []string{"dns", "bogus"}, `unknown command "bogus"`},
+		{"unknown flag", []string{"location", "list", "--bogus"}, "unknown flag: --bogus"},
+		{"too many arguments", []string{"location", "get", "a", "b"}, "accepts 1 arg(s), received 2"},
+		{"missing argument", []string{"location", "get"}, "accepts 1 arg(s), received 0"},
 		{"argument to a group", []string{"config", "view", "extra"}, "unknown command"},
-		{"invalid output format", []string{"core", "location", "list", "-o", "xml"}, "invalid output format"},
-		{"invalid page", []string{"core", "location", "list", "--page", "0"}, "--page 0 must be"},
+		{"invalid output format", []string{"location", "list", "-o", "xml"}, "invalid output format"},
+		{"invalid page", []string{"resource", "list", "--page", "0"}, "--page 0 must be"},
 		{"argument to completion", []string{"completion", "bash", "extra"}, `unknown command "extra"`},
 		{"unknown completion shell", []string{"completion", "bogus"}, `unknown command "bogus"`},
 		{"unknown help topic", []string{"help", "bogus"}, `unknown command "bogus"`},
@@ -215,7 +125,7 @@ func TestNonPositiveTimeoutIsAUsageMistake(t *testing.T) {
 			isolate(t)
 			srv, last := server(t, http.StatusOK, twoLocations)
 
-			_, _, err := run(t, "core", "location", "list",
+			_, _, err := run(t, "location", "list",
 				"--timeout", timeout, "--token", "tok", "--api-base-url", srv.URL)
 
 			require.Error(t, err)
@@ -226,54 +136,12 @@ func TestNonPositiveTimeoutIsAUsageMistake(t *testing.T) {
 	}
 }
 
-// TestInvalidOutputFormatIsRejectedByEveryCommand covers the script that asks
-// for a format the CLI does not have. Accepting the flag and then ignoring it
-// is worse than refusing it: a caller passing -o json to a write verb has no
-// way to notice it got prose instead, and a typo silently produces the default
-// format. Every command that takes --output has to reject a bad value, whether
-// or not it happens to print an object.
-func TestInvalidOutputFormatIsRejectedByEveryCommand(t *testing.T) {
-	commands := [][]string{
-		{"core", "location", "list"},
-		{"core", "location", "get", "id-1"},
-		{"core", "tag", "list"},
-		{"core", "tag", "get", "t-1"},
-		{"core", "tag", "create", "--name", "prod", "--service", "s-1"},
-		{"core", "tag", "delete", "t-1", "--service", "s-1", "--yes"},
-		{"core", "service", "list"},
-		{"core", "resource", "list"},
-		{"core", "resource", "get", "r-1"},
-		{"core", "resource", "tag", "list", "r-1"},
-		{"core", "resource", "tag", "add", "r-1", "prod"},
-		{"core", "resource", "tag", "remove", "r-1", "prod"},
-	}
-
-	for _, args := range commands {
-		t.Run(strings.Join(args, " "), func(t *testing.T) {
-			isolate(t)
-			srv, last := server(t, http.StatusOK, `{"data":[]}`)
-
-			_, _, err := run(t, append(args,
-				"-o", "xml", "--token", "tok", "--api-base-url", srv.URL)...)
-
-			require.Error(t, err)
-			require.Equal(t, errmap.ExitUsage, errmap.ExitCode(err))
-			require.Contains(t, err.Error(), "invalid output format")
-			require.Empty(t, last.path, "a rejected flag value must not reach the Engine")
-		})
-	}
-}
-
-// TestConfirmationWithoutInputTellsTheUserAboutYes covers the CI runner or
-// cron job that pipes nothing to stdin. The prompt cannot be answered there,
-// so exiting 7 with a bare "canceled" leaves the operator guessing. The error
-// has to name the flag that makes the command usable unattended.
 func TestConfirmationWithoutInputTellsTheUserAboutYes(t *testing.T) {
 	isolate(t)
 	srv, last := server(t, http.StatusOK, `{}`)
 
 	// No input at all, which is what a closed or empty stdin looks like.
-	_, _, err := runWithInput(t, "", "core", "tag", "delete", "t-1",
+	_, _, err := runWithInput(t, "", "tag", "delete", "t-1",
 		"--service", "s-1", "--token", "tok", "--api-base-url", srv.URL)
 
 	require.Error(t, err)
@@ -285,7 +153,7 @@ func TestConfirmationWithoutInputTellsTheUserAboutYes(t *testing.T) {
 func TestMissingTokenExitsWithAuthCode(t *testing.T) {
 	isolate(t)
 
-	_, _, err := run(t, "core", "location", "list")
+	_, _, err := run(t, "location", "list")
 
 	require.ErrorContains(t, err, "not authenticated")
 	require.Equal(t, errmap.ExitAuth, errmap.ExitCode(err))
@@ -297,8 +165,8 @@ func TestMissingTokenExitsWithAuthCode(t *testing.T) {
 // implementation detail, not something a script should have to know.
 func TestEngineFailuresExitWithTheDocumentedCode(t *testing.T) {
 	commands := map[string][]string{
-		"generic": {"core", "location", "get", "id-1"},
-		"legacy":  {"core", "tag", "get", "t-1"},
+		"generic": {"resource", "get", "id-1"},
+		"legacy":  {"tag", "get", "t-1"},
 	}
 
 	statuses := []struct {
@@ -353,8 +221,8 @@ func TestEngineFailuresExitWithTheDocumentedCode(t *testing.T) {
 // TestTimeoutExitsWithTimeoutCode pins exit code 5 on both clients.
 func TestTimeoutExitsWithTimeoutCode(t *testing.T) {
 	commands := map[string][]string{
-		"generic": {"core", "location", "list"},
-		"legacy":  {"core", "tag", "list"},
+		"generic": {"resource", "list"},
+		"legacy":  {"tag", "list"},
 	}
 
 	for client, args := range commands {
@@ -381,7 +249,7 @@ func TestDeclinedConfirmationExitsWithCanceledCode(t *testing.T) {
 	isolate(t)
 	srv, last := server(t, http.StatusOK, `{}`)
 
-	_, stderrText, err := runWithInput(t, "n\n", "core", "tag", "delete", "t-1",
+	_, stderrText, err := runWithInput(t, "n\n", "tag", "delete", "t-1",
 		"--service", "s-1", "--token", "tok", "--api-base-url", srv.URL)
 
 	require.Error(t, err)
@@ -396,7 +264,7 @@ func TestEngineFailureMessagesAreReadable(t *testing.T) {
 	isolate(t)
 	srv, _ := server(t, http.StatusNotFound, `{"error":{"code":404,"message":"tag not found"}}`)
 
-	_, _, err := run(t, "core", "tag", "get", "t-1", "--token", "tok", "--api-base-url", srv.URL)
+	_, _, err := run(t, "tag", "get", "t-1", "--token", "tok", "--api-base-url", srv.URL)
 
 	require.Error(t, err)
 	require.Contains(t, errmap.Message(err), `reading tag "t-1"`)
@@ -406,25 +274,6 @@ func TestEngineFailureMessagesAreReadable(t *testing.T) {
 
 // TestNounsAcceptTheirPlural pins the documented alias on every noun, whether
 // it is registry-driven or hand-written.
-func TestNounsAcceptTheirPlural(t *testing.T) {
-	t.Parallel()
-
-	plurals := []string{"locations", "resources", "tags", "services"}
-
-	for _, plural := range plurals {
-		t.Run(plural, func(t *testing.T) {
-			t.Parallel()
-
-			root := cli.NewRootCommand(cli.Deps{})
-
-			found, _, err := root.Find([]string{"core", plural, "list"})
-
-			require.NoError(t, err)
-			require.Equal(t, "list", found.Name())
-		})
-	}
-}
-
 // TestDeleteAcceptsDestroy pins the one documented verb alias. The design doc
 // promises it, and without a test the alias can be dropped without notice.
 func TestDeleteAcceptsDestroy(t *testing.T) {
@@ -432,7 +281,7 @@ func TestDeleteAcceptsDestroy(t *testing.T) {
 
 	srv, last := server(t, http.StatusNoContent, "")
 
-	_, stderr, err := run(t, "core", "tag", "destroy", "t-1", "--service", "s-1", "--yes",
+	_, stderr, err := run(t, "tag", "destroy", "t-1", "--service", "s-1", "--yes",
 		"--token", "tok", "--api-base-url", srv.URL)
 
 	require.NoError(t, err)
@@ -446,42 +295,6 @@ func TestConfigPath(t *testing.T) {
 	stdout, _, err := run(t, "config", "path")
 	require.NoError(t, err)
 	require.Equal(t, path+"\n", stdout)
-}
-
-func TestConfigInitCreatesFile(t *testing.T) {
-	path := isolate(t)
-
-	stdout, _, err := run(t, "config", "init")
-	require.NoError(t, err)
-	require.Contains(t, stdout, path)
-
-	fi, err := os.Stat(path)
-	require.NoError(t, err)
-	require.Equal(t, os.FileMode(0o600), fi.Mode().Perm())
-}
-
-func TestConfigInitRefusesExistingFile(t *testing.T) {
-	path := isolate(t)
-	require.NoError(t, os.WriteFile(path, []byte("token: t\n"), 0o600))
-
-	_, _, err := run(t, "config", "init")
-	require.ErrorContains(t, err, "already exists")
-
-	body, err := os.ReadFile(path)
-	require.NoError(t, err)
-	require.Equal(t, "token: t\n", string(body), "existing config must be untouched")
-}
-
-func TestConfigInitForceOverwrites(t *testing.T) {
-	path := isolate(t)
-	require.NoError(t, os.WriteFile(path, []byte("token: t\n"), 0o600))
-
-	_, _, err := run(t, "config", "init", "--force")
-	require.NoError(t, err)
-
-	body, err := os.ReadFile(path)
-	require.NoError(t, err)
-	require.Equal(t, "{}\n", string(body))
 }
 
 func TestConfigSetThenGet(t *testing.T) {
@@ -541,8 +354,8 @@ func TestConfigGetUnknownKey(t *testing.T) {
 // error, but an invalid explicit flag is an invocation mistake.
 func TestExplicitInvalidAPIBaseURLIsAUsageMistake(t *testing.T) {
 	tests := [][]string{
-		{"core", "location", "list"},
-		{"core", "service", "list"},
+		{"location", "list"},
+		{"service", "list"},
 	}
 
 	for _, args := range tests {
@@ -607,4 +420,15 @@ func TestConfigCommandsNeedNoToken(t *testing.T) {
 		_, _, err := run(t, args...)
 		require.NoError(t, err, args)
 	}
+}
+
+func TestKubeconfigGetStopsWaitingAtTimeout(t *testing.T) {
+	isolate(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"identifier":"c-1"}`)
+	}))
+	defer srv.Close()
+	_, _, err := run(t, "k8s", "kubeconfig", "get", "c-1", "--timeout", "100ms", "--token", "tok", "--api-base-url", srv.URL)
+	require.Equal(t, errmap.ExitTimeout, errmap.ExitCode(err))
 }

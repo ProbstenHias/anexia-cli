@@ -8,7 +8,7 @@ LDFLAGS     := -s -w \
 	-X $(PKG)/internal/cli.commit=$(COMMIT) \
 	-X $(PKG)/internal/cli.date=$(DATE)
 
-GOLANGCI_LINT := github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.13.0
+GOLANGCI_LINT := github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
 GOFUMPT       := mvdan.cc/gofumpt@v0.9.1
 GOIMPORTS     := golang.org/x/tools/cmd/goimports@v0.39.0
 GORELEASER    := github.com/goreleaser/goreleaser/v2@v2.17.1
