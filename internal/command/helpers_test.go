@@ -165,7 +165,7 @@ func TestPathID(t *testing.T) {
 func TestWait(t *testing.T) {
 	t.Parallel()
 	var progress bytes.Buffer
-	err := command.Poll(t.Context(), &progress, "VLAN", time.Millisecond, time.Hour, func(context.Context) (bool, error) {
+	err := command.Poll(t.Context(), &progress, "VLAN", 50*time.Millisecond, time.Hour, func(context.Context) (bool, error) {
 		return false, nil
 	})
 	require.ErrorIs(t, err, context.DeadlineExceeded)
@@ -296,6 +296,28 @@ func TestVerbs(t *testing.T) {
 				require.Contains(t, notices.String(), `deleted VLAN "VLAN" (vlan-id)`)
 			}
 		})
+	}
+}
+
+func TestDeleteMessage(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"x"}, "started deletion of VLAN"},
+		{[]string{"x", "--wait"}, "deleted VLAN"},
+	} {
+		cmd := command.Delete(env{}, "VLAN", true, func(context.Context, *cobra.Command, string) (command.Identity, error) {
+			return command.Identity{ID: "x"}, nil
+		}, func(context.Context, *cobra.Command, string) error { return nil })
+		command.WaitFlags(cmd)
+		var notices bytes.Buffer
+		cmd.SetErr(&notices)
+		cmd.SetIn(strings.NewReader("yes\n"))
+		cmd.SetArgs(tt.args)
+		require.NoError(t, cmd.ExecuteContext(t.Context()))
+		require.Contains(t, notices.String(), tt.want)
 	}
 }
 

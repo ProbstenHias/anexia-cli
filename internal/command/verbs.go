@@ -79,7 +79,7 @@ func Delete(env Env, noun string, async bool, identify func(context.Context, *co
 			return env.Fail(fmt.Errorf("deleting %s %s: %w", noun, item, err))
 		}
 		message := "deleted"
-		if async {
+		if waited, err := cmd.Flags().GetBool("wait"); async && (err != nil || !waited) {
 			message = "started deletion of"
 		}
 		_, err = fmt.Fprintf(cmd.ErrOrStderr(), "%s %s %s\n", message, noun, item)
