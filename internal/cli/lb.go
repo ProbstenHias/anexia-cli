@@ -179,5 +179,5 @@ func lbCRUD[T any, P lbObject[T]](opts *globalOptions, spec lbSpec[T], flags fun
 			}
 		}
 	}
-	return resource.Noun(spec.noun, spec.plural, "Manage "+spec.plural, listing, reading, create, update, remove)
+	return resource.Noun(spec.noun, spec.plural, "Manage "+strings.ReplaceAll(spec.plural, "-", " "), listing, reading, create, update, remove)
 }
