@@ -2,6 +2,7 @@ package cli_test
 
 import (
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -419,4 +420,14 @@ func TestConfigCommandsNeedNoToken(t *testing.T) {
 		_, _, err := run(t, args...)
 		require.NoError(t, err, args)
 	}
+}
+
+func TestKubeconfigGetStopsWaitingAtTimeout(t *testing.T) {
+	isolate(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, `{"identifier":"c-1"}`)
+	}))
+	defer srv.Close()
+	_, _, err := run(t, "k8s", "kubeconfig", "get", "c-1", "--timeout", "100ms", "--token", "tok", "--api-base-url", srv.URL)
+	require.Equal(t, errmap.ExitTimeout, errmap.ExitCode(err))
 }

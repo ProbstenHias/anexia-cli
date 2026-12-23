@@ -64,7 +64,10 @@ func withRequestTimeout(cmd *cobra.Command, timeout time.Duration) *cobra.Comman
 		cmd.Annotations = make(map[string]string)
 	}
 	cmd.Annotations[requestTimeoutAnnotation] = timeout.String()
-	cmd.Long = strings.TrimSpace(cmd.Long + "\n\nDefault request timeout for this command and its subcommands: " + timeout.String() + ".")
+	if cmd.Long == "" {
+		cmd.Long = cmd.Short
+	}
+	cmd.Long += "\n\nDefault request timeout for this command and its subcommands: " + timeout.String() + "."
 	return cmd
 }
 

@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"net/url"
@@ -131,6 +132,9 @@ func newKubernetesKubeconfigGetCommand(opts *globalOptions) *cobra.Command {
 		}
 		ctx, cancel := opts.Context(cmd.Context())
 		defer cancel()
+		// The library polls without a limit of its own.
+		ctx, cancelPoll := context.WithTimeout(ctx, opts.timeout)
+		defer cancelPoll()
 		config, err := kubernetesv1.GetKubeConfig(ctx, apiClient, args[0])
 		if err != nil {
 			return opts.Fail(fmt.Errorf("reading kubeconfig of cluster %q: %w", args[0], err))

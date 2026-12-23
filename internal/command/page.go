@@ -44,7 +44,7 @@ func WalkPages[T any](ctx context.Context, notices io.Writer, limit, size int, f
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		if page > 1 && interactive {
+		if page > 1 && interactive && len(items) >= (page-1)*size {
 			if _, err := fmt.Fprintf(notices, "loaded %d so far\n", len(items)); err != nil {
 				return nil, err
 			}
