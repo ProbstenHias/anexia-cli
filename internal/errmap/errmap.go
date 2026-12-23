@@ -47,6 +47,9 @@ var ErrCanceled = errors.New("canceled")
 // ErrAuth marks a missing or rejected credential.
 var ErrAuth = errors.New("not authenticated")
 
+// ErrAuthAdvice marks an authentication failure with command-specific advice.
+var ErrAuthAdvice = errors.New("authentication advice already provided")
+
 // Usagef builds a usage error, which the CLI reports with ExitUsage.
 func Usagef(format string, args ...any) error {
 	return fmt.Errorf("%w: %s", ErrUsage, fmt.Sprintf(format, args...))
@@ -173,10 +176,14 @@ func Message(err error) string {
 
 	switch ExitCode(err) {
 	case ExitAuth:
-		if strings.Contains(text, "anexia login") {
+		if errors.Is(err, ErrAuthAdvice) {
 			return text
 		}
-		return text + " (run 'anexia login' to verify and save a token)"
+		const overrides = "--token and ANEXIA_TOKEN override the saved token"
+		if strings.Contains(text, "anexia login") {
+			return text + " (" + overrides + ")"
+		}
+		return text + " (run 'anexia login'; " + overrides + ")"
 	case ExitRateLimited:
 		return text + " (retry later or lower the request rate)"
 	default:

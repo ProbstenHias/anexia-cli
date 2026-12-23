@@ -16,14 +16,19 @@ import (
 func TestLogin(t *testing.T) {
 	const token = "new-secret-token"
 	for _, tt := range []struct {
-		name     string
-		status   int
-		existing bool
+		name      string
+		status    int
+		existing  bool
+		override  bool
+		flagToken bool
 	}{
-		{"save verified token", http.StatusOK, false},
-		{"retain stored base URL", http.StatusOK, true},
-		{"do not create on rejection", http.StatusUnauthorized, false},
-		{"do not overwrite on rejection", http.StatusUnauthorized, true},
+		{name: "save verified token", status: http.StatusOK},
+		{name: "retain stored base URL", status: http.StatusOK, existing: true},
+		{name: "save verified override", status: http.StatusOK, existing: true, override: true},
+		{name: "use explicit token instead of stdin", status: http.StatusOK, flagToken: true},
+		{name: "report HTTP failure", status: http.StatusBadGateway},
+		{name: "do not create on rejection", status: http.StatusUnauthorized},
+		{name: "do not overwrite on rejection", status: http.StatusUnauthorized, existing: true},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			path := isolate(t)
@@ -48,25 +53,38 @@ func TestLogin(t *testing.T) {
 			defer srv.Close()
 			args := []string{"login"}
 			before := config.Config{Token: "previous-token", APIBaseURL: srv.URL}
+			input := token + "\n"
+			if tt.override {
+				before.APIBaseURL = "http://127.0.0.1:1"
+				args = append(args, "--api-base-url", srv.URL)
+			}
+			if tt.flagToken {
+				args = append(args, "--token", token)
+				input = "ignored-stdin-token"
+			}
 			if tt.existing {
 				require.NoError(t, config.Save(path, before))
 			} else {
 				args = append(args, "--api-base-url", srv.URL)
 			}
-			out, notes, err := runWithInput(t, token+"\n", args...)
+			out, notes, err := runWithInput(t, input, args...)
 			require.Len(t, seen, 1)
 			require.NotContains(t, out+notes+errmap.Message(err), token)
+			require.NotContains(t, errmap.Message(err), "rejected")
 			if tt.status == http.StatusOK {
 				require.NoError(t, err)
 				saved, loadErr := config.Load(path)
 				require.NoError(t, loadErr)
 				require.Equal(t, token, saved.Token)
-				if tt.existing {
-					require.Equal(t, before.APIBaseURL, saved.APIBaseURL)
-				}
+				require.Equal(t, srv.URL, saved.APIBaseURL)
 				return
 			}
-			require.Equal(t, errmap.ExitAuth, errmap.ExitCode(err))
+			if tt.status == http.StatusUnauthorized {
+				require.Equal(t, errmap.ExitAuth, errmap.ExitCode(err))
+				require.NotContains(t, errmap.Message(err), "anexia login")
+			} else {
+				require.ErrorContains(t, err, "502 Bad Gateway")
+			}
 			if tt.existing {
 				saved, loadErr := config.Load(path)
 				require.NoError(t, loadErr)
@@ -77,4 +95,26 @@ func TestLogin(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestLoginRejectsEmptyTokenInsteadOfUsingOtherSources(t *testing.T) {
+	isolate(t)
+	t.Setenv("ANEXIA_TOKEN", "environment-token")
+	for _, args := range [][]string{{"login", "--token="}, {"login"}} {
+		input := ""
+		if len(args) > 1 {
+			input = "stdin-token"
+		}
+		_, _, err := runWithInput(t, input, append(args, "--api-base-url", "http://127.0.0.1:1")...)
+		require.Equal(t, errmap.ExitUsage, errmap.ExitCode(err))
+	}
+}
+
+func TestLoginReportsTransportFailure(t *testing.T) {
+	isolate(t)
+	srv := httptest.NewServer(http.NotFoundHandler())
+	srv.Close()
+	_, _, err := runWithInput(t, "secret\n", "login", "--api-base-url", srv.URL)
+	require.ErrorContains(t, err, "connection refused")
+	require.NotContains(t, errmap.Message(err), "secret")
 }

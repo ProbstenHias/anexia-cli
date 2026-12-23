@@ -1,14 +1,19 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"io"
+	"net/http"
+	"net/url"
 	"os"
 	"strings"
 
 	"github.com/anexia/go-anxsdk/paging"
+	"github.com/anexia/go-anxsdk/v1/common"
 	"github.com/anexia/go-anxsdk/v1/core"
 	"github.com/spf13/cobra"
+	"go.anx.io/go-anxcloud/pkg/api"
 	"golang.org/x/term"
 
 	"github.com/ProbstenHias/anexia-cli/internal/anx"
@@ -20,7 +25,7 @@ func newLoginCommand(opts *globalOptions) *cobra.Command {
 	return &cobra.Command{
 		Use: "login", Short: "Verify and save an Anexia API token", Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			token, err := loginToken(cmd.InOrStdin(), cmd.ErrOrStderr())
+			token, err := loginToken(cmd)
 			if err != nil {
 				return err
 			}
@@ -43,12 +48,10 @@ func newLoginCommand(opts *globalOptions) *cobra.Command {
 			ctx, cancel := opts.Context(cmd.Context())
 			defer cancel()
 			if _, err := sdk.V1().Core().Locations().List(ctx, paging.NewParams(1, 1), core.LocationListParams{}); err != nil {
-				return opts.Fail(loginVerificationError{cause: err})
+				return opts.Fail(loginVerificationError{cause: err, token: token})
 			}
 			stored.Token = token
-			if stored.APIBaseURL == "" {
-				stored.APIBaseURL = resolved.APIBaseURL
-			}
+			stored.APIBaseURL = resolved.APIBaseURL
 			if err := config.Save(path, stored); err != nil {
 				return err
 			}
@@ -58,7 +61,18 @@ func newLoginCommand(opts *globalOptions) *cobra.Command {
 	}
 }
 
-func loginToken(in io.Reader, notices io.Writer) (string, error) {
+func loginToken(cmd *cobra.Command) (string, error) {
+	if cmd.Flags().Changed("token") {
+		token, err := cmd.Flags().GetString("token")
+		if err != nil {
+			return "", err
+		}
+		if strings.TrimSpace(token) == "" {
+			return "", errmap.Usagef("--token must not be empty")
+		}
+		return token, nil
+	}
+	in, notices := cmd.InOrStdin(), cmd.ErrOrStderr()
 	var data []byte
 	var err error
 	if file, ok := in.(*os.File); ok && term.IsTerminal(int(file.Fd())) {
@@ -82,14 +96,34 @@ func loginToken(in io.Reader, notices io.Writer) (string, error) {
 	return token, nil
 }
 
-type loginVerificationError struct{ cause error }
+type loginVerificationError struct {
+	cause error
+	token string
+}
 
 func (e loginVerificationError) Error() string {
 	// The Engine can echo credentials in its response body.
-	if errmap.ExitCode(e.cause) == errmap.ExitAuth {
-		return "verifying API token: the Engine rejected the token"
+	const prefix = "verifying API token: "
+	var status int
+	if response, ok := errors.AsType[*common.APIError](e.cause); ok {
+		status = response.StatusCode
+	} else if response, ok := errors.AsType[api.HTTPError](e.cause); ok {
+		status = response.StatusCode()
 	}
-	return "verifying API token: request failed"
+	if status != 0 {
+		message := fmt.Sprintf("%sHTTP %d %s", prefix, status, http.StatusText(status))
+		if errmap.ExitCode(e.cause) == errmap.ExitAuth {
+			message += "; check the token and API base URL"
+		}
+		return message
+	}
+	cause := e.cause
+	if transport, ok := errors.AsType[*url.Error](cause); ok {
+		cause = transport.Err
+	}
+	return prefix + strings.ReplaceAll(cause.Error(), e.token, "[redacted]")
 }
 
 func (e loginVerificationError) Unwrap() error { return e.cause }
+
+func (e loginVerificationError) Is(target error) bool { return target == errmap.ErrAuthAdvice }
