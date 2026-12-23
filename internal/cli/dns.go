@@ -1,12 +1,16 @@
 package cli
 
 import (
+	"context"
 	"strconv"
+	"strings"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
+	"go.anx.io/go-anxcloud/pkg/api"
 	clouddnsv1 "go.anx.io/go-anxcloud/pkg/apis/clouddns/v1"
 
+	"github.com/ProbstenHias/anexia-cli/internal/command"
 	"github.com/ProbstenHias/anexia-cli/internal/errmap"
 	"github.com/ProbstenHias/anexia-cli/internal/resource"
 )
@@ -35,33 +39,127 @@ const (
 // lifecycle, so only the two operations with no CRUD spelling, import and
 // apply, are written by hand.
 func newDNSZoneCommand(opts *globalOptions) *cobra.Command {
-	cmd := resource.Command(opts, resource.Spec[clouddnsv1.Zone, *clouddnsv1.Zone]{
-		Noun:   "zone",
-		Short:  "Work with CloudDNS zones",
-		List:   true,
-		Get:    true,
-		Delete: true,
-		// A zone is addressed by its name, not by a separate identifier.
-		Identify: func(z *clouddnsv1.Zone, id string) {
-			z.Name = id
-		},
-		CreatePayload: zoneCreateFlags,
-		UpdatePayload: zoneUpdateFlags,
-		Columns: []resource.Column[clouddnsv1.Zone]{
-			{Name: "name", Value: func(z *clouddnsv1.Zone) string { return z.Name }},
-			{Name: "master", Value: func(z *clouddnsv1.Zone) string { return strconv.FormatBool(z.IsMaster) }},
-			{Name: "dnssec-mode", Value: func(z *clouddnsv1.Zone) string { return z.DNSSecMode }},
-			{Name: "admin-email", Value: func(z *clouddnsv1.Zone) string { return z.AdminEmail }},
-			{Name: "ttl", Value: func(z *clouddnsv1.Zone) string { return strconv.Itoa(z.TTL) }},
-		},
+	cmd := resource.Group("zone", "Work with CloudDNS zones")
+	cmd.Aliases = []string{"zones"}
+	columns := []resource.Column[clouddnsv1.Zone]{
+		{Name: "name", Value: func(z *clouddnsv1.Zone) string { return z.Name }},
+		{Name: "master", Value: func(z *clouddnsv1.Zone) string { return strconv.FormatBool(z.IsMaster) }},
+		{Name: "dnssec-mode", Value: func(z *clouddnsv1.Zone) string { return z.DNSSecMode }},
+		{Name: "admin-email", Value: func(z *clouddnsv1.Zone) string { return z.AdminEmail }},
+		{Name: "ttl", Value: func(z *clouddnsv1.Zone) string { return strconv.Itoa(z.TTL) }},
+	}
+	details := append(append([]resource.Column[clouddnsv1.Zone]{}, columns...),
+		resource.Column[clouddnsv1.Zone]{Name: "name-servers", Value: zoneNameServers},
+		resource.Column[clouddnsv1.Zone]{Name: "serial", Value: func(z *clouddnsv1.Zone) string {
+			if rev := currentZoneRevision(z); rev != nil {
+				return strconv.Itoa(rev.Serial)
+			}
+			return ""
+		}},
+		resource.Column[clouddnsv1.Zone]{Name: "state", Value: func(z *clouddnsv1.Zone) string {
+			if rev := currentZoneRevision(z); rev != nil {
+				return rev.State
+			}
+			return ""
+		}},
+	)
+	var createPayload, updatePayload func(*clouddnsv1.Zone) error
+	create := command.Create(opts, "zone", columns, func(ctx context.Context, cmd *cobra.Command) (clouddnsv1.Zone, error) {
+		var z clouddnsv1.Zone
+		if err := createPayload(&z); err != nil {
+			return z, err
+		}
+		a, err := zoneAPI(opts, cmd, z.Name)
+		if err != nil {
+			return z, err
+		}
+		err = a.Create(ctx, &z)
+		return z, err
+	})
+	createPayload = zoneCreateFlags(create.Flags())
+	command.Required(create, "name", "admin-email")
+	get := func(ctx context.Context, cmd *cobra.Command, name string) (clouddnsv1.Zone, error) {
+		z := clouddnsv1.Zone{Name: name}
+		a, err := zoneAPI(opts, cmd, name)
+		if err != nil {
+			return z, err
+		}
+		err = a.Get(ctx, &z)
+		return z, err
+	}
+	update := command.Update(opts, "zone", columns, func(ctx context.Context, cmd *cobra.Command, name string) (clouddnsv1.Zone, error) {
+		var z clouddnsv1.Zone
+		if err := updatePayload(&z); err != nil {
+			return z, err
+		}
+		a, err := zoneAPI(opts, cmd, name)
+		if err != nil {
+			return z, err
+		}
+		z.Name = name
+		if err := a.Get(ctx, &z); err != nil {
+			return z, err
+		}
+		if err := updatePayload(&z); err != nil {
+			return z, err
+		}
+		z.Name = name
+		err = a.Update(ctx, &z)
+		return z, err
+	})
+	updatePayload = zoneUpdateFlags(update.Flags())
+	list := command.List(opts, "zones", columns, func(ctx context.Context, cmd *cobra.Command, limit int) ([]clouddnsv1.Zone, error) {
+		a, err := opts.API(cmd.Flags())
+		if err != nil {
+			return nil, err
+		}
+		return command.Walk(ctx, cmd.ErrOrStderr(), limit, command.LegacyPage[clouddnsv1.Zone](a, &clouddnsv1.Zone{}))
+	})
+	remove := command.Delete(opts, "zone", false, func(_ context.Context, _ *cobra.Command, name string) (command.Identity, error) {
+		return command.Identity{Name: name, ID: name}, resource.ValidateIdentifier("zone", name)
+	}, func(ctx context.Context, cmd *cobra.Command, name string) error {
+		a, err := zoneAPI(opts, cmd, name)
+		if err != nil {
+			return err
+		}
+		return a.Destroy(ctx, &clouddnsv1.Zone{Name: name})
 	})
 
 	cmd.AddCommand(
+		list, command.Get(opts, "zone", details, get), create, update, remove,
 		newDNSZoneImportCommand(opts),
 		newDNSZoneApplyCommand(opts),
 	)
 
 	return cmd
+}
+
+func zoneAPI(opts *globalOptions, cmd *cobra.Command, name string) (api.API, error) {
+	if err := resource.ValidateIdentifier("zone", name); err != nil {
+		return nil, err
+	}
+	return opts.API(cmd.Flags())
+}
+
+func zoneNameServers(z *clouddnsv1.Zone) string {
+	names := make([]string, 0, len(z.DNSServers))
+	for _, server := range z.DNSServers {
+		name := server.Alias
+		if name == "" {
+			name = server.Server
+		}
+		names = append(names, name)
+	}
+	return strings.Join(names, ", ")
+}
+
+func currentZoneRevision(z *clouddnsv1.Zone) *clouddnsv1.Revision {
+	for i := range z.Revisions {
+		if z.CurrentRevision != "" && z.Revisions[i].Identifier == z.CurrentRevision {
+			return &z.Revisions[i]
+		}
+	}
+	return nil
 }
 
 // zoneFields registers the flags shared by zone create and update, returning
