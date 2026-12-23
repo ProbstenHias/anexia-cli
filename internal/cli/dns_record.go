@@ -172,14 +172,8 @@ func registerRecordFields(flags *pflag.FlagSet) recordFields {
 		recordType: flags.String("type", "", "record type, such as A or CNAME"),
 		rdata:      flags.String("rdata", "", "record data"),
 		region:     flags.String("region", "", "region the record applies to"),
-		// Defaulted rather than left at zero because of how a create is
-		// read back: go-anxcloud finds the new record in the returned zone
-		// by matching name, type, rdata and TTL. Sending no TTL lets the
-		// Engine fill in the zone's default, which then does not match what
-		// was sent, and a create that worked is reported as a record that
-		// cannot be found. Naming the value keeps both ends agreeing.
-		ttl:     flags.Int("ttl", defaultTTL, "time to live in seconds"),
-		comment: flags.String("comment", "", "comment stored with the record"),
+		ttl:        flags.Int("ttl", 0, "time to live in seconds"),
+		comment:    flags.String("comment", "", "comment stored with the record"),
 	}
 }
 
@@ -195,6 +189,7 @@ func newDNSRecordCreateCommand(opts *globalOptions) *cobra.Command {
 	}
 	flags := cmd.Flags()
 	region := flags.String("region", "", "region the record applies to")
+	// go-anxcloud finds the created record by TTL too, so the CLI always sends one.
 	ttl := flags.Int("ttl", defaultTTL, "time to live in seconds")
 	comment := flags.String("comment", "", "comment stored with the record")
 	cmd.RunE = func(cmd *cobra.Command, args []string) error {
