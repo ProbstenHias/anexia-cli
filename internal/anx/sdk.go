@@ -38,6 +38,12 @@ type redirectErrorTransport struct {
 }
 
 func (t redirectErrorTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	// Correct the go-anxsdk typo in the permission list endpoint.
+	if req.Method == http.MethodGet && req.URL.Path == "/api/core/v1/permissoingroup/permissions.json" {
+		req = req.Clone(req.Context())
+		req.URL.Path = "/api/core/v1/permissiongroup/permissions.json"
+		req.URL.RawPath = ""
+	}
 	if fields, ok := req.Context().Value(emptyUpdateFields{}).([]string); ok {
 		var err error
 		req, err = addEmptyFields(req, fields)
