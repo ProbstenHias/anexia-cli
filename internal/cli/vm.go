@@ -17,6 +17,9 @@ import (
 func newVMCommand(opts *globalOptions) *cobra.Command {
 	return resource.Noun("vm", "vms", "Work with virtual machines",
 		newVMList(opts), newVMGet(opts), newVMDelete(opts),
+		newVMPower(opts, "start", "Start a VM", "on", ""),
+		newVMPower(opts, "stop", "Stop a VM", "shutdown", "hard_shutdown"),
+		newVMPower(opts, "restart", "Restart a VM", "reboot", "hard_reboot"),
 		newVSphereTemplateCommand(opts),
 		newVSphereDiskTypeCommand(opts),
 		newVSphereAvailabilityZoneCommand(opts),
