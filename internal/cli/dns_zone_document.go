@@ -92,6 +92,7 @@ func newDNSZoneImportCommand(opts *globalOptions) *cobra.Command {
 	}
 
 	cmd.Flags().StringVar(&file, "file", "", "path to a BIND zone file, or - for standard input")
+	command.Required(cmd, "file")
 
 	return cmd
 }
@@ -183,6 +184,7 @@ create and a list to delete:
 	}
 
 	cmd.Flags().StringVar(&file, "file", "", "path to a JSON changeset, or - for standard input")
+	command.Required(cmd, "file")
 
 	return cmd
 }
