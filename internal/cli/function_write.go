@@ -270,8 +270,7 @@ func functionInputError(err error, input string) error {
 	if errors.Is(err, errFunctionStdinReuse) {
 		return err
 	}
-	var pathErr *os.PathError
-	if errors.As(err, &pathErr) {
+	if pathErr, ok := errors.AsType[*os.PathError](err); ok {
 		return errmap.Usagef("cannot read %s: %v", input, pathErr.Err)
 	}
 	return errmap.Usagef("cannot read %s", input)
@@ -439,8 +438,7 @@ func safeFunctionError(err error) error {
 	if errors.Is(err, context.Canceled) {
 		return context.Canceled
 	}
-	var status api.HTTPError
-	if errors.As(err, &status) {
+	if status, ok := errors.AsType[api.HTTPError](err); ok {
 		code := status.StatusCode()
 		return fmt.Errorf("HTTP %d: %w", code, api.NewHTTPError(code, "", nil, nil))
 	}
@@ -452,14 +450,12 @@ func safeFunctionError(err error) error {
 	case errmap.ExitTimeout:
 		return context.DeadlineExceeded
 	case errmap.ExitRateLimited:
-		var rate api.RateLimitError
-		if errors.As(err, &rate) {
+		if rate, ok := errors.AsType[api.RateLimitError](err); ok {
 			return rate
 		}
 		return api.RateLimitError{}
 	default:
-		var transport *url.Error
-		if errors.As(err, &transport) {
+		if _, ok := errors.AsType[*url.Error](err); ok {
 			return errors.New("connection to the Engine failed")
 		}
 		return errors.New("could not process the Engine response; details omitted to protect secrets")

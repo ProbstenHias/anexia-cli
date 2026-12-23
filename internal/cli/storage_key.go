@@ -19,7 +19,7 @@ type storageKey struct {
 }
 
 func storageKeyObject(id string) *storageKey {
-	return &storageKey{Key: storage.Key{Identifier: id}}
+	return &storageKey{Identifier: id}
 }
 
 func storageKeyIdentity(k *storageKey) command.Identity {

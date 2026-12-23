@@ -201,8 +201,7 @@ func reportNetworkCreateWaitError(cmd *cobra.Command, opts *globalOptions) *cobr
 	run := cmd.RunE
 	cmd.RunE = func(cmd *cobra.Command, args []string) error {
 		err := run(cmd, args)
-		var waitErr *networkCreateWaitError
-		if errors.As(err, &waitErr) {
+		if waitErr, ok := errors.AsType[*networkCreateWaitError](err); ok {
 			return opts.Fail(waitErr)
 		}
 		return err
