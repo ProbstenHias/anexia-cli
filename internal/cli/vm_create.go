@@ -2,11 +2,15 @@ package cli
 
 import (
 	"context"
+	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
+	"net/http"
 	"net/netip"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -26,6 +30,8 @@ import (
 	"github.com/ProbstenHias/anexia-cli/internal/errmap"
 	"github.com/ProbstenHias/anexia-cli/internal/resource"
 )
+
+const defaultVMNICType = "vmxnet3"
 
 type vmCreateFlags struct {
 	name, location, template, build, vlan, cpuType, diskType, nicType string
@@ -85,7 +91,7 @@ func newVMCreate(opts *globalOptions) *cobra.Command {
 	flags.StringArrayVar(&input.usersIPs, "ip", nil, "IP address or ID (repeatable)")
 	flags.StringVar(&input.cpuType, "cpu-type", "", "CPU type (Engine default if omitted)")
 	flags.StringVar(&input.diskType, "disk-type", "", "disk type (location default if omitted)")
-	flags.StringVar(&input.nicType, "nic-type", "", "NIC type")
+	flags.StringVar(&input.nicType, "nic-type", defaultVMNICType, "NIC type")
 	flags.StringVar(&input.ssh, "ssh-key", "", "SSH public key file (- for stdin)")
 	flags.StringVar(&input.password, "password-file", "", "password file (- for stdin)")
 	flags.StringVar(&input.script, "script", "", "first-boot script file (- for stdin)")
@@ -247,7 +253,7 @@ func resolveVMNetwork(ctx context.Context, cmd *cobra.Command, opts *globalOptio
 	if err != nil {
 		return vm.Network{}, err
 	}
-	if nic != "" {
+	if nic != defaultVMNICType {
 		types, err := nictype.NewAPI(c).List(ctx)
 		if err != nil {
 			return vm.Network{}, err
@@ -259,7 +265,7 @@ func resolveVMNetwork(ctx context.Context, cmd *cobra.Command, opts *globalOptio
 		}
 		return vm.Network{}, errmap.Usagef("unknown NIC type %q; see 'vm nic-type list'", nic)
 	}
-	return vm.Network{VLAN: vlanID, IPs: ips}, nil
+	return vm.Network{VLAN: vlanID, NICType: nic, IPs: ips}, nil
 }
 
 func resolveVMCPUType(ctx context.Context, c client.Client, cpu string) (string, error) {
@@ -302,12 +308,37 @@ type vmProvisionError struct {
 func (e vmProvisionError) Error() string { return e.message }
 func (e vmProvisionError) Unwrap() error { return e.cause }
 
+func safeVMProvisionError(prefix string, err error, def *vm.Definition) error {
+	var forms []string
+	for _, secret := range []string{def.Password, def.Script, base64.StdEncoding.EncodeToString([]byte(def.Script))} {
+		if secret == "" {
+			continue
+		}
+		forms = append(forms, secret)
+		encoded, marshalErr := json.Marshal(secret)
+		if marshalErr == nil {
+			forms = append(forms, string(encoded[1:len(encoded)-1]))
+		}
+	}
+	slices.SortFunc(forms, func(a, b string) int { return len(b) - len(a) })
+	var replacements []string
+	for _, form := range forms {
+		replacements = append(replacements, form, "[redacted]")
+	}
+	return vmProvisionError{prefix + ": " + strings.NewReplacer(replacements...).Replace(errmap.Message(err)), err}
+}
+
 func provisionVM(cmd *cobra.Command, opts *globalOptions, c client.Client, def *vm.Definition, wait bool, timeout time.Duration) (vmCreateResult, error) {
 	ctx, cancel := opts.Context(cmd.Context())
 	result, err := vm.NewAPI(c).Provision(ctx, *def, true)
 	cancel()
 	if err != nil {
-		return vmCreateResult{}, vmProvisionError{"provisioning request failed; the VM may still be created, check 'anexia vm list' before retrying; Engine details withheld", err}
+		message := "provisioning request failed"
+		var rejected *client.ResponseError
+		if !errors.As(err, &rejected) || rejected.Response == nil || rejected.Response.StatusCode < http.StatusBadRequest || rejected.Response.StatusCode >= http.StatusInternalServerError {
+			message += "; the VM may still be created, check 'anexia vm list' before retrying"
+		}
+		return vmCreateResult{}, safeVMProvisionError(message, err, def)
 	}
 	task, err := command.PathID("provisioning task", result.Identifier)
 	if err != nil || (def.Password != "" && strings.Contains(result.Identifier, def.Password)) {
@@ -319,7 +350,7 @@ func provisionVM(cmd *cobra.Command, opts *globalOptions, c client.Client, def *
 		}
 		return vmCreateResult{TaskID: result.Identifier}, nil
 	}
-	vmID, err := waitVMProvisioning(cmd, opts, c, task, timeout)
+	vmID, err := waitVMProvisioning(cmd, opts, c, task, timeout, def)
 	if err != nil {
 		return vmCreateResult{}, fmt.Errorf("provisioning started (task %q); do not retry creation: %w", result.Identifier, err)
 	}
@@ -332,17 +363,17 @@ func provisionVM(cmd *cobra.Command, opts *globalOptions, c client.Client, def *
 	item, err := info.NewAPI(c).Get(ctx, id)
 	if err != nil {
 		return vmCreateResult{}, fmt.Errorf("provisioning started (task %q, VM %q); do not retry creation: %w", result.Identifier, vmID,
-			vmProvisionError{"could not read its details", err})
+			safeVMProvisionError("could not read its details", err, def))
 	}
 	state, err := powercontrol.NewAPI(c).Get(ctx, id)
 	if err != nil {
 		return vmCreateResult{}, fmt.Errorf("provisioning started (task %q, VM %q); do not retry creation: %w", result.Identifier, vmID,
-			vmProvisionError{"could not read its power state", err})
+			safeVMProvisionError("could not read its power state", err, def))
 	}
 	return vmCreateResult{vmDetails: &vmDetails{Info: item, PowerState: state}}, nil
 }
 
-func waitVMProvisioning(cmd *cobra.Command, opts *globalOptions, c client.Client, task string, timeout time.Duration) (string, error) {
+func waitVMProvisioning(cmd *cobra.Command, opts *globalOptions, c client.Client, task string, timeout time.Duration, def *vm.Definition) (string, error) {
 	var id string
 	err := command.Poll(cmd.Context(), cmd.ErrOrStderr(), "VM provisioning", timeout, 5*time.Second, func(ctx context.Context) (bool, error) {
 		ctx, cancel := opts.Context(ctx)
@@ -352,10 +383,10 @@ func waitVMProvisioning(cmd *cobra.Command, opts *globalOptions, c client.Client
 			return false, nil
 		}
 		if err != nil && !errors.Is(err, progress.ErrProgress) {
-			return false, vmProvisionError{"reading provisioning progress failed; Engine details withheld", err}
+			return false, safeVMProvisionError("reading provisioning progress failed", err, def)
 		}
 		if len(state.Errors) != 0 {
-			return false, errors.New("provisioning task reported errors; Engine details withheld")
+			return false, safeVMProvisionError("provisioning task reported errors", errors.New(strings.Join(state.Errors, "; ")), def)
 		}
 		switch state.Status {
 		case progress.StatusFailed, progress.StatusCancelled:

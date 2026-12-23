@@ -1,6 +1,7 @@
 package cli_test
 
 import (
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -18,7 +19,10 @@ import (
 func TestVMCreate(t *testing.T) {
 	const base = "/api/vsphere/v1/"
 	const id = "0123456789abcdef0123456789abcdef"
-	const secret = "private-password"
+	const secret = `private"password`
+	escaped, err := json.Marshal(secret)
+	require.NoError(t, err)
+	escapedSecret := string(escaped[1 : len(escaped)-1])
 	for _, tt := range []struct {
 		name, template, response, progress         string
 		flags                                      []string
@@ -27,10 +31,11 @@ func TestVMCreate(t *testing.T) {
 		progressStatus, detailsStatus, powerStatus int
 		wantError, wantContext                     string
 		missingFile, separateTimeout               bool
+		postStatus                                 int
 	}{
 		{name: "accepts task", template: "Linux", post: true},
 		{name: "shows provisioned VM", template: "Linux", flags: []string{"--wait"}, progress: `{"status":"1","vm_identifier":"` + id + `"}`, post: true},
-		{name: "failed task", template: "Linux", flags: []string{"--wait"}, progress: `{"status":"-1","errors":["` + secret + `"]}`, post: true, exit: 1, wantError: `provisioning task reported errors`, wantContext: `provisioning started (task "task")`},
+		{name: "failed task", template: "Linux", flags: []string{"--wait"}, progress: `{"status":"-1","errors":["task failure: ` + escapedSecret + `"]}`, post: true, exit: 1, wantError: `task failure: [redacted]`, wantContext: `provisioning started (task "task")`},
 		{name: "task temporarily invisible", template: "Linux", flags: []string{"--wait", "--wait-timeout=250ms"}, progressStatus: http.StatusNotFound, post: true, exit: errmap.ExitTimeout, wantError: "wait timeout"},
 		{name: "request failure is transient and redacted", template: "Linux", flags: []string{"--wait", "--wait-timeout=250ms"}, progressStatus: http.StatusServiceUnavailable, post: true, exit: errmap.ExitTimeout, wantError: "last check failed: reading provisioning progress"},
 		{name: "details read failed", template: "Linux", flags: []string{"--wait"}, progress: `{"status":"1","vm_identifier":"` + id + `"}`, detailsStatus: http.StatusForbidden, post: true, exit: errmap.ExitAuth, wantError: "could not read its details", wantContext: `provisioning started (task "task", VM "` + id + `")`},
@@ -38,7 +43,8 @@ func TestVMCreate(t *testing.T) {
 		{name: "reads files before remote lookups", template: "Linux", missingFile: true, exit: 1, wantError: "reading --password-file"},
 		{name: "POST has a fresh timeout", template: "Linux", flags: []string{"--timeout=600ms"}, separateTimeout: true, post: true},
 		{name: "identifier accepts latest build keyword", template: "new", flags: []string{"--build=latest"}, post: true},
-		{name: "redacts synchronous error", template: "Linux", response: `{"errors":["` + secret + `"]}`, post: true, exit: 1, wantError: "the VM may still be created"},
+		{name: "redacts synchronous error", template: "Linux", response: `{"errors":["` + escapedSecret + `"]}`, post: true, exit: 1, wantError: "the VM may still be created"},
+		{name: "definite validation rejection", template: "Linux", postStatus: http.StatusBadRequest, post: true, exit: 1, wantError: "Invalid NIC type ([redacted]); encoded [redacted]"},
 		{name: "failed lookup", template: "missing", exit: errmap.ExitNotFound},
 		{name: "contradictory credentials", template: "Linux", flags: []string{"--ssh-key=-"}, exit: errmap.ExitUsage},
 		{name: "selects explicit build", template: "Linux", flags: []string{"--build=b2"}, post: true},
@@ -77,6 +83,7 @@ func TestVMCreate(t *testing.T) {
 						body = `{"data":{"data":[{"identifier":"` + id + `","name":"LAN"}]}}`
 					}
 				case "POST " + base + "provisioning/vm.json/loc/templates/new", "POST " + base + "provisioning/vm.json/loc/templates/old":
+					status = tt.postStatus
 					wantTemplate := "new"
 					if tt.name == "selects explicit build" {
 						wantTemplate = "old"
@@ -92,7 +99,7 @@ func TestVMCreate(t *testing.T) {
 					if err != nil {
 						t.Error(err)
 					}
-					want := `{"hostname":"web","memory_mb":1536,"cpus":2,"disk_gb":20,"network":[{"vlan":"` + id + `","ips":["192.0.2.1","2001:db8::1"]}],"dns1":"192.0.2.53","password":"` + secret + `"}`
+					want := `{"hostname":"web","memory_mb":1536,"cpus":2,"disk_gb":20,"network":[{"nic_type":"vmxnet3","vlan":"` + id + `","ips":["192.0.2.1","2001:db8::1"]}],"dns1":"192.0.2.53","password":` + string(escaped) + `}`
 					if string(data) != want+"\n" {
 						t.Error("provisioning payload mismatch")
 					}
@@ -116,14 +123,23 @@ func TestVMCreate(t *testing.T) {
 				}
 				if status != 0 {
 					w.WriteHeader(status)
-					body = `{"data":{"message":"` + secret + `"}}`
+					validation, marshalErr := json.Marshal("Invalid NIC type (" + secret + "); encoded " + escapedSecret)
+					if marshalErr != nil {
+						t.Error(marshalErr)
+					}
+					body = fmt.Sprintf(`{"error":{"code":%d,"message":"Bad Request: Invalid parameters","validation":{"nic_type_invalid":%s}}}`, status, validation)
 				}
 				_, _ = fmt.Fprint(w, body)
 			}))
 			defer srv.Close()
 			args := []string{"vm", "create", "--name", "web", "--location", "anx01", "--template", tt.template, "--cpus", "2", "--memory", "1.5", "--disk", "20", "--vlan", "lan", "--ip", "192.0.2.1", "--ip", "2001:db8::1", "--dns", "192.0.2.53", "--password-file", path, "-o", "json", "--token", "tok", "--api-base-url", srv.URL}
 			out, notices, err := run(t, append(args, tt.flags...)...)
-			require.NotContains(t, out+notices+fmt.Sprint(err), secret)
+			message := errmap.Message(err)
+			require.NotContains(t, out+notices+message, secret)
+			require.NotContains(t, out+notices+message, escapedSecret)
+			if tt.postStatus == http.StatusBadRequest {
+				require.NotContains(t, message, "may still be created")
+			}
 			require.Equal(t, tt.exit, errmap.ExitCode(err), "%v", err)
 			if tt.wantError != "" {
 				require.ErrorContains(t, err, tt.wantError)
