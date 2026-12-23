@@ -95,6 +95,7 @@ func TestAddressGetAndDeleteByIP(t *testing.T) {
 			require.Equal(t, tt.code, errmap.ExitCode(err), "%v", err)
 			if tt.verb == "delete" {
 				require.Contains(t, notices, `"10.0.0.4" (`+addressID+`)`)
+				require.Equal(t, tt.code == 0, strings.Contains(notices, "started deletion of address"))
 			} else {
 				require.Contains(t, out, "10.0.0.4")
 			}

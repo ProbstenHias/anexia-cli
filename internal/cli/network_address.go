@@ -202,7 +202,7 @@ func addressGet(opts *globalOptions) *cobra.Command {
 }
 
 func addressDelete(opts *globalOptions) *cobra.Command {
-	return command.Delete(opts, "address", false, func(ctx context.Context, cmd *cobra.Command, input string) (command.Identity, error) {
+	return command.Delete(opts, "address", true, func(ctx context.Context, cmd *cobra.Command, input string) (command.Identity, error) {
 		a, err := readAddress(ctx, cmd, opts, input)
 		return command.Identity{ID: a.Identifier, Name: a.Name}, err
 	}, func(ctx context.Context, cmd *cobra.Command, id string) error {
