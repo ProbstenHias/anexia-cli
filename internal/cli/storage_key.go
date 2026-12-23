@@ -44,24 +44,39 @@ func storageKeyExpiry(value string, now time.Time) (*time.Time, error) {
 }
 
 func newStorageKey(opts *globalOptions) *cobra.Command {
-	noun := storageRead(opts, "key", "keys", storageKeyObject, storageKeyIdentity)
 	columns := []resource.Column[storageKey]{
 		{Name: "name", Value: func(k *storageKey) string { return k.Name }},
+		{Name: "description", Value: func(k *storageKey) string { return k.Description }},
+		{Name: "user", Value: func(k *storageKey) string {
+			if k.User == nil {
+				return ""
+			}
+			if k.User.Name != "" {
+				return k.User.Name
+			}
+			return k.User.Identifier
+		}},
+		{Name: "expiry", Value: func(k *storageKey) string {
+			if k.ExpireDate == nil {
+				return ""
+			}
+			return k.ExpireDate.UTC().Format(time.RFC3339)
+		}},
 		{Name: "identifier", Value: func(k *storageKey) string { return k.Identifier }},
 	}
+	noun := storageRead(opts, "key", "keys", storageKeyObject, storageKeyIdentity, columns...)
 	createColumns := append(append([]resource.Column[storageKey]{}, columns...), resource.Column[storageKey]{Name: "secret URL", Value: func(k *storageKey) string { return k.SecretURL }})
 	noun.AddCommand(storageKeyCreate(opts, createColumns), storageKeyUpdate(opts, columns), storageRemove(opts, "key", storageKeyObject, storageKeyIdentity))
 	return noun
 }
 
 func storageKeyCreate(opts *globalOptions, columns []resource.Column[storageKey]) *cobra.Command {
-	var input storageKey
 	var backend, tenant, user, expires, description string
 	create := command.Create(opts, "key", columns, func(ctx context.Context, cmd *cobra.Command) (storageKey, error) {
-		if err := storageTextFlags(cmd, "name", "backend", "tenant", "user"); err != nil {
+		if err := storageTextFlags(cmd, "backend", "tenant", "user"); err != nil {
 			return storageKey{}, err
 		}
-		k := input
+		var k storageKey
 		var err error
 		if cmd.Flags().Changed("expires") {
 			k.ExpireDate, err = storageKeyExpiry(expires, time.Now())
@@ -81,7 +96,8 @@ func storageKeyCreate(opts *globalOptions, columns []resource.Column[storageKey]
 		if err != nil {
 			return storageKey{}, err
 		}
-		body := map[string]any{"name": k.Name, "backend": b.Identifier, "tenant": t.Identifier, "user": u}
+		// The schema requires a name, but the Engine generates its own.
+		body := map[string]any{"name": "key", "backend": b.Identifier, "tenant": t.Identifier, "user": u}
 		if k.ExpireDate != nil {
 			body["expiry_date"] = k.ExpireDate
 		}
@@ -105,13 +121,12 @@ func storageKeyCreate(opts *globalOptions, columns []resource.Column[storageKey]
 		return k, nil
 	})
 	flags := create.Flags()
-	flags.StringVar(&input.Name, "name", "", "key name")
 	flags.StringVar(&backend, "backend", "", "backend name or identifier")
 	flags.StringVar(&tenant, "tenant", "", "tenant name or identifier")
 	flags.StringVar(&user, "user", "", "user name or identifier")
-	flags.StringVar(&expires, "expires", "", "expiry as a Go duration or UTC date (YYYY-MM-DD)")
+	flags.StringVar(&expires, "expires", "", "expiry as a Go duration or UTC date (YYYY-MM-DD); the Engine rounds to the end of the day")
 	flags.StringVar(&description, "description", "", "key description")
-	command.Required(create, "name", "backend", "tenant", "user")
+	command.Required(create, "backend", "tenant", "user")
 	return create
 }
 

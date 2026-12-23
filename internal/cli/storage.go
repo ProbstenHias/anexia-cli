@@ -57,10 +57,12 @@ func storageResolve[T any](ctx context.Context, cmd *cobra.Command, a api.API, n
 	})
 }
 
-func storageRead[T any, P storageObject[T]](opts *globalOptions, noun, plural string, object func(string) P, identity func(*T) command.Identity) *cobra.Command {
-	columns := []resource.Column[T]{
-		{Name: "name", Value: func(item *T) string { return identity(item).Name }},
-		{Name: "identifier", Value: func(item *T) string { return identity(item).ID }},
+func storageRead[T any, P storageObject[T]](opts *globalOptions, noun, plural string, object func(string) P, identity func(*T) command.Identity, columns ...resource.Column[T]) *cobra.Command {
+	if len(columns) == 0 {
+		columns = []resource.Column[T]{
+			{Name: "name", Value: func(item *T) string { return identity(item).Name }},
+			{Name: "identifier", Value: func(item *T) string { return identity(item).ID }},
+		}
 	}
 	list := command.List(opts, plural, columns, func(ctx context.Context, cmd *cobra.Command, limit int) ([]T, error) {
 		a, err := opts.API(cmd.Flags())

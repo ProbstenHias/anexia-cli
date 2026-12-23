@@ -127,9 +127,13 @@ func bucketCreate(opts *globalOptions, columns []resource.Column[storageBucket])
 		body["name"], body["region"], body["backend"], body["tenant"] = name, regionID, backendID, tenantID
 		var b storageBucket
 		err = a.Create(ctx, &storageWrite{IdentifiedObject: &b, body: body, result: &b})
+		if err == nil && b.Name != "" && b.Name != name {
+			// A failed notice must not hide the created bucket.
+			_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "Engine assigned bucket name %q.\n", b.Name)
+		}
 		return b, err
 	})
-	create.Flags().StringVar(&name, "name", "", "bucket name")
+	create.Flags().StringVar(&name, "name", "", "bucket name prefix (the Engine appends a suffix)")
 	create.Flags().StringVar(&region, "region", "", "region name or identifier")
 	create.Flags().StringVar(&backend, "backend", "", "backend name or identifier")
 	create.Flags().StringVar(&tenant, "tenant", "", "tenant name or identifier")
