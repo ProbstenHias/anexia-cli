@@ -11,9 +11,9 @@ import (
 	"net/netip"
 	"net/url"
 	"regexp"
-	"slices"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/anexia/go-anxsdk/v1/common"
 	"github.com/spf13/cobra"
@@ -310,38 +310,55 @@ func (e vmProvisionError) Error() string { return e.message }
 func (e vmProvisionError) Unwrap() error { return e.cause }
 
 func safeVMProvisionError(prefix string, err error, def *vm.Definition) error {
-	secrets := []string{def.Password, def.Script, base64.StdEncoding.EncodeToString([]byte(def.Script))}
-	var forms []string
-	for _, secret := range secrets {
-		if secret == "" {
-			continue
-		}
-		forms = append(forms, secret)
-		encoded, marshalErr := json.Marshal(secret)
+	message := errmap.Detail(err)
+	const withheld = "Engine details withheld"
+	if echoesVMScript(message, def.Script) {
+		return vmProvisionError{prefix + ": " + withheld, err}
+	}
+	if def.Password != "" {
+		encoded, marshalErr := json.Marshal(def.Password)
 		if marshalErr == nil {
-			forms = append(forms, string(encoded[1:len(encoded)-1]))
+			message = strings.NewReplacer(string(encoded[1:len(encoded)-1]), "[redacted]", def.Password, "[redacted]").Replace(message)
+		}
+		if strings.Contains(decodeVMJSONEscapes(message), def.Password) {
+			message = withheld
 		}
 	}
-	slices.SortFunc(forms, func(a, b string) int { return len(b) - len(a) })
-	var replacements []string
-	for _, form := range forms {
-		replacements = append(replacements, form, "[redacted]")
+	return vmProvisionError{prefix + ": " + message, err}
+}
+
+func echoesVMScript(message, script string) bool {
+	if script == "" {
+		return false
 	}
-	message := strings.NewReplacer(replacements...).Replace(errmap.Detail(err))
-	decoded := vmJSONEscape.ReplaceAllStringFunc(message, func(escape string) string {
+	decoded := decodeVMJSONEscapes(message)
+	for _, text := range []string{message, decoded} {
+		if strings.Contains(text, script) {
+			return true
+		}
+		for _, value := range []string{script, strings.TrimSpace(script)} {
+			if value != "" && strings.Contains(text, base64.StdEncoding.EncodeToString([]byte(value))) {
+				return true
+			}
+		}
+		for line := range strings.SplitSeq(script, "\n") {
+			line = strings.TrimSpace(line)
+			if utf8.RuneCountInString(line) >= 8 && strings.Contains(text, line) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func decodeVMJSONEscapes(message string) string {
+	return vmJSONEscape.ReplaceAllStringFunc(message, func(escape string) string {
 		var text string
 		if err := json.Unmarshal([]byte(`"`+escape+`"`), &text); err != nil {
 			return escape
 		}
 		return text
 	})
-	for _, secret := range secrets {
-		if secret != "" && strings.Contains(decoded, secret) {
-			message = "Engine details withheld"
-			break
-		}
-	}
-	return vmProvisionError{prefix + ": " + message, err}
 }
 
 var vmJSONEscape = regexp.MustCompile(`\\u[dD][89aAbB][0-9a-fA-F]{2}\\u[dD][c-fC-F][0-9a-fA-F]{2}|\\(?:u[0-9a-fA-F]{4}|["\\/bfnrt])`)

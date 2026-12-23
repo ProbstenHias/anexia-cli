@@ -1,6 +1,7 @@
 package cli_test
 
 import (
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -22,6 +23,7 @@ func TestVMCreate(t *testing.T) {
 	const id = "0123456789abcdef0123456789abcdef"
 	const defaultSecret = `private"password`
 	const escapedSecret = `private\"password`
+	const script = "#!/bin/sh\n  echo fixture-only\n"
 	for _, tt := range []struct {
 		name, template, response, progress         string
 		flags                                      []string
@@ -32,6 +34,7 @@ func TestVMCreate(t *testing.T) {
 		missingFile, separateTimeout               bool
 		postStatus                                 int
 		password, echoed, hint                     string
+		scriptEcho                                 string
 	}{
 		{name: "accepts task", template: "Linux", post: true},
 		{name: "shows provisioned VM", template: "Linux", flags: []string{"--wait"}, progress: `{"status":"1","vm_identifier":"` + id + `"}`, post: true},
@@ -45,6 +48,9 @@ func TestVMCreate(t *testing.T) {
 		{name: "identifier accepts latest build keyword", template: "new", flags: []string{"--build=latest"}, post: true},
 		{name: "redacts synchronous error", template: "Linux", response: `{"errors":["` + escapedSecret + `"]}`, post: true, exit: 1, wantError: "the VM may still be created"},
 		{name: "definite validation rejection", template: "Linux", postStatus: http.StatusBadRequest, post: true, exit: 1, wantError: "Invalid NIC type ([redacted]); encoded [redacted]"},
+		{name: "script without trailing newline", template: "Linux", post: true, exit: 1, scriptEcho: strings.TrimSuffix(script, "\n"), wantError: "Engine details withheld"},
+		{name: "one JSON escaped script line", template: "Linux", post: true, exit: 1, scriptEcho: `echo\u0020fixture-only`, wantError: "Engine details withheld"},
+		{name: "base64 of trimmed script", template: "Linux", post: true, exit: 1, scriptEcho: base64.StdEncoding.EncodeToString([]byte(strings.TrimSpace(script))), wantError: "Engine details withheld"},
 		{name: "unescaped ampersand in JSON echo", template: "Linux", postStatus: http.StatusBadRequest, post: true, exit: 1, password: `a"b&c`, echoed: `a\"b&c`, wantError: "Engine details withheld"},
 		{name: "unicode JSON echo", template: "Linux", postStatus: http.StatusBadRequest, post: true, exit: 1, password: "päss/word", echoed: `p\u00e4ss\/word`, wantError: "Engine details withheld"}, //nolint:gosec // Synthetic fixture credential.
 		{name: "auth hint once", template: "Linux", postStatus: http.StatusForbidden, post: true, exit: errmap.ExitAuth, hint: "--token and ANEXIA_TOKEN override the saved token"},
@@ -110,10 +116,16 @@ func TestVMCreate(t *testing.T) {
 						t.Error(err)
 					}
 					want := `{"hostname":"web","memory_mb":1536,"cpus":2,"disk_gb":20,"network":[{"nic_type":"virtio","vlan":"` + id + `","ips":["192.0.2.1","2001:db8::1"]}],"dns1":"192.0.2.53","password":` + string(escaped) + `}`
+					if tt.scriptEcho != "" {
+						want = strings.TrimSuffix(want, "}") + `,"script":"` + base64.StdEncoding.EncodeToString([]byte(script)) + `"}`
+					}
 					if string(data) != want+"\n" {
 						t.Error("provisioning payload mismatch")
 					}
 					body = tt.response
+					if tt.scriptEcho != "" {
+						body = fmt.Sprintf(`{"errors":[%q]}`, tt.scriptEcho)
+					}
 					if body == "" {
 						body = `{"identifier":"task","queued":true}`
 					}
@@ -143,8 +155,16 @@ func TestVMCreate(t *testing.T) {
 			}))
 			defer srv.Close()
 			args := []string{"vm", "create", "--name", "web", "--location", "anx01", "--template", tt.template, "--cpus", "2", "--memory", "1.5", "--disk", "20", "--vlan", "lan", "--ip", "192.0.2.1", "--ip", "2001:db8::1", "--dns", "192.0.2.53", "--password-file", path, "-o", "json", "--token", "tok", "--api-base-url", srv.URL}
+			if tt.scriptEcho != "" {
+				scriptPath := filepath.Join(t.TempDir(), "script")
+				require.NoError(t, os.WriteFile(scriptPath, []byte(script), 0o600))
+				args = append(args, "--script", scriptPath)
+			}
 			out, notices, err := run(t, append(args, tt.flags...)...)
 			message := errmap.Message(err)
+			if tt.scriptEcho != "" {
+				require.NotContains(t, message, tt.scriptEcho)
+			}
 			require.NotContains(t, out+notices+message, secret)
 			require.NotContains(t, out+notices+message, echo)
 			if tt.hint != "" {
