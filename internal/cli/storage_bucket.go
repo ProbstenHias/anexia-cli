@@ -125,6 +125,15 @@ func bucketCreate(opts *globalOptions, columns []resource.Column[storageBucket])
 			return storageBucket{}, err
 		}
 		body["name"], body["region"], body["backend"], body["tenant"] = name, regionID, backendID, tenantID
+		if flags.lifetime > 0 {
+			question := fmt.Sprintf("Create bucket %q with object lock? The lock cannot be disabled later.", name)
+			if err := confirm.Prompt(cmd.InOrStdin(), cmd.ErrOrStderr(), question, opts.AssumeYes()); err != nil {
+				return storageBucket{}, err
+			}
+			var cancel context.CancelFunc
+			ctx, cancel = opts.Context(cmd.Context())
+			defer cancel()
+		}
 		var b storageBucket
 		err = a.Create(ctx, &storageWrite{IdentifiedObject: &b, body: body, result: &b})
 		if err == nil && b.Name != "" && b.Name != name {
