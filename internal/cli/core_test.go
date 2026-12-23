@@ -27,21 +27,10 @@ const oneLocation = `{"identifier":"id-1","code":"ANX04","name":"Vienna","countr
 
 const noLocations = `{"data":{"page":1,"total_pages":1,"total_items":0,"limit":50,"data":[]}}`
 
-func TestCoreWithoutSubcommandPrintsHelp(t *testing.T) {
-	isolate(t)
-
-	stdout, _, err := run(t, "core")
-	require.NoError(t, err)
-	require.Contains(t, stdout, "location")
-	require.Contains(t, stdout, "resource")
-	require.Contains(t, stdout, "tag")
-	require.Contains(t, stdout, "service")
-}
-
 func TestCoreLocationOnlyHasReadVerbs(t *testing.T) {
 	isolate(t)
 
-	stdout, _, err := run(t, "core", "location")
+	stdout, _, err := run(t, "location")
 	require.NoError(t, err)
 	require.Contains(t, stdout, "list")
 	require.Contains(t, stdout, "get")
@@ -53,7 +42,7 @@ func TestCoreLocationListTable(t *testing.T) {
 	isolate(t)
 	srv, last := server(t, http.StatusOK, twoLocations)
 
-	stdout, stderr, err := run(t, "core", "location", "list", "--token", "tok", "--api-base-url", srv.URL)
+	stdout, stderr, err := run(t, "location", "list", "--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Empty(t, stderr)
 	require.Equal(t, "/api/core/v1/location.json", last.path)
@@ -69,7 +58,7 @@ func TestCoreLocationListNoHeaders(t *testing.T) {
 	isolate(t)
 	srv, _ := server(t, http.StatusOK, twoLocations)
 
-	stdout, _, err := run(t, "core", "location", "list", "--no-headers", "--token", "tok", "--api-base-url", srv.URL)
+	stdout, _, err := run(t, "location", "list", "--no-headers", "--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.NotContains(t, stdout, "IDENTIFIER")
 	require.Contains(t, stdout, "ANX04")
@@ -79,7 +68,7 @@ func TestCoreLocationListTSV(t *testing.T) {
 	isolate(t)
 	srv, _ := server(t, http.StatusOK, twoLocations)
 
-	stdout, _, err := run(t, "core", "location", "list", "-o", "tsv", "--token", "tok", "--api-base-url", srv.URL)
+	stdout, _, err := run(t, "location", "list", "-o", "tsv", "--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Equal(t,
 		"identifier\tcode\tname\tcountry\tcity\n"+
@@ -92,7 +81,7 @@ func TestCoreLocationListJSON(t *testing.T) {
 	isolate(t)
 	srv, _ := server(t, http.StatusOK, twoLocations)
 
-	stdout, _, err := run(t, "core", "location", "list", "-o", "json", "--token", "tok", "--api-base-url", srv.URL)
+	stdout, _, err := run(t, "location", "list", "-o", "json", "--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 
 	var got []map[string]any
@@ -106,7 +95,7 @@ func TestCoreLocationListYAML(t *testing.T) {
 	isolate(t)
 	srv, _ := server(t, http.StatusOK, twoLocations)
 
-	stdout, _, err := run(t, "core", "location", "list", "-o", "yaml", "--token", "tok", "--api-base-url", srv.URL)
+	stdout, _, err := run(t, "location", "list", "-o", "yaml", "--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Contains(t, stdout, "- city_code: VIE")
 	require.Contains(t, stdout, "code: ANX04")
@@ -116,7 +105,7 @@ func TestCoreLocationListPaging(t *testing.T) {
 	isolate(t)
 	srv, last := server(t, http.StatusOK, twoLocations)
 
-	_, _, err := run(t, "core", "location", "list",
+	_, _, err := run(t, "location", "list",
 		"--page", "3", "--limit", "7", "--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Equal(t, "limit=7&page=3", last.query)
@@ -126,7 +115,7 @@ func TestCoreLocationListEmptyTable(t *testing.T) {
 	isolate(t)
 	srv, _ := server(t, http.StatusOK, noLocations)
 
-	stdout, stderr, err := run(t, "core", "location", "list", "--token", "tok", "--api-base-url", srv.URL)
+	stdout, stderr, err := run(t, "location", "list", "--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Equal(t, "IDENTIFIER   CODE   NAME   COUNTRY   CITY\n", stdout)
 	require.Equal(t, "no locations found\n", stderr)
@@ -136,7 +125,7 @@ func TestCoreLocationListEmptyJSON(t *testing.T) {
 	isolate(t)
 	srv, _ := server(t, http.StatusOK, noLocations)
 
-	stdout, _, err := run(t, "core", "location", "list", "-o", "json", "--token", "tok", "--api-base-url", srv.URL)
+	stdout, _, err := run(t, "location", "list", "-o", "json", "--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Equal(t, "[]\n", stdout)
 }
@@ -145,14 +134,14 @@ func TestCoreLocationListServerError(t *testing.T) {
 	isolate(t)
 	srv, _ := server(t, http.StatusInternalServerError, `{"error":"boom"}`)
 
-	_, _, err := run(t, "core", "location", "list", "--token", "tok", "--api-base-url", srv.URL)
+	_, _, err := run(t, "location", "list", "--token", "tok", "--api-base-url", srv.URL)
 	require.ErrorContains(t, err, "listing locations")
 }
 
 func TestCoreLocationListMissingToken(t *testing.T) {
 	isolate(t)
 
-	_, stderr, err := run(t, "core", "location", "list")
+	_, stderr, err := run(t, "location", "list")
 	require.ErrorContains(t, err, "not authenticated")
 	require.NotContains(t, stderr, "Usage:")
 }
@@ -160,21 +149,21 @@ func TestCoreLocationListMissingToken(t *testing.T) {
 func TestCoreLocationListInvalidOutputFormat(t *testing.T) {
 	isolate(t)
 
-	_, _, err := run(t, "core", "location", "list", "-o", "xml", "--token", "tok")
+	_, _, err := run(t, "location", "list", "-o", "xml", "--token", "tok")
 	require.ErrorContains(t, err, `invalid output format "xml"`)
 }
 
 func TestCoreLocationListInvalidPage(t *testing.T) {
 	isolate(t)
 
-	_, _, err := run(t, "core", "location", "list", "--page", "0", "--token", "tok")
+	_, _, err := run(t, "location", "list", "--page", "0", "--token", "tok")
 	require.ErrorContains(t, err, "--page 0 must be 1 or greater")
 }
 
 func TestCoreLocationListInvalidLimit(t *testing.T) {
 	isolate(t)
 
-	_, _, err := run(t, "core", "location", "list", "--limit", "1001", "--token", "tok")
+	_, _, err := run(t, "location", "list", "--limit", "1001", "--token", "tok")
 	require.ErrorContains(t, err, "--limit 1001 must be between 1 and 1000")
 }
 
@@ -185,7 +174,7 @@ func TestCoreLocationListUsesConfigFile(t *testing.T) {
 	require.NoError(t, os.WriteFile(path,
 		[]byte("token: file-token\napi_base_url: "+srv.URL+"\n"), 0o600))
 
-	stdout, _, err := run(t, "core", "location", "list")
+	stdout, _, err := run(t, "location", "list")
 	require.NoError(t, err)
 	require.Contains(t, stdout, "ANX04")
 }
@@ -194,7 +183,7 @@ func TestCoreLocationListRejectsMalformedConfig(t *testing.T) {
 	path := isolate(t)
 	require.NoError(t, os.WriteFile(path, []byte("nope: 1\n"), 0o600))
 
-	_, _, err := run(t, "core", "location", "list")
+	_, _, err := run(t, "location", "list")
 	require.ErrorContains(t, err, `unknown config key "nope"`)
 	require.ErrorContains(t, err, path)
 }
@@ -203,7 +192,7 @@ func TestCoreLocationGet(t *testing.T) {
 	isolate(t)
 	srv, last := server(t, http.StatusOK, oneLocation)
 
-	stdout, _, err := run(t, "core", "location", "get", "id-1", "--token", "tok", "--api-base-url", srv.URL)
+	stdout, _, err := run(t, "location", "get", "id-1", "--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Equal(t, "/api/core/v1/location.json/id-1", last.path)
 	require.Equal(t, http.MethodGet, last.method)
@@ -214,7 +203,7 @@ func TestCoreLocationGetNotFound(t *testing.T) {
 	isolate(t)
 	srv, _ := server(t, http.StatusNotFound, `{"error":"nope"}`)
 
-	_, _, err := run(t, "core", "location", "get", "id-x", "--token", "tok", "--api-base-url", srv.URL)
+	_, _, err := run(t, "location", "get", "id-x", "--token", "tok", "--api-base-url", srv.URL)
 	require.ErrorContains(t, err, `reading location "id-x"`)
 }
 
@@ -225,7 +214,7 @@ func TestCoreResourceListFiltersByTag(t *testing.T) {
 		  {"identifier":"r-1","name":"vm-1","resource_type":{"identifier":"t-1","name":"VM"},"created_at":"2026-01-01"}
 		]}}`)
 
-	stdout, _, err := run(t, "core", "resource", "list",
+	stdout, _, err := run(t, "resource", "list",
 		"--tag", "prod", "--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Equal(t, "/api/core/v1/resource.json", last.path)
@@ -237,7 +226,7 @@ func TestCoreResourceListFiltersByTag(t *testing.T) {
 func TestCoreResourceHasTagSubcommand(t *testing.T) {
 	isolate(t)
 
-	stdout, _, err := run(t, "core", "resource")
+	stdout, _, err := run(t, "resource")
 	require.NoError(t, err)
 	require.Contains(t, stdout, "tag")
 }
@@ -247,7 +236,7 @@ func TestCoreResourceTagList(t *testing.T) {
 	srv, last := server(t, http.StatusOK,
 		`{"identifier":"r-1","name":"vm-1","tags":[{"name":"prod"},{"name":"web"}]}`)
 
-	stdout, _, err := run(t, "core", "resource", "tag", "list", "r-1",
+	stdout, _, err := run(t, "resource", "tag", "list", "r-1",
 		"--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Equal(t, "/api/core/v1/resource.json/r-1", last.path)
@@ -258,7 +247,7 @@ func TestCoreResourceTagListEmpty(t *testing.T) {
 	isolate(t)
 	srv, _ := server(t, http.StatusOK, `{"identifier":"r-1","name":"vm-1","tags":[]}`)
 
-	stdout, stderr, err := run(t, "core", "resource", "tag", "list", "r-1",
+	stdout, stderr, err := run(t, "resource", "tag", "list", "r-1",
 		"--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Equal(t, "NAME\n", stdout)
@@ -269,7 +258,7 @@ func TestCoreResourceTagAdd(t *testing.T) {
 	isolate(t)
 	srv, last := server(t, http.StatusOK, `{}`)
 
-	_, stderr, err := run(t, "core", "resource", "tag", "add", "r-1", "prod",
+	_, stderr, err := run(t, "resource", "tag", "add", "r-1", "prod",
 		"--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Equal(t, http.MethodPost, last.method)
@@ -281,7 +270,7 @@ func TestCoreResourceTagRemove(t *testing.T) {
 	isolate(t)
 	srv, last := server(t, http.StatusNoContent, "")
 
-	_, stderr, err := run(t, "core", "resource", "tag", "remove", "r-1", "prod",
+	_, stderr, err := run(t, "resource", "tag", "remove", "r-1", "prod",
 		"--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Equal(t, http.MethodDelete, last.method)
@@ -305,7 +294,7 @@ func TestCoreResourceTagAddAppliesEveryTag(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	_, stderr, err := run(t, "core", "resource", "tag", "add", "r-1", "prod", "staging", "eu",
+	_, stderr, err := run(t, "resource", "tag", "add", "r-1", "prod", "staging", "eu",
 		"--token", "tok", "--api-base-url", srv.URL)
 
 	require.NoError(t, err)
@@ -330,7 +319,7 @@ func TestCoreResourceTagRemoveRemovesEveryTag(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	_, stderr, err := run(t, "core", "resource", "tag", "remove", "r-1", "prod", "staging",
+	_, stderr, err := run(t, "resource", "tag", "remove", "r-1", "prod", "staging",
 		"--token", "tok", "--api-base-url", srv.URL)
 
 	require.NoError(t, err)
@@ -350,8 +339,8 @@ func TestGenericCommandsRejectEveryNon2xxStatus(t *testing.T) {
 		name string
 		args []string
 	}{
-		{name: "read", args: []string{"core", "location", "get", "id-1"}},
-		{name: "write", args: []string{"core", "resource", "tag", "remove", "r-1", "prod"}},
+		{name: "read", args: []string{"location", "get", "id-1"}},
+		{name: "write", args: []string{"resource", "tag", "remove", "r-1", "prod"}},
 	}
 
 	for _, status := range []int{http.StatusSwitchingProtocols, http.StatusMultipleChoices} {
@@ -390,7 +379,7 @@ func TestCoreResourceGetDecodesTheEngineEnvelope(t *testing.T) {
 	  "tags": [{"name": "prod"}, {"name": "eu"}]
 	}`)
 
-	stdout, _, err := run(t, "core", "resource", "get", "r-1", "-o", "json",
+	stdout, _, err := run(t, "resource", "get", "r-1", "-o", "json",
 		"--token", "tok", "--api-base-url", srv.URL)
 
 	require.NoError(t, err)
@@ -413,7 +402,7 @@ func TestCoreServiceList(t *testing.T) {
 	srv, last := server(t, http.StatusOK,
 		`{"data":[{"identifier":"s-1","name":"vsphere","title":"vSphere","category":"compute"}]}`)
 
-	stdout, _, err := run(t, "core", "service", "list", "--token", "tok", "--api-base-url", srv.URL)
+	stdout, _, err := run(t, "service", "list", "--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Equal(t, "/api/core/v1/service.json", last.path)
 	require.Equal(t,
@@ -441,7 +430,7 @@ func TestListAllKeepsResultsWhenAPageAfterTheLastIsRejected(t *testing.T) {
 	}{
 		{
 			name: "registry command",
-			args: []string{"core", "location", "list"},
+			args: []string{"location", "list"},
 			body: func(page int) string {
 				return fmt.Sprintf(
 					`{"data":{"page":%d,"limit":1,"data":[{"identifier":"l-%d","code":"ANX0%d"}]}}`,
@@ -451,7 +440,7 @@ func TestListAllKeepsResultsWhenAPageAfterTheLastIsRejected(t *testing.T) {
 		},
 		{
 			name: "legacy command",
-			args: []string{"core", "service", "list"},
+			args: []string{"service", "list"},
 			body: func(page int) string {
 				return fmt.Sprintf(`{"data":[{"identifier":"s-%d","name":"svc-%d"}]}`, page, page)
 			},
@@ -548,7 +537,7 @@ func TestCoreServiceListAllWalksPages(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	stdout, _, err := run(t, "core", "service", "list", "--all", "--limit", "2", "-o", "json",
+	stdout, _, err := run(t, "service", "list", "--all", "--limit", "2", "-o", "json",
 		"--token", "tok", "--api-base-url", srv.URL)
 
 	require.NoError(t, err)
@@ -572,7 +561,7 @@ func TestCoreServiceListEmpty(t *testing.T) {
 	isolate(t)
 	srv, _ := server(t, http.StatusOK, `{"data":[]}`)
 
-	_, stderr, err := run(t, "core", "service", "list", "--token", "tok", "--api-base-url", srv.URL)
+	_, stderr, err := run(t, "service", "list", "--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Equal(t, "no services found\n", stderr)
 }
@@ -581,7 +570,7 @@ func TestCoreServiceListJSON(t *testing.T) {
 	isolate(t)
 	srv, _ := server(t, http.StatusOK, `{"data":[]}`)
 
-	stdout, _, err := run(t, "core", "service", "list", "-o", "json",
+	stdout, _, err := run(t, "service", "list", "-o", "json",
 		"--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Equal(t, "[]\n", stdout)
@@ -590,10 +579,10 @@ func TestCoreServiceListJSON(t *testing.T) {
 func TestCoreServiceListInvalidPaging(t *testing.T) {
 	isolate(t)
 
-	_, _, err := run(t, "core", "service", "list", "--page", "0", "--token", "tok")
+	_, _, err := run(t, "service", "list", "--page", "0", "--token", "tok")
 	require.ErrorContains(t, err, "--page 0 must be 1 or greater")
 
-	_, _, err = run(t, "core", "service", "list", "--limit", "0", "--token", "tok")
+	_, _, err = run(t, "service", "list", "--limit", "0", "--token", "tok")
 	require.ErrorContains(t, err, "--limit 0 must be between 1 and 1000")
 }
 
@@ -602,7 +591,7 @@ func TestCoreTagList(t *testing.T) {
 	srv, last := server(t, http.StatusOK,
 		`{"data":[{"name":"prod","identifier":"t-1"},{"name":"web","identifier":"t-2"}]}`)
 
-	stdout, _, err := run(t, "core", "tag", "list", "--token", "tok", "--api-base-url", srv.URL)
+	stdout, _, err := run(t, "tag", "list", "--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Equal(t, "/api/core/v1/tags.json", last.path)
 	require.Equal(t,
@@ -616,7 +605,7 @@ func TestCoreTagListPassesFilters(t *testing.T) {
 	isolate(t)
 	srv, last := server(t, http.StatusOK, `{"data":[]}`)
 
-	_, _, err := run(t, "core", "tag", "list",
+	_, _, err := run(t, "tag", "list",
 		"--name", "pro", "--service", "s-1", "--organization", "o-1",
 		"--order", "name", "--descending",
 		"--token", "tok", "--api-base-url", srv.URL)
@@ -651,7 +640,7 @@ func TestCoreTagListFilterValuesReachTheEngineIntact(t *testing.T) {
 
 			srv, last := server(t, http.StatusOK, `{"data":[]}`)
 
-			_, _, err := run(t, "core", "tag", "list", "--name", tt.value,
+			_, _, err := run(t, "tag", "list", "--name", tt.value,
 				"--token", "tok", "--api-base-url", srv.URL)
 			require.NoError(t, err)
 
@@ -675,7 +664,7 @@ func TestCoreTagListEmpty(t *testing.T) {
 	isolate(t)
 	srv, _ := server(t, http.StatusOK, `{"data":[]}`)
 
-	_, stderr, err := run(t, "core", "tag", "list", "--token", "tok", "--api-base-url", srv.URL)
+	_, stderr, err := run(t, "tag", "list", "--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Equal(t, "no tags found\n", stderr)
 }
@@ -684,7 +673,7 @@ func TestCoreTagListJSON(t *testing.T) {
 	isolate(t)
 	srv, _ := server(t, http.StatusOK, `{"data":[]}`)
 
-	stdout, _, err := run(t, "core", "tag", "list", "-o", "json",
+	stdout, _, err := run(t, "tag", "list", "-o", "json",
 		"--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Equal(t, "[]\n", stdout)
@@ -693,10 +682,10 @@ func TestCoreTagListJSON(t *testing.T) {
 func TestCoreTagListInvalidPaging(t *testing.T) {
 	isolate(t)
 
-	_, _, err := run(t, "core", "tag", "list", "--page", "0", "--token", "tok")
+	_, _, err := run(t, "tag", "list", "--page", "0", "--token", "tok")
 	require.ErrorContains(t, err, "--page 0 must be 1 or greater")
 
-	_, _, err = run(t, "core", "tag", "list", "--limit", "1001", "--token", "tok")
+	_, _, err = run(t, "tag", "list", "--limit", "1001", "--token", "tok")
 	require.ErrorContains(t, err, "--limit 1001 must be between 1 and 1000")
 }
 
@@ -708,8 +697,8 @@ func TestListAllRejectsAPageThatCannotBeIncremented(t *testing.T) {
 		args []string
 		body string
 	}{
-		{args: []string{"core", "location", "list"}, body: `{"data":{"page":1,"limit":1,"data":[{"identifier":"l-1"}]}}`},
-		{args: []string{"core", "service", "list"}, body: `{"data":[{"identifier":"s-1","name":"svc"}]}`},
+		{args: []string{"location", "list"}, body: `{"data":{"page":1,"limit":1,"data":[{"identifier":"l-1"}]}}`},
+		{args: []string{"service", "list"}, body: `{"data":[{"identifier":"s-1","name":"svc"}]}`},
 	}
 
 	for _, tt := range tests {
@@ -737,7 +726,7 @@ func TestCoreTagGet(t *testing.T) {
 		  {"service":{"name":"vsphere","identifier":"s-1"},"customer":{"name":"ACME","identifier":"c-1"}}
 		]}`)
 
-	stdout, _, err := run(t, "core", "tag", "get", "t-1", "--token", "tok", "--api-base-url", srv.URL)
+	stdout, _, err := run(t, "tag", "get", "t-1", "--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Equal(t, "/api/core/v1/tags.json/t-1", last.path)
 	require.Equal(t,
@@ -753,7 +742,7 @@ func TestCoreTagGetWithoutAssignments(t *testing.T) {
 	isolate(t)
 	srv, _ := server(t, http.StatusOK, `{"name":"prod","identifier":"t-1"}`)
 
-	stdout, _, err := run(t, "core", "tag", "get", "t-1", "-o", "tsv",
+	stdout, _, err := run(t, "tag", "get", "t-1", "-o", "tsv",
 		"--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Equal(t, "name\tidentifier\nprod\tt-1\n", stdout)
@@ -763,7 +752,7 @@ func TestCoreTagGetJSON(t *testing.T) {
 	isolate(t)
 	srv, _ := server(t, http.StatusOK, `{"name":"prod","identifier":"t-1"}`)
 
-	stdout, _, err := run(t, "core", "tag", "get", "t-1", "-o", "json",
+	stdout, _, err := run(t, "tag", "get", "t-1", "-o", "json",
 		"--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 
@@ -776,7 +765,7 @@ func TestCoreTagCreate(t *testing.T) {
 	isolate(t)
 	srv, last := server(t, http.StatusOK, `{"name":"prod","identifier":"t-1"}`)
 
-	stdout, _, err := run(t, "core", "tag", "create",
+	stdout, _, err := run(t, "tag", "create",
 		"--name", "prod", "--service", "s-1", "--organization", "o-1",
 		"--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
@@ -789,10 +778,10 @@ func TestCoreTagCreate(t *testing.T) {
 func TestCoreTagCreateRequiresNameAndService(t *testing.T) {
 	isolate(t)
 
-	_, _, err := run(t, "core", "tag", "create", "--token", "tok")
+	_, _, err := run(t, "tag", "create", "--token", "tok")
 	require.ErrorContains(t, err, "--name is required")
 
-	_, _, err = run(t, "core", "tag", "create", "--name", "prod", "--token", "tok")
+	_, _, err = run(t, "tag", "create", "--name", "prod", "--token", "tok")
 	require.ErrorContains(t, err, "--service is required")
 }
 
@@ -800,7 +789,7 @@ func TestCoreTagCreateJSON(t *testing.T) {
 	isolate(t)
 	srv, _ := server(t, http.StatusOK, `{"name":"prod","identifier":"t-1"}`)
 
-	stdout, _, err := run(t, "core", "tag", "create", "-o", "json",
+	stdout, _, err := run(t, "tag", "create", "-o", "json",
 		"--name", "prod", "--service", "s-1",
 		"--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
@@ -814,7 +803,7 @@ func TestCoreTagDeleteConfirmed(t *testing.T) {
 	isolate(t)
 	srv, last := server(t, http.StatusNoContent, "")
 
-	_, stderr, err := run(t, "core", "tag", "delete", "t-1", "--service", "s-1", "--yes",
+	_, stderr, err := run(t, "tag", "delete", "t-1", "--service", "s-1", "--yes",
 		"--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Equal(t, http.MethodDelete, last.method)
@@ -835,8 +824,8 @@ func TestCoreTagIdentifiersAddressExactlyTheObjectAsked(t *testing.T) {
 		name string
 		args []string
 	}{
-		{name: "get", args: []string{"core", "tag", "get"}},
-		{name: "delete", args: []string{"core", "tag", "delete"}},
+		{name: "get", args: []string{"tag", "get"}},
+		{name: "delete", args: []string{"tag", "delete"}},
 	}
 
 	for _, tt := range tests {
@@ -888,14 +877,14 @@ func TestCoreTagIdentifiersAddressExactlyTheObjectAsked(t *testing.T) {
 // happens to use.
 func TestIdentifiersThatAddressNoObjectAreRejected(t *testing.T) {
 	commands := [][]string{
-		{"core", "location", "get"},
-		{"core", "resource", "get"},
-		{"core", "tag", "get"},
-		{"core", "tag", "delete", "--service", "s-1", "--yes"},
-		{"core", "resource", "tag", "list"},
-		{"network", "vlan", "get"},
-		{"network", "prefix", "get"},
-		{"network", "address", "get"},
+		{"location", "get"},
+		{"resource", "get"},
+		{"tag", "get"},
+		{"tag", "delete", "--service", "s-1", "--yes"},
+		{"resource", "tag", "list"},
+		{"vlan", "get"},
+		{"prefix", "get"},
+		{"address", "get"},
 	}
 
 	// Arguments that name nothing: empty, whitespace only, the current and
@@ -935,7 +924,7 @@ func TestRelationTagsThatAddressNoObjectAreRejected(t *testing.T) {
 
 				srv, last := server(t, http.StatusOK, `{}`)
 
-				_, _, err := run(t, "core", "resource", "tag", verb, "r-1", tag,
+				_, _, err := run(t, "resource", "tag", verb, "r-1", tag,
 					"--token", "tok", "--api-base-url", srv.URL)
 
 				require.Error(t, err, "a tag naming nothing must be refused")
@@ -954,7 +943,7 @@ func TestRelationValuesStayInTheirOwnPathSegment(t *testing.T) {
 
 	srv, last := server(t, http.StatusOK, `{}`)
 
-	_, _, err := run(t, "core", "resource", "tag", "add", "r-1?x=1", "prod#frag",
+	_, _, err := run(t, "resource", "tag", "add", "r-1?x=1", "prod#frag",
 		"--token", "tok", "--api-base-url", srv.URL)
 
 	require.NoError(t, err)
@@ -972,7 +961,7 @@ func TestCoreTagDeleteEscapesTheServiceIdentifier(t *testing.T) {
 
 	srv, last := server(t, http.StatusNoContent, "")
 
-	_, _, err := run(t, "core", "tag", "delete", "t-1", "--service", "s 1&x=2", "--yes",
+	_, _, err := run(t, "tag", "delete", "t-1", "--service", "s 1&x=2", "--yes",
 		"--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 
@@ -987,14 +976,14 @@ func TestCoreTagDeleteEscapesTheServiceIdentifier(t *testing.T) {
 func TestCoreTagDeleteRequiresService(t *testing.T) {
 	isolate(t)
 
-	_, _, err := run(t, "core", "tag", "delete", "t-1", "--yes", "--token", "tok")
+	_, _, err := run(t, "tag", "delete", "t-1", "--yes", "--token", "tok")
 	require.ErrorContains(t, err, "--service is required")
 }
 
 func TestCoreTagDeleteWithoutConfirmation(t *testing.T) {
 	isolate(t)
 
-	_, stderr, err := run(t, "core", "tag", "delete", "t-1", "--service", "s-1", "--token", "tok")
+	_, stderr, err := run(t, "tag", "delete", "t-1", "--service", "s-1", "--token", "tok")
 	require.ErrorContains(t, err, "canceled")
 	require.Contains(t, stderr, `delete tag "t-1" [y/N]:`)
 }
@@ -1003,7 +992,7 @@ func TestCoreTagDeleteAcceptedAtPrompt(t *testing.T) {
 	isolate(t)
 	srv, last := server(t, http.StatusNoContent, "")
 
-	_, _, err := runWithInput(t, "y\n", "core", "tag", "delete", "t-1", "--service", "s-1",
+	_, _, err := runWithInput(t, "y\n", "tag", "delete", "t-1", "--service", "s-1",
 		"--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Equal(t, http.MethodDelete, last.method)
@@ -1012,6 +1001,6 @@ func TestCoreTagDeleteAcceptedAtPrompt(t *testing.T) {
 func TestCoreTagDeclinedAtPrompt(t *testing.T) {
 	isolate(t)
 
-	_, _, err := runWithInput(t, "n\n", "core", "tag", "delete", "t-1", "--service", "s-1", "--token", "tok")
+	_, _, err := runWithInput(t, "n\n", "tag", "delete", "t-1", "--service", "s-1", "--token", "tok")
 	require.ErrorContains(t, err, "canceled")
 }

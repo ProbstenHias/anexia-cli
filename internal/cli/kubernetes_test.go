@@ -28,8 +28,8 @@ func TestKubernetesHelpListsResourcesAndVerbs(t *testing.T) {
 		args       []string
 		wantUpdate bool
 	}{
-		{name: "cluster", args: []string{"kubernetes", "cluster"}, wantUpdate: true},
-		{name: "node-pool", args: []string{"kubernetes", "node-pool"}},
+		{name: "cluster", args: []string{"k8s", "cluster"}, wantUpdate: true},
+		{name: "node-pool", args: []string{"k8s", "node-pool"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -89,7 +89,7 @@ func TestKubernetesClusterCreateFlags(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			isolate(t)
 			srv, last := server(t, http.StatusOK, `{"identifier":"c-1","name":"demo"}`)
-			args := append([]string{"kubernetes", "cluster", "create"}, tt.flags...)
+			args := append([]string{"k8s", "cluster", "create"}, tt.flags...)
 			args = append(args, "--token", "tok", "--api-base-url", srv.URL)
 			_, _, err := run(t, args...)
 			if tt.wantError != "" {
@@ -157,7 +157,7 @@ func TestKubernetesNodePoolCreateFlags(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			isolate(t)
 			srv, last := server(t, http.StatusOK, `{"identifier":"np-1","name":"workers"}`)
-			args := append([]string{"kubernetes", "node-pool", "create"}, tt.flags...)
+			args := append([]string{"k8s", "node-pool", "create"}, tt.flags...)
 			args = append(args, "--token", "tok", "--api-base-url", srv.URL)
 			_, _, err := run(t, args...)
 			if tt.wantError != "" {
@@ -190,13 +190,13 @@ func TestKubernetesListColumns(t *testing.T) {
 	}{
 		{
 			name: "cluster partial objects",
-			args: []string{"kubernetes", "cluster", "list"},
+			args: []string{"k8s", "cluster", "list"},
 			body: `{"data":{"data":[{"identifier":"c-1","name":"demo"},{"identifier":"c-2","name":"other"}]}}`,
 			want: "c-1\tdemo\nc-2\tother\n",
 		},
 		{
 			name: "node pool partial objects",
-			args: []string{"kubernetes", "node-pool", "list"},
+			args: []string{"k8s", "node-pool", "list"},
 			body: `{"data":{"data":[{"identifier":"np-1","name":"workers"},{"identifier":"np-2","name":"other"}]}}`,
 			want: "np-1\tworkers\nnp-2\tother\n",
 		},
@@ -218,7 +218,7 @@ func TestKubernetesNodePoolClusterFilter(t *testing.T) {
 	isolate(t)
 	srv, last := server(t, http.StatusOK, `{"data":{"data":[]}}`)
 
-	_, _, err := run(t, "kubernetes", "node-pools", "list", "--cluster", "c-1", "--token", "tok", "--api-base-url", srv.URL)
+	_, _, err := run(t, "k8s", "node-pools", "list", "--cluster", "c-1", "--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	query, err := url.ParseQuery(last.query)
 	require.NoError(t, err)
@@ -237,13 +237,13 @@ func TestKubernetesKubeconfigOperations(t *testing.T) {
 		{
 			name:       "existing config",
 			responses:  []string{`{"identifier":"c-1","kubeconfig":"apiVersion: v1\n"}`},
-			args:       []string{"kubernetes", "cluster", "kubeconfig", "get", "c-1"},
+			args:       []string{"k8s", "kubeconfig", "get", "c-1"},
 			wantOutput: "apiVersion: v1\n",
 		},
 		{
 			name:       "request rule then poll",
 			responses:  []string{`{"identifier":"c-1"}`, `{}`, `{"identifier":"c-1","kubeconfig":"config"}`},
-			args:       []string{"kubernetes", "cluster", "kubeconfig", "get", "c-1", "--timeout", "7s"},
+			args:       []string{"k8s", "kubeconfig", "get", "c-1", "--timeout", "7s"},
 			wantOutput: "config",
 			wantPath:   "/api/kubernetes/v1/cluster.json/c-1/rule/12277a581e1c47cba72338425a008aa3",
 			wantMethod: http.MethodPost,
@@ -294,7 +294,7 @@ func TestKubernetesKubeconfigDeleteCallsRule(t *testing.T) {
 	isolate(t)
 	srv, last := server(t, http.StatusOK, `{}`)
 
-	_, stderr, err := runWithInput(t, "y\n", "kubernetes", "cluster", "kubeconfig", "delete", "c-1", "--token", "tok", "--api-base-url", srv.URL)
+	_, stderr, err := runWithInput(t, "y\n", "k8s", "kubeconfig", "delete", "c-1", "--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Equal(t, http.MethodPost, last.method)
 	require.Equal(t, "/api/kubernetes/v1/cluster.json/c-1/rule/eec87131729e44fa91a4b7ee8c365a26", last.path)
@@ -317,7 +317,7 @@ func TestKubernetesKubeconfigRejectsEscapedIdentifiers(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			isolate(t)
 			srv, last := server(t, http.StatusOK, `{}`)
-			args := []string{"kubernetes", "cluster", "kubeconfig", tt.verb, tt.id, "--timeout", "1ms", "--token", "tok", "--api-base-url", srv.URL}
+			args := []string{"k8s", "kubeconfig", tt.verb, tt.id, "--timeout", "1ms", "--token", "tok", "--api-base-url", srv.URL}
 			if tt.verb == "delete" {
 				args = append(args, "--yes")
 			}
@@ -333,7 +333,7 @@ func TestKubernetesKubeconfigDeleteRespectsConfirmation(t *testing.T) {
 	isolate(t)
 	srv, last := server(t, http.StatusOK, `{}`)
 
-	_, _, err := runWithInput(t, "n\n", "kubernetes", "cluster", "kubeconfig", "delete", "c-1", "--token", "tok", "--api-base-url", srv.URL)
+	_, _, err := runWithInput(t, "n\n", "k8s", "kubeconfig", "delete", "c-1", "--token", "tok", "--api-base-url", srv.URL)
 	require.Error(t, err)
 	require.Empty(t, last.method, "got request %s, want no request", last.method)
 }

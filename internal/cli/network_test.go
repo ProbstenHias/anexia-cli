@@ -41,20 +41,10 @@ const twoAddresses = `{"data":{"data":[
 
 const noAddresses = `{"data":{"data":[]}}`
 
-func TestNetworkWithoutSubcommandPrintsHelp(t *testing.T) {
-	isolate(t)
-
-	stdout, _, err := run(t, "network")
-	require.NoError(t, err)
-	require.Contains(t, stdout, "vlan")
-	require.Contains(t, stdout, "prefix")
-	require.Contains(t, stdout, "address")
-}
-
 func TestNetworkAddressHasEveryVerb(t *testing.T) {
 	isolate(t)
 
-	stdout, _, err := run(t, "network", "address")
+	stdout, _, err := run(t, "address")
 	require.NoError(t, err)
 	for _, verb := range []string{"list", "get", "create", "update", "delete", "reserve"} {
 		require.Contains(t, stdout, verb)
@@ -66,7 +56,7 @@ func TestNetworkAddressHasEveryVerb(t *testing.T) {
 func TestNetworkPrefixHasEveryVerb(t *testing.T) {
 	isolate(t)
 
-	stdout, _, err := run(t, "network", "prefix")
+	stdout, _, err := run(t, "prefix")
 	require.NoError(t, err)
 	for _, verb := range []string{"list", "get", "create", "update", "delete"} {
 		require.Contains(t, stdout, verb)
@@ -81,7 +71,7 @@ func TestNetworkPrefixHasEveryVerb(t *testing.T) {
 func TestNetworkPrefixCreateHelpExplainsCreateEmpty(t *testing.T) {
 	isolate(t)
 
-	stdout, _, err := run(t, "network", "prefix", "create", "--help")
+	stdout, _, err := run(t, "prefix", "create", "--help")
 	require.NoError(t, err)
 	require.Contains(t, stdout, "only the infrastructure addresses (network, broadcast and router for IPv4)")
 	require.NotContains(t, stdout, "inactive")
@@ -90,7 +80,7 @@ func TestNetworkPrefixCreateHelpExplainsCreateEmpty(t *testing.T) {
 func TestNetworkVlanHasEveryVerb(t *testing.T) {
 	isolate(t)
 
-	stdout, _, err := run(t, "network", "vlan")
+	stdout, _, err := run(t, "vlan")
 	require.NoError(t, err)
 	for _, verb := range []string{"list", "get", "create", "update", "delete"} {
 		require.Contains(t, stdout, verb)
@@ -109,7 +99,7 @@ func TestNetworkVlanListRendersTheLocationTheVlanEndpointReturns(t *testing.T) {
 		   "locations":[{"identifier":"l-1","name":"ANX04"}]}
 		]}}`)
 
-	stdout, _, err := run(t, "network", "vlan", "list", "-o", "tsv", "--no-headers",
+	stdout, _, err := run(t, "vlan", "list", "-o", "tsv", "--no-headers",
 		"--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Equal(t, "v-1\tVLAN2000\tActive\tANX04\n", stdout)
@@ -119,7 +109,7 @@ func TestNetworkVlanListTable(t *testing.T) {
 	isolate(t)
 	srv, last := server(t, http.StatusOK, twoVlans)
 
-	stdout, stderr, err := run(t, "network", "vlan", "list", "--token", "tok", "--api-base-url", srv.URL)
+	stdout, stderr, err := run(t, "vlan", "list", "--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Empty(t, stderr)
 	require.Equal(t, "/api/vlan/v1/vlan.json/filtered", last.path)
@@ -135,7 +125,7 @@ func TestNetworkVlanListFiltersByStatusAndLocation(t *testing.T) {
 	isolate(t)
 	srv, last := server(t, http.StatusOK, twoVlans)
 
-	_, _, err := run(t, "network", "vlan", "list",
+	_, _, err := run(t, "vlan", "list",
 		"--status", "Active", "--location", "l-1", "--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Contains(t, last.query, "status=Active")
@@ -146,7 +136,7 @@ func TestNetworkVlanListJSON(t *testing.T) {
 	isolate(t)
 	srv, _ := server(t, http.StatusOK, twoVlans)
 
-	stdout, _, err := run(t, "network", "vlan", "list", "-o", "json", "--token", "tok", "--api-base-url", srv.URL)
+	stdout, _, err := run(t, "vlan", "list", "-o", "json", "--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 
 	var got []map[string]any
@@ -159,7 +149,7 @@ func TestNetworkVlanListEmpty(t *testing.T) {
 	isolate(t)
 	srv, _ := server(t, http.StatusOK, noVlans)
 
-	stdout, stderr, err := run(t, "network", "vlan", "list", "--token", "tok", "--api-base-url", srv.URL)
+	stdout, stderr, err := run(t, "vlan", "list", "--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Equal(t, "IDENTIFIER   NAME   STATUS   LOCATION\n", stdout)
 	require.Equal(t, "no vlans found\n", stderr)
@@ -170,7 +160,7 @@ func TestNetworkVlanGetTable(t *testing.T) {
 	srv, last := server(t, http.StatusOK,
 		`{"identifier":"v-1","name":"VLAN2000","status":"Active","locations":[{"identifier":"l-1","code":"ANX04"}]}`)
 
-	stdout, _, err := run(t, "network", "vlan", "get", "v-1", "--token", "tok", "--api-base-url", srv.URL)
+	stdout, _, err := run(t, "vlan", "get", "v-1", "--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Equal(t, "/api/vlan/v1/vlan.json/v-1", last.path)
 	require.Equal(t,
@@ -185,7 +175,7 @@ func TestNetworkVlanCreateSendsASingleLocation(t *testing.T) {
 	isolate(t)
 	srv, last := server(t, http.StatusOK, oneVlan)
 
-	stdout, _, err := run(t, "network", "vlan", "create",
+	stdout, _, err := run(t, "vlan", "create",
 		"--location", "l-1", "--description", "office", "--vm-provisioning",
 		"--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
@@ -216,7 +206,7 @@ func TestNetworkVlanCreateJSON(t *testing.T) {
 	isolate(t)
 	srv, last := server(t, http.StatusOK, oneVlan)
 
-	stdout, _, err := run(t, "network", "vlan", "create", "-o", "json",
+	stdout, _, err := run(t, "vlan", "create", "-o", "json",
 		"--location", "l-1", "--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 
@@ -237,7 +227,7 @@ func TestNetworkVlanCreateRequiresALocation(t *testing.T) {
 	isolate(t)
 	srv, last := server(t, http.StatusOK, oneVlan)
 
-	_, _, err := run(t, "network", "vlan", "create", "--description", "office",
+	_, _, err := run(t, "vlan", "create", "--description", "office",
 		"--token", "tok", "--api-base-url", srv.URL)
 	require.Error(t, err)
 	require.Equal(t, errmap.ExitUsage, errmap.ExitCode(err))
@@ -249,7 +239,7 @@ func TestNetworkVlanCreateRequiresALocation(t *testing.T) {
 func TestNetworkVlanUpdateHasNoLocationFlag(t *testing.T) {
 	isolate(t)
 
-	stdout, _, err := run(t, "network", "vlan", "update", "--help")
+	stdout, _, err := run(t, "vlan", "update", "--help")
 	require.NoError(t, err)
 	require.NotContains(t, stdout, "--location")
 	require.Contains(t, stdout, "--description")
@@ -265,7 +255,7 @@ func TestNetworkVlanUpdateKeepsUnnamedFields(t *testing.T) {
 	// description is not a table column, so the output is checked as JSON.
 	srv := recordingServer(t, &sent, oneVlan, strings.Replace(oneVlan, `"office"`, `"lab"`, 1))
 
-	stdout, _, err := run(t, "network", "vlan", "update", "v-1", "--description", "lab", "-o", "json",
+	stdout, _, err := run(t, "vlan", "update", "v-1", "--description", "lab", "-o", "json",
 		"--token", "tok", "--api-base-url", srv)
 	require.NoError(t, err)
 	require.Len(t, sent, 2)
@@ -308,7 +298,7 @@ func TestNetworkVlanUpdateRefusesAnEmptyDescription(t *testing.T) {
 	var sent []request
 	srv := recordingServer(t, &sent, oneVlan, oneVlan)
 
-	_, _, err := run(t, "network", "vlan", "update", "v-1", "--description", "",
+	_, _, err := run(t, "vlan", "update", "v-1", "--description", "",
 		"--token", "tok", "--api-base-url", srv)
 	require.Error(t, err)
 	require.Equal(t, errmap.ExitUsage, errmap.ExitCode(err))
@@ -336,7 +326,7 @@ func TestNetworkVlanUpdateReportsAFailedWrite(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	_, _, err := run(t, "network", "vlan", "update", "v-1", "--description", "lab",
+	_, _, err := run(t, "vlan", "update", "v-1", "--description", "lab",
 		"--token", "tok", "--api-base-url", srv.URL)
 	require.Error(t, err)
 	require.Equal(t, []string{http.MethodGet, http.MethodPut}, methods, "the read must succeed and the write must be attempted")
@@ -351,7 +341,7 @@ func TestNetworkVlanUpdateCanDisableVMProvisioning(t *testing.T) {
 	var sent []request
 	srv := recordingServer(t, &sent, oneVlan, oneVlan)
 
-	_, _, err := run(t, "network", "vlan", "update", "v-1", "--vm-provisioning=false",
+	_, _, err := run(t, "vlan", "update", "v-1", "--vm-provisioning=false",
 		"--token", "tok", "--api-base-url", srv)
 	require.NoError(t, err)
 	require.Len(t, sent, 2)
@@ -372,7 +362,7 @@ func TestNetworkVlanUpdateCanEnableVMProvisioning(t *testing.T) {
 	require.NotEqual(t, oneVlan, off, "fixture must start with provisioning off")
 	srv := recordingServer(t, &sent, off, oneVlan)
 
-	_, _, err := run(t, "network", "vlan", "update", "v-1", "--vm-provisioning",
+	_, _, err := run(t, "vlan", "update", "v-1", "--vm-provisioning",
 		"--token", "tok", "--api-base-url", srv)
 	require.NoError(t, err)
 	require.Len(t, sent, 2)
@@ -392,7 +382,7 @@ func TestNetworkVlanUpdateWithNothingChangedIsRejected(t *testing.T) {
 	var sent []request
 	srv := recordingServer(t, &sent, oneVlan)
 
-	_, _, err := run(t, "network", "vlan", "update", "v-1", "--token", "tok", "--api-base-url", srv)
+	_, _, err := run(t, "vlan", "update", "v-1", "--token", "tok", "--api-base-url", srv)
 	require.Error(t, err)
 	require.Equal(t, errmap.ExitUsage, errmap.ExitCode(err))
 	require.Contains(t, errmap.Message(err), "nothing to update")
@@ -406,7 +396,7 @@ func TestNetworkVlanDeleteConfirms(t *testing.T) {
 	isolate(t)
 	srv, last := server(t, http.StatusOK, `{}`)
 
-	_, stderr, err := runWithInput(t, "y\n", "network", "vlan", "delete", "v-1",
+	_, stderr, err := runWithInput(t, "y\n", "vlan", "delete", "v-1",
 		"--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Equal(t, http.MethodDelete, last.method)
@@ -421,7 +411,7 @@ func TestNetworkVlanDeleteStopsOnARefusal(t *testing.T) {
 	var sent []request
 	srv := recordingServer(t, &sent, `{}`)
 
-	_, _, err := runWithInput(t, "n\n", "network", "vlan", "delete", "v-1",
+	_, _, err := runWithInput(t, "n\n", "vlan", "delete", "v-1",
 		"--token", "tok", "--api-base-url", srv)
 	require.Error(t, err)
 	require.Equal(t, errmap.ExitCanceled, errmap.ExitCode(err))
@@ -432,7 +422,7 @@ func TestNetworkVlansPluralAlias(t *testing.T) {
 	isolate(t)
 	srv, _ := server(t, http.StatusOK, twoVlans)
 
-	stdout, _, err := run(t, "network", "vlans", "list", "--token", "tok", "--api-base-url", srv.URL)
+	stdout, _, err := run(t, "vlans", "list", "--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Contains(t, stdout, "VLAN2000")
 }
@@ -441,7 +431,7 @@ func TestNetworkPrefixListTable(t *testing.T) {
 	isolate(t)
 	srv, last := server(t, http.StatusOK, twoPrefixes)
 
-	stdout, stderr, err := run(t, "network", "prefix", "list", "--token", "tok", "--api-base-url", srv.URL)
+	stdout, stderr, err := run(t, "prefix", "list", "--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Empty(t, stderr)
 	require.Equal(t, "/api/ipam/v1/prefix.json", last.path)
@@ -460,7 +450,7 @@ func TestNetworkPrefixListSearchIsEscapedExactlyOnce(t *testing.T) {
 	isolate(t)
 	srv, last := server(t, http.StatusOK, twoPrefixes)
 
-	_, _, err := run(t, "network", "prefix", "list",
+	_, _, err := run(t, "prefix", "list",
 		"--search", "a b&c", "--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Contains(t, last.query, "search=a+b%26c")
@@ -471,7 +461,7 @@ func TestNetworkPrefixListEmpty(t *testing.T) {
 	isolate(t)
 	srv, _ := server(t, http.StatusOK, noPrefixes)
 
-	stdout, stderr, err := run(t, "network", "prefix", "list", "--token", "tok", "--api-base-url", srv.URL)
+	stdout, stderr, err := run(t, "prefix", "list", "--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Equal(t, "IDENTIFIER   NAME   DESCRIPTION\n", stdout)
 	require.Equal(t, "no prefixes found\n", stderr)
@@ -481,7 +471,7 @@ func TestNetworkPrefixListPaging(t *testing.T) {
 	isolate(t)
 	srv, last := server(t, http.StatusOK, twoPrefixes)
 
-	_, _, err := run(t, "network", "prefix", "list",
+	_, _, err := run(t, "prefix", "list",
 		"--page", "3", "--limit", "7", "--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	requirePaging(t, last.query, "3", "7")
@@ -493,7 +483,7 @@ func TestNetworkPrefixGetTable(t *testing.T) {
 		`{"identifier":"p-1","name":"10.0.0.0/24","version":4,"netmask":24,"status":"Active",
 		  "locations":[{"identifier":"l-1","code":"ANX04"}]}`)
 
-	stdout, _, err := run(t, "network", "prefix", "get", "p-1", "--token", "tok", "--api-base-url", srv.URL)
+	stdout, _, err := run(t, "prefix", "get", "p-1", "--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Equal(t, "/api/ipam/v1/prefix.json/p-1", last.path)
 	require.Equal(t,
@@ -508,7 +498,7 @@ func TestNetworkPrefixGetJSONKeepsFullObject(t *testing.T) {
 		`{"identifier":"p-1","name":"10.0.0.0/24","version":4,"netmask":24,"status":"Active",
 		  "description_internal":"internal note","router_redundancy":true,"locations":[]}`)
 
-	stdout, _, err := run(t, "network", "prefix", "get", "p-1", "-o", "json", "--token", "tok", "--api-base-url", srv.URL)
+	stdout, _, err := run(t, "prefix", "get", "p-1", "-o", "json", "--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 
 	var got map[string]any
@@ -529,7 +519,7 @@ func TestNetworkPrefixCreateSendsTheLegacyCreateBody(t *testing.T) {
 	var seen []request
 	srv := recordingServer(t, &seen, onePrefix)
 
-	stdout, _, err := run(t, "network", "prefix", "create",
+	stdout, _, err := run(t, "prefix", "create",
 		"--location", "l-1", "--version", "4", "--netmask", "24", "--type", "private",
 		"--vlan", "v-1", "--description", "office", "--vm-provisioning",
 		"--token", "tok", "--api-base-url", srv)
@@ -570,7 +560,7 @@ func TestNetworkPrefixCreatePublicWithANewVlan(t *testing.T) {
 
 	// /128 is the longest IPv6 prefix there is and must still be accepted;
 	// the IPv4 counterpart /32 is covered below.
-	stdout, _, err := run(t, "network", "prefix", "create", "-o", "json",
+	stdout, _, err := run(t, "prefix", "create", "-o", "json",
 		"--location", "l-1", "--version", "6", "--netmask", "128", "--type", "public",
 		"--new-vlan", "--vlan-description", "new office vlan", "--create-empty",
 		"--router-redundancy", "--organization", "o-1",
@@ -604,7 +594,7 @@ func TestNetworkPrefixCreateAcceptsBothNetmaskBounds(t *testing.T) {
 			isolate(t)
 			srv, last := server(t, http.StatusOK, onePrefix)
 
-			_, _, err := run(t, "network", "prefix", "create",
+			_, _, err := run(t, "prefix", "create",
 				"--location", "l-1", "--version", "4", "--netmask", netmask, "--type", "private",
 				"--vlan", "v-1", "--token", "tok", "--api-base-url", srv.URL)
 			require.NoError(t, err)
@@ -671,7 +661,7 @@ func TestNetworkPrefixCreateRejectsBadFlags(t *testing.T) {
 			isolate(t)
 			srv, last := server(t, http.StatusOK, onePrefix)
 
-			args := append([]string{"network", "prefix", "create"}, tt.args...)
+			args := append([]string{"prefix", "create"}, tt.args...)
 			args = append(args, "--token", "tok", "--api-base-url", srv.URL)
 			_, _, err := run(t, args...)
 			require.Error(t, err)
@@ -687,7 +677,7 @@ func TestNetworkPrefixCreateRejectsBadFlags(t *testing.T) {
 func TestNetworkPrefixUpdateOffersOnlyTheDescription(t *testing.T) {
 	isolate(t)
 
-	stdout, _, err := run(t, "network", "prefix", "update", "--help")
+	stdout, _, err := run(t, "prefix", "update", "--help")
 	require.NoError(t, err)
 
 	// The local flag block is everything between "Flags:" and "Global Flags:",
@@ -712,7 +702,7 @@ func TestNetworkPrefixUpdateSendsOnlyTheNamedField(t *testing.T) {
 	var sent []request
 	srv := recordingServer(t, &sent, strings.Replace(onePrefix, `"office"`, `"lab"`, 1))
 
-	stdout, _, err := run(t, "network", "prefix", "update", "p-1", "--description", "lab",
+	stdout, _, err := run(t, "prefix", "update", "p-1", "--description", "lab",
 		"--token", "tok", "--api-base-url", srv)
 	require.NoError(t, err)
 	require.Len(t, sent, 1)
@@ -740,7 +730,7 @@ func TestNetworkPrefixUpdateRefusesAnEmptyDescription(t *testing.T) {
 	var sent []request
 	srv := recordingServer(t, &sent, onePrefix)
 
-	_, _, err := run(t, "network", "prefix", "update", "p-1", "--description", "",
+	_, _, err := run(t, "prefix", "update", "p-1", "--description", "",
 		"--token", "tok", "--api-base-url", srv)
 	require.Error(t, err)
 	require.Equal(t, errmap.ExitUsage, errmap.ExitCode(err))
@@ -754,7 +744,7 @@ func TestNetworkPrefixUpdateWithNothingChangedIsRejected(t *testing.T) {
 	var sent []request
 	srv := recordingServer(t, &sent, onePrefix)
 
-	_, _, err := run(t, "network", "prefix", "update", "p-1", "--token", "tok", "--api-base-url", srv)
+	_, _, err := run(t, "prefix", "update", "p-1", "--token", "tok", "--api-base-url", srv)
 	require.Error(t, err)
 	require.Equal(t, errmap.ExitUsage, errmap.ExitCode(err))
 	require.Contains(t, errmap.Message(err), "nothing to update")
@@ -765,7 +755,7 @@ func TestNetworkPrefixUpdateReportsAFailedWrite(t *testing.T) {
 	isolate(t)
 	srv, _ := server(t, http.StatusInternalServerError, `{"error":{"code":500}}`)
 
-	_, _, err := run(t, "network", "prefix", "update", "p-1", "--description", "lab",
+	_, _, err := run(t, "prefix", "update", "p-1", "--description", "lab",
 		"--token", "tok", "--api-base-url", srv.URL)
 	require.Error(t, err)
 	require.Contains(t, errmap.Message(err), `updating prefix "p-1"`)
@@ -785,12 +775,12 @@ func TestNetworkPrefixWriteVerbsGuardTheIdentifier(t *testing.T) {
 	}{
 		{
 			name:   "update",
-			args:   func(id string) []string { return []string{"network", "prefix", "update", id, "--description", "lab"} },
+			args:   func(id string) []string { return []string{"prefix", "update", id, "--description", "lab"} },
 			method: http.MethodPut,
 		},
 		{
 			name:   "delete",
-			args:   func(id string) []string { return []string{"network", "prefix", "delete", id, "--yes"} },
+			args:   func(id string) []string { return []string{"prefix", "delete", id, "--yes"} },
 			method: http.MethodDelete,
 		},
 	}
@@ -847,7 +837,7 @@ func TestNetworkPrefixDeleteConfirms(t *testing.T) {
 	var sent []request
 	srv := recordingServer(t, &sent, `{}`)
 
-	stdout, stderr, err := runWithInput(t, "y\n", "network", "prefix", "delete", "p-1",
+	stdout, stderr, err := runWithInput(t, "y\n", "prefix", "delete", "p-1",
 		"--token", "tok", "--api-base-url", srv)
 	require.NoError(t, err)
 	require.Empty(t, stdout, "notes belong on stderr, stdout carries data only")
@@ -863,7 +853,7 @@ func TestNetworkPrefixDeleteWithYesSkipsThePrompt(t *testing.T) {
 	isolate(t)
 	srv, last := server(t, http.StatusOK, `{}`)
 
-	_, stderr, err := run(t, "network", "prefix", "destroy", "p-1", "--yes",
+	_, stderr, err := run(t, "prefix", "destroy", "p-1", "--yes",
 		"--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Equal(t, http.MethodDelete, last.method)
@@ -878,7 +868,7 @@ func TestNetworkPrefixDeleteStopsOnARefusal(t *testing.T) {
 	var sent []request
 	srv := recordingServer(t, &sent, `{}`)
 
-	_, _, err := runWithInput(t, "n\n", "network", "prefix", "delete", "p-1",
+	_, _, err := runWithInput(t, "n\n", "prefix", "delete", "p-1",
 		"--token", "tok", "--api-base-url", srv)
 	require.Error(t, err)
 	require.Equal(t, errmap.ExitCanceled, errmap.ExitCode(err))
@@ -889,7 +879,7 @@ func TestNetworkPrefixDeleteReportsTheFailure(t *testing.T) {
 	isolate(t)
 	srv, _ := server(t, http.StatusNotFound, `{"error":{"code":404}}`)
 
-	_, _, err := run(t, "network", "prefix", "delete", "p-1", "--yes",
+	_, _, err := run(t, "prefix", "delete", "p-1", "--yes",
 		"--token", "tok", "--api-base-url", srv.URL)
 	require.Error(t, err)
 	require.Equal(t, errmap.ExitNotFound, errmap.ExitCode(err))
@@ -900,7 +890,7 @@ func TestNetworkPrefixesPluralAlias(t *testing.T) {
 	isolate(t)
 	srv, _ := server(t, http.StatusOK, twoPrefixes)
 
-	stdout, _, err := run(t, "network", "prefixes", "list", "--token", "tok", "--api-base-url", srv.URL)
+	stdout, _, err := run(t, "prefixes", "list", "--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Contains(t, stdout, "10.0.0.0/24")
 }
@@ -909,7 +899,7 @@ func TestNetworkAddressListTable(t *testing.T) {
 	isolate(t)
 	srv, last := server(t, http.StatusOK, twoAddresses)
 
-	stdout, stderr, err := run(t, "network", "address", "list", "--token", "tok", "--api-base-url", srv.URL)
+	stdout, stderr, err := run(t, "address", "list", "--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Empty(t, stderr)
 	require.Equal(t, "/api/ipam/v1/address.json", last.path)
@@ -926,7 +916,7 @@ func TestNetworkAddressListWithFiltersUsesFilteredEndpoint(t *testing.T) {
 	isolate(t)
 	srv, last := server(t, http.StatusOK, twoAddresses)
 
-	_, _, err := run(t, "network", "address", "list",
+	_, _, err := run(t, "address", "list",
 		"--prefix", "p-1", "--vlan", "v-1", "--version", "4",
 		"--role", "Default", "--status", "Active", "--location", "l-1",
 		"--organization", "o-1",
@@ -946,7 +936,7 @@ func TestNetworkAddressListUnsetFiltersAreNotSent(t *testing.T) {
 	isolate(t)
 	srv, last := server(t, http.StatusOK, twoAddresses)
 
-	_, _, err := run(t, "network", "address", "list",
+	_, _, err := run(t, "address", "list",
 		"--prefix", "p-1", "--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Contains(t, last.query, "prefix=p-1")
@@ -990,7 +980,7 @@ func TestNetworkAddressListRejectsBadFilters(t *testing.T) {
 			isolate(t)
 			srv, last := server(t, http.StatusOK, twoAddresses)
 
-			args := append([]string{"network", "address", "list"}, tt.args...)
+			args := append([]string{"address", "list"}, tt.args...)
 			args = append(args, "--token", "tok", "--api-base-url", srv.URL)
 
 			_, _, err := run(t, args...)
@@ -1008,7 +998,7 @@ func TestNetworkAddressListSearchIsEscapedExactlyOnce(t *testing.T) {
 	isolate(t)
 	srv, last := server(t, http.StatusOK, twoAddresses)
 
-	_, _, err := run(t, "network", "address", "list",
+	_, _, err := run(t, "address", "list",
 		"--search", "a b&c", "--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Contains(t, last.query, "search=a+b%26c")
@@ -1019,7 +1009,7 @@ func TestNetworkAddressListEmpty(t *testing.T) {
 	isolate(t)
 	srv, _ := server(t, http.StatusOK, noAddresses)
 
-	stdout, stderr, err := run(t, "network", "address", "list", "--token", "tok", "--api-base-url", srv.URL)
+	stdout, stderr, err := run(t, "address", "list", "--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Equal(t, "IDENTIFIER   NAME   ROLE   DESCRIPTION\n", stdout)
 	require.Equal(t, "no addresses found\n", stderr)
@@ -1030,7 +1020,7 @@ func TestNetworkAddressGetTable(t *testing.T) {
 	srv, last := server(t, http.StatusOK,
 		`{"identifier":"a-1","name":"10.0.0.1","version":4,"status":"Active","vlan":"v-1","prefix":"p-1"}`)
 
-	stdout, _, err := run(t, "network", "address", "get", "a-1", "--token", "tok", "--api-base-url", srv.URL)
+	stdout, _, err := run(t, "address", "get", "a-1", "--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Equal(t, "/api/ipam/v1/address.json/a-1", last.path)
 	require.Equal(t,
@@ -1044,7 +1034,7 @@ func TestNetworkAddressGetTSV(t *testing.T) {
 	srv, _ := server(t, http.StatusOK,
 		`{"identifier":"a-1","name":"10.0.0.1","version":4,"status":"Active","vlan":"v-1","prefix":"p-1"}`)
 
-	stdout, _, err := run(t, "network", "address", "get", "a-1", "-o", "tsv", "--token", "tok", "--api-base-url", srv.URL)
+	stdout, _, err := run(t, "address", "get", "a-1", "-o", "tsv", "--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Equal(t,
 		"identifier\tname\tversion\tstatus\n"+
@@ -1065,14 +1055,14 @@ func TestNetworkGetRendersAnAbsentVersionAsBlank(t *testing.T) {
 	}{
 		{
 			name: "prefix",
-			args: []string{"network", "prefix", "get", "p-1"},
+			args: []string{"prefix", "get", "p-1"},
 			body: `{"identifier":"p-1","name":"10.0.0.0/24","status":"Active"}`,
 			want: "identifier\tname\tversion\tstatus\n" +
 				"p-1\t10.0.0.0/24\t\tActive\n",
 		},
 		{
 			name: "address",
-			args: []string{"network", "address", "get", "a-1"},
+			args: []string{"address", "get", "a-1"},
 			body: `{"identifier":"a-1","name":"10.0.0.1","status":"Active"}`,
 			want: "identifier\tname\tversion\tstatus\n" +
 				"a-1\t10.0.0.1\t\tActive\n",
@@ -1104,12 +1094,12 @@ func TestNetworkGetEscapesTheIdentifier(t *testing.T) {
 	}{
 		{
 			name: "prefix",
-			args: []string{"network", "prefix", "get", "p 1?x=y"},
+			args: []string{"prefix", "get", "p 1?x=y"},
 			want: "/api/ipam/v1/prefix.json/p 1?x=y",
 		},
 		{
 			name: "address",
-			args: []string{"network", "address", "get", "a 1?x=y"},
+			args: []string{"address", "get", "a 1?x=y"},
 			want: "/api/ipam/v1/address.json/a 1?x=y",
 		},
 	}
@@ -1136,7 +1126,7 @@ func TestNetworkAddressListPaging(t *testing.T) {
 	isolate(t)
 	srv, last := server(t, http.StatusOK, twoAddresses)
 
-	_, _, err := run(t, "network", "address", "list",
+	_, _, err := run(t, "address", "list",
 		"--page", "3", "--limit", "7", "--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	requirePaging(t, last.query, "3", "7")
@@ -1176,7 +1166,7 @@ func TestNetworkListRejectsOutOfRangePaging(t *testing.T) {
 				isolate(t)
 				srv, last := server(t, http.StatusOK, n.body)
 
-				args := append([]string{"network", n.noun, "list"}, p.args...)
+				args := append([]string{n.noun, "list"}, p.args...)
 				args = append(args, "--token", "tok", "--api-base-url", srv.URL)
 
 				_, _, err := run(t, args...)
@@ -1211,7 +1201,7 @@ func TestNetworkAddressGetJSONKeepsFullObject(t *testing.T) {
 		`{"identifier":"a-1","name":"10.0.0.1","version":4,"status":"Active",
 		  "description_internal":"internal note","rdns_name":"host.example.com"}`)
 
-	stdout, _, err := run(t, "network", "address", "get", "a-1", "-o", "json", "--token", "tok", "--api-base-url", srv.URL)
+	stdout, _, err := run(t, "address", "get", "a-1", "-o", "json", "--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 
 	var got map[string]any
@@ -1224,7 +1214,7 @@ func TestNetworkAddressesPluralAlias(t *testing.T) {
 	isolate(t)
 	srv, _ := server(t, http.StatusOK, twoAddresses)
 
-	stdout, _, err := run(t, "network", "addresses", "list", "--token", "tok", "--api-base-url", srv.URL)
+	stdout, _, err := run(t, "addresses", "list", "--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Contains(t, stdout, "10.0.0.1")
 }
@@ -1241,7 +1231,7 @@ func TestNetworkAddressCreateSendsTheLegacyCreateBody(t *testing.T) {
 	var sent []request
 	srv := recordingServer(t, &sent, createdAddress)
 
-	stdout, _, err := run(t, "network", "address", "create",
+	stdout, _, err := run(t, "address", "create",
 		"--prefix", "p-1", "--address", "10.0.0.1", "--description", "gateway",
 		"--organization", "o-1", "--rdns", "host.example.com",
 		"--token", "tok", "--api-base-url", srv)
@@ -1296,7 +1286,7 @@ func TestNetworkAddressCreateCarriesTheSelectedAndDefaultFields(t *testing.T) {
 			var sent []request
 			srv := recordingServer(t, &sent, createdAddress)
 
-			args := append([]string{"network", "address", "create"}, tt.args...)
+			args := append([]string{"address", "create"}, tt.args...)
 			args = append(args, "--token", "tok", "--api-base-url", srv)
 			_, _, err := run(t, args...)
 			require.NoError(t, err)
@@ -1328,7 +1318,7 @@ func TestNetworkAddressCreateRejectsBadFlags(t *testing.T) {
 			var sent []request
 			srv := recordingServer(t, &sent, oneAddress)
 
-			args := append([]string{"network", "address", "create"}, tt.args...)
+			args := append([]string{"address", "create"}, tt.args...)
 			args = append(args, "--token", "tok", "--api-base-url", srv)
 			_, _, err := run(t, args...)
 			require.Error(t, err)
@@ -1347,7 +1337,7 @@ func TestNetworkAddressUpdateKeepsRDNSAndRendersTheWrite(t *testing.T) {
 	updated := strings.Replace(oneAddress, `"gateway"`, `"lab"`, 1)
 	srv := recordingServer(t, &sent, oneAddress, updated)
 
-	stdout, _, err := run(t, "network", "address", "update", "a-1", "--description", "lab", "-o", "json",
+	stdout, _, err := run(t, "address", "update", "a-1", "--description", "lab", "-o", "json",
 		"--token", "tok", "--api-base-url", srv)
 	require.NoError(t, err)
 	require.Len(t, sent, 2)
@@ -1388,7 +1378,7 @@ func TestNetworkAddressUpdateHandlesRDNSAndRoleChanges(t *testing.T) {
 			var sent []request
 			srv := recordingServer(t, &sent, oneAddress, oneAddress)
 
-			args := append([]string{"network", "address", "update", "a-1"}, tt.args...)
+			args := append([]string{"address", "update", "a-1"}, tt.args...)
 			args = append(args, "--token", "tok", "--api-base-url", srv)
 			_, _, err := run(t, args...)
 			require.NoError(t, err)
@@ -1419,7 +1409,7 @@ func TestNetworkAddressUpdateReportsAFailedWrite(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	_, _, err := run(t, "network", "address", "update", "a-1", "--description", "lab",
+	_, _, err := run(t, "address", "update", "a-1", "--description", "lab",
 		"--token", "tok", "--api-base-url", srv.URL)
 	require.Error(t, err)
 	require.Equal(t, []string{http.MethodGet, http.MethodPut}, methods)
@@ -1432,7 +1422,7 @@ func TestNetworkAddressUpdateStopsWhenTheReadFails(t *testing.T) {
 
 	srv, last := server(t, http.StatusNotFound, `{"error":{"code":404}}`)
 
-	_, _, err := run(t, "network", "address", "update", "a-1", "--description", "lab",
+	_, _, err := run(t, "address", "update", "a-1", "--description", "lab",
 		"--token", "tok", "--api-base-url", srv.URL)
 	require.Error(t, err)
 	require.Equal(t, http.MethodGet, last.method, "a PUT afterwards would overwrite the recorded GET")
@@ -1458,7 +1448,7 @@ func TestNetworkAddressUpdateRejectsInvalidChanges(t *testing.T) {
 			var sent []request
 			srv := recordingServer(t, &sent, oneAddress)
 
-			args := append([]string{"network", "address", "update", "a-1"}, tt.args...)
+			args := append([]string{"address", "update", "a-1"}, tt.args...)
 			args = append(args, "--token", "tok", "--api-base-url", srv)
 			_, _, err := run(t, args...)
 			require.Error(t, err)
@@ -1473,7 +1463,7 @@ func TestNetworkAddressUpdateRejectsInvalidChanges(t *testing.T) {
 func TestNetworkAddressUpdateOffersTheWritableFields(t *testing.T) {
 	isolate(t)
 
-	stdout, _, err := run(t, "network", "address", "update", "--help")
+	stdout, _, err := run(t, "address", "update", "--help")
 	require.NoError(t, err)
 
 	_, after, found := strings.Cut(stdout, "Flags:\n")
@@ -1494,8 +1484,8 @@ func TestNetworkAddressWriteVerbsGuardTheIdentifier(t *testing.T) {
 		method   string
 		requests int
 	}{
-		{name: "update", args: func(id string) []string { return []string{"network", "address", "update", id, "--description", "lab"} }, method: http.MethodPut, requests: 2},
-		{name: "delete", args: func(id string) []string { return []string{"network", "address", "delete", id, "--yes"} }, method: http.MethodDelete, requests: 1},
+		{name: "update", args: func(id string) []string { return []string{"address", "update", id, "--description", "lab"} }, method: http.MethodPut, requests: 2},
+		{name: "delete", args: func(id string) []string { return []string{"address", "delete", id, "--yes"} }, method: http.MethodDelete, requests: 1},
 	}
 	badIDs := map[string]string{
 		"a slash": "a/1", "nothing": "", "whitespace": "  ", "a dot": ".", "two dots": "..", "padded dots": " .. ",
@@ -1542,7 +1532,7 @@ func TestNetworkAddressDeleteConfirms(t *testing.T) {
 	var sent []request
 	srv := recordingServer(t, &sent, `{}`)
 
-	stdout, stderr, err := runWithInput(t, "y\n", "network", "address", "delete", "a-1",
+	stdout, stderr, err := runWithInput(t, "y\n", "address", "delete", "a-1",
 		"--token", "tok", "--api-base-url", srv)
 	require.NoError(t, err)
 	require.Empty(t, stdout)
@@ -1560,7 +1550,7 @@ func TestNetworkAddressDeleteStopsOnARefusal(t *testing.T) {
 	var sent []request
 	srv := recordingServer(t, &sent, `{}`)
 
-	_, _, err := runWithInput(t, "n\n", "network", "address", "delete", "a-1",
+	_, _, err := runWithInput(t, "n\n", "address", "delete", "a-1",
 		"--token", "tok", "--api-base-url", srv)
 	require.Error(t, err)
 	require.Equal(t, errmap.ExitCanceled, errmap.ExitCode(err))
@@ -1572,7 +1562,7 @@ func TestNetworkAddressDeleteWithYesSkipsThePrompt(t *testing.T) {
 	isolate(t)
 	srv, last := server(t, http.StatusOK, `{}`)
 
-	_, stderr, err := run(t, "network", "address", "destroy", "a-1", "--yes",
+	_, stderr, err := run(t, "address", "destroy", "a-1", "--yes",
 		"--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Equal(t, http.MethodDelete, last.method)
@@ -1585,7 +1575,7 @@ func TestNetworkAddressDeleteReportsTheFailure(t *testing.T) {
 	isolate(t)
 	srv, _ := server(t, http.StatusNotFound, `{"error":{"code":404}}`)
 
-	_, _, err := run(t, "network", "address", "delete", "a-1", "--yes",
+	_, _, err := run(t, "address", "delete", "a-1", "--yes",
 		"--token", "tok", "--api-base-url", srv.URL)
 	require.Error(t, err)
 	require.Equal(t, errmap.ExitNotFound, errmap.ExitCode(err))
@@ -1601,7 +1591,7 @@ func TestNetworkAddressReserveSendsThePayloadAndRendersTheData(t *testing.T) {
 	var sent []request
 	srv := recordingServer(t, &sent, `{"limit":1,"page":1,"total_items":1,"total_pages":1,"data":[{"identifier":"a-9","text":"10.0.0.9","prefix":"10.0.0.0/24"}]}`)
 
-	stdout, _, err := run(t, "network", "address", "reserve", "--location", "l-1", "--vlan", "v-1",
+	stdout, _, err := run(t, "address", "reserve", "--location", "l-1", "--vlan", "v-1",
 		"--count", "2", "--prefix", "p-1", "--version", "6", "--reservation-period", "30m",
 		"--token", "tok", "--api-base-url", srv)
 	require.NoError(t, err)
@@ -1632,7 +1622,7 @@ func TestNetworkAddressReserveSendsOnlyTheRequiredFieldsByDefault(t *testing.T) 
 	var sent []request
 	srv := recordingServer(t, &sent, `{"data":[{"identifier":"a-9","text":"10.0.0.9","prefix":"10.0.0.0/24"}]}`)
 
-	_, _, err := run(t, "network", "address", "reserve", "--location", "l-1", "--vlan", "v-1",
+	_, _, err := run(t, "address", "reserve", "--location", "l-1", "--vlan", "v-1",
 		"--token", "tok", "--api-base-url", srv)
 	require.NoError(t, err)
 	require.Len(t, sent, 1)
@@ -1663,7 +1653,7 @@ func TestNetworkAddressReserveTruncatesAcceptedPeriods(t *testing.T) {
 			var sent []request
 			srv := recordingServer(t, &sent, `{"data":[{"identifier":"a-9","text":"10.0.0.9","prefix":"10.0.0.0/24"}]}`)
 
-			_, _, err := run(t, "network", "address", "reserve", "--location", "l-1", "--vlan", "v-1",
+			_, _, err := run(t, "address", "reserve", "--location", "l-1", "--vlan", "v-1",
 				"--reservation-period", tt.period, "--token", "tok", "--api-base-url", srv)
 			require.NoError(t, err)
 			require.Len(t, sent, 1)
@@ -1680,7 +1670,7 @@ func TestNetworkAddressReserveKeepsTheSummaryInJSON(t *testing.T) {
 	isolate(t)
 	srv, _ := server(t, http.StatusOK, `{"total_items":1,"data":[{"identifier":"a-9","text":"10.0.0.9","prefix":"10.0.0.0/24"}]}`)
 
-	stdout, _, err := run(t, "network", "address", "reserve", "--location", "l-1", "--vlan", "v-1", "-o", "json",
+	stdout, _, err := run(t, "address", "reserve", "--location", "l-1", "--vlan", "v-1", "-o", "json",
 		"--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	var summary struct {
@@ -1700,7 +1690,7 @@ func TestNetworkAddressReserveRejectsAnEmptyEngineResponse(t *testing.T) {
 	isolate(t)
 	srv, _ := server(t, http.StatusOK, `{"data":[]}`)
 
-	stdout, stderr, err := run(t, "network", "address", "reserve", "--location", "l-1", "--vlan", "v-1",
+	stdout, stderr, err := run(t, "address", "reserve", "--location", "l-1", "--vlan", "v-1",
 		"--token", "tok", "--api-base-url", srv.URL)
 	require.Error(t, err)
 	require.Equal(t, errmap.ExitError, errmap.ExitCode(err))
@@ -1735,7 +1725,7 @@ func TestNetworkAddressReserveRejectsBadFlags(t *testing.T) {
 			var sent []request
 			srv := recordingServer(t, &sent, `{}`)
 
-			args := append([]string{"network", "address", "reserve"}, tt.args...)
+			args := append([]string{"address", "reserve"}, tt.args...)
 			args = append(args, "--token", "tok", "--api-base-url", srv)
 			_, _, err := run(t, args...)
 			require.Error(t, err)
@@ -1761,7 +1751,7 @@ func TestNetworkListAllCarriesFiltersAcrossPages(t *testing.T) {
 	}{
 		{
 			name:     "prefix keeps its search term",
-			args:     []string{"network", "prefix", "list", "--search", "10.0."},
+			args:     []string{"prefix", "list", "--search", "10.0."},
 			wantPath: "/api/ipam/v1/prefix.json",
 			wantQry:  "search=10.0.",
 			body: func(page int) string {
@@ -1771,7 +1761,7 @@ func TestNetworkListAllCarriesFiltersAcrossPages(t *testing.T) {
 		},
 		{
 			name:     "address keeps its filtered endpoint",
-			args:     []string{"network", "address", "list", "--prefix", "p-1"},
+			args:     []string{"address", "list", "--prefix", "p-1"},
 			wantPath: "/api/ipam/v1/address/filtered.json",
 			wantQry:  "prefix=p-1",
 			body: func(page int) string {
@@ -1783,7 +1773,7 @@ func TestNetworkListAllCarriesFiltersAcrossPages(t *testing.T) {
 			// The address noun reaches two endpoints, so its search term has
 			// to survive the walk on the unfiltered one as well.
 			name:     "address keeps its search term",
-			args:     []string{"network", "address", "list", "--search", "10.0."},
+			args:     []string{"address", "list", "--search", "10.0."},
 			wantPath: "/api/ipam/v1/address.json",
 			wantQry:  "search=10.0.",
 			body: func(page int) string {

@@ -27,7 +27,7 @@ func TestVSphereVMList(t *testing.T) {
 			srv, last := server(t, http.StatusOK, `{"data":[{"identifier":"v-1","name":"100-web-1",`+
 				`"location_code":"ANX01","ip_v4_primary":"192.0.2.10","tags":"a,b"}]}`)
 
-			stdout, _, err := run(t, append([]string{"vsphere", "vm", "list", "--page", "2", "--limit", "7", "--token", "tok", "--api-base-url", srv.URL}, tt.args...)...)
+			stdout, _, err := run(t, append([]string{"vm", "list", "--page", "2", "--limit", "7", "--token", "tok", "--api-base-url", srv.URL}, tt.args...)...)
 			require.NoError(t, err)
 			require.Equal(t, "/api/vsphere/v1/search/by_name.json", last.path)
 			query, err := url.ParseQuery(last.query)
@@ -59,7 +59,7 @@ func TestVSphereVMDelete(t *testing.T) {
 				status = http.StatusAccepted
 			}
 			srv, last := server(t, status, `{"identifier":"v-1","delete_will_be_executed_at":""}`)
-			args := []string{"vsphere", "vm", tt.verb, tt.id, "--token", "tok", "--api-base-url", srv.URL}
+			args := []string{"vm", tt.verb, tt.id, "--token", "tok", "--api-base-url", srv.URL}
 			if tt.yes {
 				args = append(args, "--yes")
 			}

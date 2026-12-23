@@ -15,32 +15,15 @@ import (
 	"github.com/ProbstenHias/anexia-cli/internal/errmap"
 )
 
-func TestVSphereLocationList(t *testing.T) {
-	isolate(t)
-	srv, last := server(t, http.StatusOK, `{"data":[`+
-		`{"id":"l-1","code":"ANX01","name":"Vienna","country_name":"Austria"},`+
-		`{"id":"l-2","code":"ANX02","name":"Graz","country":"AT"}]}`)
-
-	// A user sees the ISO country code when the Engine omits its display name.
-	stdout, _, err := run(t, "vsphere", "location", "list", "--token", "tok", "--api-base-url", srv.URL)
-	require.NoError(t, err)
-	require.Equal(t, "/api/vsphere/v1/provisioning/location.json", last.path)
-	// A user gets the standard identifier header in scripts and table output.
-	require.Equal(t, "IDENTIFIER   CODE    NAME     COUNTRY\n"+
-		"l-1          ANX01   Vienna   Austria\n"+
-		"l-2          ANX02   Graz     AT\n", stdout)
-}
-
 func TestVSphereListShortDescriptions(t *testing.T) {
 	root := cli.NewRootCommand(cli.Deps{})
 	for _, tt := range []struct {
 		path  []string
 		short string
 	}{
-		{[]string{"vsphere", "location", "list"}, "List locations"},
-		{[]string{"vsphere", "template", "list"}, "List templates"},
-		{[]string{"vsphere", "disk-type", "list"}, "List disk types"},
-		{[]string{"vsphere", "availability-zone", "list"}, "List availability zones"},
+		{[]string{"vm", "template", "list"}, "List templates"},
+		{[]string{"vm", "disk-type", "list"}, "List disk types"},
+		{[]string{"vm", "availability-zone", "list"}, "List availability zones"},
 	} {
 		t.Run(tt.short, func(t *testing.T) {
 			// A user sees the same concise list description across vSphere resources.
@@ -51,40 +34,11 @@ func TestVSphereListShortDescriptions(t *testing.T) {
 	}
 }
 
-func TestVSphereLocationListEscapesFilters(t *testing.T) {
-	isolate(t)
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// A user can filter with punctuation without it becoming another query parameter.
-		require.Equal(t, "Vienna & East", r.URL.Query().Get("location_code"))
-		require.Equal(t, "org & team", r.URL.Query().Get("organization"))
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"data":[]}`))
-	}))
-	t.Cleanup(srv.Close)
-
-	_, _, err := run(t, "vsphere", "location", "list", "--code", "Vienna & East", "--organization", "org & team",
-		"--token", "tok", "--api-base-url", srv.URL)
-	require.NoError(t, err)
-}
-
-func TestVSphereLocationListPassesPaging(t *testing.T) {
-	isolate(t)
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// A user can select an exact page size and number.
-		require.Equal(t, url.Values{"limit": {"7"}, "page": {"3"}}, r.URL.Query())
-		_, _ = w.Write([]byte(`{"data":[]}`))
-	}))
-	t.Cleanup(srv.Close)
-
-	_, _, err := run(t, "vsphere", "location", "list", "--page", "3", "--limit", "7", "--token", "tok", "--api-base-url", srv.URL)
-	require.NoError(t, err)
-}
-
 func TestVSphereTemplateList(t *testing.T) {
 	isolate(t)
 	srv, last := server(t, http.StatusOK, `[{"id":"t-1","name":"Ubuntu","build":"24.04","bit":"64"}]`)
 
-	stdout, _, err := run(t, "vsphere", "template", "list", "--location", "l-1", "--token", "tok", "--api-base-url", srv.URL)
+	stdout, _, err := run(t, "vm", "template", "list", "--location", "l-1", "--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Equal(t, "/api/vsphere/v1/provisioning/templates.json/l-1/templates", last.path)
 	query, err := url.ParseQuery(last.query)
@@ -98,7 +52,7 @@ func TestVSphereTemplateListPassesType(t *testing.T) {
 	isolate(t)
 	srv, last := server(t, http.StatusOK, `[]`)
 
-	_, _, err := run(t, "vsphere", "template", "list", "--location", "l-1", "--type", "from_scratch", "--token", "tok", "--api-base-url", srv.URL)
+	_, _, err := run(t, "vm", "template", "list", "--location", "l-1", "--type", "from_scratch", "--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Equal(t, "/api/vsphere/v1/provisioning/templates.json/l-1/from_scratch", last.path)
 }
@@ -114,7 +68,7 @@ func TestVSphereTemplateListAllFetchesOnce(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	stdout, _, err := run(t, "vsphere", "template", "list", "--location", "l-1", "--all", "-o", "json", "--token", "tok", "--api-base-url", srv.URL)
+	stdout, _, err := run(t, "vm", "template", "list", "--location", "l-1", "--all", "-o", "json", "--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Equal(t, 1, requests)
 	require.Equal(t, []string{"t-1", "t-2"}, vsphereIdentifiers(t, stdout))
@@ -125,7 +79,7 @@ func TestVSphereTemplateListRejectsLaterPage(t *testing.T) {
 	srv, last := server(t, http.StatusOK, `[]`)
 
 	// A user is told that templates have no second page instead of seeing page one twice.
-	_, _, err := run(t, "vsphere", "template", "list", "--location", "l-1", "--page", "2", "--token", "tok", "--api-base-url", srv.URL)
+	_, _, err := run(t, "vm", "template", "list", "--location", "l-1", "--page", "2", "--token", "tok", "--api-base-url", srv.URL)
 	require.ErrorContains(t, err, "does not support paging")
 	require.Equal(t, errmap.ExitUsage, errmap.ExitCode(err))
 	require.Empty(t, last.path)
@@ -134,7 +88,7 @@ func TestVSphereTemplateListRejectsLaterPage(t *testing.T) {
 func TestVSphereTemplateListRejectsInvalidType(t *testing.T) {
 	isolate(t)
 
-	_, _, err := run(t, "vsphere", "template", "list", "--location", "l-1", "--type", "invalid", "--token", "tok")
+	_, _, err := run(t, "vm", "template", "list", "--location", "l-1", "--type", "invalid", "--token", "tok")
 	require.ErrorContains(t, err, `--type must be "templates" or "from_scratch"`)
 	require.Equal(t, errmap.ExitUsage, errmap.ExitCode(err))
 }
@@ -146,7 +100,7 @@ func TestVSphereTemplateGet(t *testing.T) {
 		`{"id":"t-1","name":"Ubuntu","build":"24.04","bit":"64"}]`)
 
 	// A user can retrieve one template from the scoped template collection.
-	stdout, _, err := run(t, "vsphere", "template", "get", "t-1", "--location", "l-1", "--token", "tok", "--api-base-url", srv.URL)
+	stdout, _, err := run(t, "vm", "template", "get", "t-1", "--location", "l-1", "--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Equal(t, "/api/vsphere/v1/provisioning/templates.json/l-1/templates", last.path)
 	query, err := url.ParseQuery(last.query)
@@ -161,7 +115,7 @@ func TestVSphereTemplateGetMissingFromCollection(t *testing.T) {
 	srv, _ := server(t, http.StatusOK, `[]`)
 
 	// A user sees not found when the requested template is absent from the scoped collection.
-	_, _, err := run(t, "vsphere", "template", "get", "t-missing", "--location", "l-1", "--token", "tok", "--api-base-url", srv.URL)
+	_, _, err := run(t, "vm", "template", "get", "t-missing", "--location", "l-1", "--token", "tok", "--api-base-url", srv.URL)
 	require.Error(t, err)
 	require.Equal(t, errmap.ExitNotFound, errmap.ExitCode(err))
 	require.ErrorContains(t, err, `reading template "t-missing":`)
@@ -172,12 +126,12 @@ func TestVSphereTemplateRejectsInvalidLocation(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"list dot dot", []string{"vsphere", "template", "list", "--location", ".."}},
-		{"list whitespace", []string{"vsphere", "template", "list", "--location", "   "}},
-		{"list slash", []string{"vsphere", "template", "list", "--location", "a/b"}},
-		{"get dot dot", []string{"vsphere", "template", "get", "t-1", "--location", ".."}},
-		{"get whitespace", []string{"vsphere", "template", "get", "t-1", "--location", "   "}},
-		{"get slash", []string{"vsphere", "template", "get", "t-1", "--location", "a/b"}},
+		{"list dot dot", []string{"vm", "template", "list", "--location", ".."}},
+		{"list whitespace", []string{"vm", "template", "list", "--location", "   "}},
+		{"list slash", []string{"vm", "template", "list", "--location", "a/b"}},
+		{"get dot dot", []string{"vm", "template", "get", "t-1", "--location", ".."}},
+		{"get whitespace", []string{"vm", "template", "get", "t-1", "--location", "   "}},
+		{"get slash", []string{"vm", "template", "get", "t-1", "--location", "a/b"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -205,7 +159,7 @@ func TestVSphereTemplateListEscapesLocation(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	_, _, err := run(t, "vsphere", "template", "list", "--location", location, "--token", "tok", "--api-base-url", srv.URL)
+	_, _, err := run(t, "vm", "template", "list", "--location", location, "--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 }
 
@@ -214,7 +168,7 @@ func TestVSphereDiskTypeList(t *testing.T) {
 	srv, last := server(t, http.StatusOK,
 		`[{"id":"d-1","storage_type":"ssd","bandwidth":100,"iops":200,"latency":3}]`)
 
-	stdout, _, err := run(t, "vsphere", "disk-type", "list", "--location", "l-1", "--token", "tok", "--api-base-url", srv.URL)
+	stdout, _, err := run(t, "vm", "disk-type", "list", "--location", "l-1", "--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Equal(t, "/api/vsphere/v1/provisioning/disk_type.json/l-1", last.path)
 	// A user gets the documented hyphenated storage-type header.
@@ -232,7 +186,7 @@ func TestVSphereDiskTypeListPassesPaging(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	_, _, err := run(t, "vsphere", "disk-type", "list", "--location", "l-1", "--page", "3", "--limit", "7", "--token", "tok", "--api-base-url", srv.URL)
+	_, _, err := run(t, "vm", "disk-type", "list", "--location", "l-1", "--page", "3", "--limit", "7", "--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 }
 
@@ -247,7 +201,7 @@ func TestVSphereDiskTypeListEscapesLocation(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 
-	_, _, err := run(t, "vsphere", "disk-type", "list", "--location", location, "--page", "3", "--limit", "7", "--token", "tok", "--api-base-url", srv.URL)
+	_, _, err := run(t, "vm", "disk-type", "list", "--location", location, "--page", "3", "--limit", "7", "--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 }
 
@@ -258,7 +212,7 @@ func TestVSphereDiskTypeListRejectsInvalidLocation(t *testing.T) {
 			srv, last := server(t, http.StatusOK, `[]`)
 
 			// A user cannot turn a location identifier into a relative path.
-			_, _, err := run(t, "vsphere", "disk-type", "list", "--location", location, "--token", "tok", "--api-base-url", srv.URL)
+			_, _, err := run(t, "vm", "disk-type", "list", "--location", location, "--token", "tok", "--api-base-url", srv.URL)
 			require.Error(t, err)
 			require.Equal(t, errmap.ExitUsage, errmap.ExitCode(err))
 			require.Empty(t, last.path)
@@ -273,9 +227,8 @@ func TestVSphereListsReportEmptyResults(t *testing.T) {
 		body string
 		want string
 	}{
-		{"location", []string{"vsphere", "location", "list"}, `{"data":[]}`, "no locations found\n"},
-		{"template", []string{"vsphere", "template", "list", "--location", "l-1"}, `[]`, "no templates found\n"},
-		{"disk type", []string{"vsphere", "disk-type", "list", "--location", "l-1"}, `[]`, "no disk types found\n"},
+		{"template", []string{"vm", "template", "list", "--location", "l-1"}, `[]`, "no templates found\n"},
+		{"disk type", []string{"vm", "disk-type", "list", "--location", "l-1"}, `[]`, "no disk types found\n"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -294,9 +247,8 @@ func TestVSphereListsRenderEmptyJSON(t *testing.T) {
 		args []string
 		body string
 	}{
-		{"location", []string{"vsphere", "location", "list"}, `{"data":[]}`},
-		{"template", []string{"vsphere", "template", "list", "--location", "l-1"}, `[]`},
-		{"disk type", []string{"vsphere", "disk-type", "list", "--location", "l-1"}, `[]`},
+		{"template", []string{"vm", "template", "list", "--location", "l-1"}, `[]`},
+		{"disk type", []string{"vm", "disk-type", "list", "--location", "l-1"}, `[]`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -314,9 +266,8 @@ func TestVSphereListsRejectInvalidPaging(t *testing.T) {
 		name string
 		args []string
 	}{
-		{"location", []string{"vsphere", "location", "list"}},
-		{"template", []string{"vsphere", "template", "list", "--location", "l-1"}},
-		{"disk type", []string{"vsphere", "disk-type", "list", "--location", "l-1"}},
+		{"template", []string{"vm", "template", "list", "--location", "l-1"}},
+		{"disk type", []string{"vm", "disk-type", "list", "--location", "l-1"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -338,14 +289,14 @@ func TestVSphereListsRejectInvalidPaging(t *testing.T) {
 func TestVSphereTemplateListReportsUnservablePageBeforeAMissingToken(t *testing.T) {
 	isolate(t)
 
-	_, _, err := run(t, "vsphere", "template", "list", "--location", "l-1", "--page", "2")
+	_, _, err := run(t, "vm", "template", "list", "--location", "l-1", "--page", "2")
 	require.Error(t, err)
 	require.Equal(t, errmap.ExitUsage, errmap.ExitCode(err))
 	require.Contains(t, errmap.Message(err), "does not support paging")
 }
 
 func TestVSphereListsRequireLocation(t *testing.T) {
-	for _, args := range [][]string{{"vsphere", "template", "list"}, {"vsphere", "disk-type", "list"}} {
+	for _, args := range [][]string{{"vm", "template", "list"}, {"vm", "disk-type", "list"}} {
 		t.Run(args[1], func(t *testing.T) {
 			isolate(t)
 			_, _, err := run(t, append(args, "--token", "tok")...)
@@ -362,8 +313,7 @@ func TestVSphereLegacyListsWalkPages(t *testing.T) {
 		body string
 		want []string
 	}{
-		{"location", []string{"vsphere", "location", "list"}, `{"data":[{"id":"l-%d"}]}`, []string{"l-1", "l-2"}},
-		{"disk type", []string{"vsphere", "disk-type", "list", "--location", "l-1"}, `[{"id":"d-%d"}]`, []string{"d-1", "d-2"}},
+		{"disk type", []string{"vm", "disk-type", "list", "--location", "l-1"}, `[{"id":"d-%d"}]`, []string{"d-1", "d-2"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -375,10 +325,6 @@ func TestVSphereLegacyListsWalkPages(t *testing.T) {
 				seen = append(seen, page)
 				if page < 3 {
 					_, _ = fmt.Fprintf(w, tt.body, page)
-					return
-				}
-				if tt.name == "location" {
-					_, _ = w.Write([]byte(`{"data":[]}`))
 					return
 				}
 				_, _ = w.Write([]byte(`[]`))
@@ -399,10 +345,9 @@ func TestVSphereListNotFound(t *testing.T) {
 		args   []string
 		prefix string
 	}{
-		{"location", []string{"vsphere", "location", "list"}, "listing locations:"},
-		{"template", []string{"vsphere", "template", "list", "--location", "l-1"}, "listing templates:"},
-		{"disk type", []string{"vsphere", "disk-type", "list", "--location", "l-1"}, "listing disk types:"},
-		{"availability zone", []string{"vsphere", "availability-zone", "list", "--location", zoneLocationID}, "listing availability zones:"},
+		{"template", []string{"vm", "template", "list", "--location", "l-1"}, "listing templates:"},
+		{"disk type", []string{"vm", "disk-type", "list", "--location", "l-1"}, "listing disk types:"},
+		{"availability zone", []string{"vm", "availability-zone", "list", "--location", zoneLocationID}, "listing availability zones:"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -439,7 +384,7 @@ func TestVSphereAvailabilityZoneList(t *testing.T) {
 		`{"identifier":"z-1","name":"Zone A","cpu_categories":["standard-amd","performance-amd"],"disk_categories":["ENT1","STD6"]},`+
 		`{"identifier":"z-2","name":"cus1","cpu_categories":["performance-plus-amd"],"disk_categories":[]}]`)
 
-	stdout, _, err := run(t, "vsphere", "availability-zone", "list", "--location", zoneLocationID, "--token", "tok", "--api-base-url", srv.URL)
+	stdout, _, err := run(t, "vm", "availability-zone", "list", "--location", zoneLocationID, "--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Equal(t, "/api/vsphere/v1/provisioning/location.json/"+zoneLocationID+"/availability_zone", last.path)
 	// A user sees which CPU and disk categories each zone offers.
@@ -452,7 +397,7 @@ func TestVSphereAvailabilityZoneListJSONKeepsCategoryLists(t *testing.T) {
 	isolate(t)
 	srv, _ := server(t, http.StatusOK, `[{"identifier":"z-1","name":"Zone A","cpu_categories":["a","b"],"disk_categories":["c"]}]`)
 
-	stdout, _, err := run(t, "vsphere", "availability-zone", "list", "--location", zoneLocationID, "-o", "json", "--token", "tok", "--api-base-url", srv.URL)
+	stdout, _, err := run(t, "vm", "availability-zone", "list", "--location", zoneLocationID, "-o", "json", "--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	var zones []map[string]any
 	require.NoError(t, json.Unmarshal([]byte(stdout), &zones))
@@ -480,7 +425,7 @@ func TestVSphereAvailabilityZoneListResolvesLocationCode(t *testing.T) {
 	t.Cleanup(srv.Close)
 
 	// A user can name the location by its code, in any case.
-	_, _, err := run(t, "vsphere", "availability-zone", "list", "--location", "anx82", "--token", "tok", "--api-base-url", srv.URL)
+	_, _, err := run(t, "vm", "availability-zone", "list", "--location", "anx82", "--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Equal(t, "/api/vsphere/v1/provisioning/location.json/l-82/availability_zone", paths[len(paths)-1])
 }
@@ -497,7 +442,7 @@ func TestVSphereAvailabilityZoneListUnknownLocationCode(t *testing.T) {
 	t.Cleanup(srv.Close)
 
 	// A user naming a code no location carries gets not found, not someone else's zones.
-	_, _, err := run(t, "vsphere", "availability-zone", "list", "--location", "ANX82", "--token", "tok", "--api-base-url", srv.URL)
+	_, _, err := run(t, "vm", "availability-zone", "list", "--location", "ANX82", "--token", "tok", "--api-base-url", srv.URL)
 	require.Error(t, err)
 	require.Equal(t, errmap.ExitNotFound, errmap.ExitCode(err))
 	require.ErrorContains(t, err, `listing availability zones: `)
@@ -518,7 +463,7 @@ func TestVSphereAvailabilityZoneListValidation(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			isolate(t)
 			srv, last := server(t, http.StatusOK, `[]`)
-			_, _, err := run(t, append([]string{"vsphere", "availability-zone", "list", "--token", "tok", "--api-base-url", srv.URL}, tt.args...)...)
+			_, _, err := run(t, append([]string{"vm", "availability-zone", "list", "--token", "tok", "--api-base-url", srv.URL}, tt.args...)...)
 			require.ErrorContains(t, err, tt.want)
 			require.Equal(t, errmap.ExitUsage, errmap.ExitCode(err))
 			require.Empty(t, last.path)
@@ -530,7 +475,7 @@ func TestVSphereAvailabilityZoneListEmpty(t *testing.T) {
 	isolate(t)
 	srv, _ := server(t, http.StatusOK, `[]`)
 
-	_, stderr, err := run(t, "vsphere", "availability-zone", "list", "--location", zoneLocationID, "--token", "tok", "--api-base-url", srv.URL)
+	_, stderr, err := run(t, "vm", "availability-zone", "list", "--location", zoneLocationID, "--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Equal(t, "no availability zones found\n", stderr)
 }
