@@ -1,0 +1,25 @@
+name: Dependabot auto-merge
+
+on: pull_request
+
+permissions: {}
+
+jobs:
+  # Only the `auto-merge` group in dependabot.yml qualifies. The group name is part
+  # of the branch name, so dependabot.yml alone decides what merges without review.
+  # GitHub merges once the checks required on main have passed.
+  auto-merge:
+    if: >-
+      github.event.pull_request.user.login == 'dependabot[bot]' &&
+      startsWith(github.head_ref, 'dependabot/github_actions/auto-merge-')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      # GitHub refuses this when main has changed the same workflow file since the
+      # branch was last updated. Comment `@dependabot rebase` on the pull request then.
+      - run: gh pr merge --auto --squash "$PR_URL"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
