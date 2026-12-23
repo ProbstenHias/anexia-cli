@@ -2,16 +2,21 @@ package cli
 
 import (
 	"context"
+	"strings"
 
 	"github.com/spf13/cobra"
 	"go.anx.io/go-anxcloud/pkg/api/types"
 
 	"github.com/ProbstenHias/anexia-cli/internal/command"
+	"github.com/ProbstenHias/anexia-cli/internal/errmap"
 	"github.com/ProbstenHias/anexia-cli/internal/resource"
 )
 
 func newLBCommand(opts *globalOptions) *cobra.Command {
-	return resource.Group("lb", "Load balancing", newLBLoadBalancerCommand(opts))
+	return resource.Group("lb", "Load balancing",
+		newLBLoadBalancerCommand(opts), newLBBackendCommand(opts), newLBServerCommand(opts), newLBFrontendCommand(opts), newLBBindCommand(opts),
+		newLBACLCommand(opts), newLBRuleCommand(opts), newLBMapCommand(opts), newLBCertificateCommand(opts), newLBSwitchingRuleCommand(opts),
+		newLBClusterCommand(opts), newLBNodeCommand(opts), newLBClusterBalancerCommand(opts))
 }
 
 type lbObject[T any] interface {
@@ -25,6 +30,8 @@ type lbSpec[T any] struct {
 	identity     func(*T) command.Identity
 	identify     func(*T, string)
 	filter       func(context.Context, *cobra.Command, *T) error
+	parent       string
+	otherParent  string
 	columns      []resource.Column[T]
 }
 
@@ -46,6 +53,20 @@ func lbCRUD[T any, P lbObject[T]](opts *globalOptions, spec lbSpec[T], flags fun
 	}
 	get := func(ctx context.Context, cmd *cobra.Command, input string) (T, error) {
 		var item T
+		for _, parent := range []string{spec.parent, spec.otherParent} {
+			if cmd.Flags().Changed(parent) {
+				value, err := cmd.Flags().GetString(parent)
+				if err != nil {
+					return item, err
+				}
+				if strings.TrimSpace(value) == "" {
+					return item, errmap.Usagef("--%s must not be empty", parent)
+				}
+			}
+		}
+		if spec.otherParent != "" && cmd.Flags().Changed(spec.parent) && cmd.Flags().Changed(spec.otherParent) {
+			return item, errmap.Usagef("choose either --%s or --%s", spec.parent, spec.otherParent)
+		}
 		id, err := command.Resolve(ctx, spec.noun, input, func(ctx context.Context) ([]command.Identity, error) {
 			items, err := list(ctx, cmd, 0)
 			identities := make([]command.Identity, 0, len(items))
@@ -71,6 +92,9 @@ func lbCRUD[T any, P lbObject[T]](opts *globalOptions, spec lbSpec[T], flags fun
 	var createPayload, updatePayload lbPayload[T]
 	create := command.Create(opts, spec.noun, spec.columns, func(ctx context.Context, cmd *cobra.Command) (T, error) {
 		var item T
+		if err := lbValidateWait(cmd); err != nil {
+			return item, err
+		}
 		if err := createPayload(ctx, cmd, &item); err != nil {
 			return item, err
 		}
@@ -78,12 +102,18 @@ func lbCRUD[T any, P lbObject[T]](opts *globalOptions, spec lbSpec[T], flags fun
 		if err != nil {
 			return item, err
 		}
-		err = a.Create(ctx, P(&item))
+		if err := a.Create(ctx, P(&item)); err != nil {
+			return item, err
+		}
+		err = lbWait(opts, cmd, a, spec, P(&item), false)
 		return item, err
 	})
 	update := command.Update(opts, spec.noun, spec.columns, func(ctx context.Context, cmd *cobra.Command, input string) (T, error) {
 		item, err := get(ctx, cmd, input)
 		if err != nil {
+			return item, err
+		}
+		if err := lbValidateWait(cmd); err != nil {
 			return item, err
 		}
 		if err := updatePayload(ctx, cmd, &item); err != nil {
@@ -96,11 +126,17 @@ func lbCRUD[T any, P lbObject[T]](opts *globalOptions, spec lbSpec[T], flags fun
 		if _, err := command.PathID(spec.noun, spec.identity(&item).ID); err != nil {
 			return item, err
 		}
-		err = a.Update(ctx, P(&item))
+		if err := a.Update(ctx, P(&item)); err != nil {
+			return item, err
+		}
+		err = lbWait(opts, cmd, a, spec, P(&item), false)
 		return item, err
 	})
 	createPayload, updatePayload = flags(create, true), flags(update, false)
-	remove := command.Delete(opts, spec.noun, false, func(ctx context.Context, cmd *cobra.Command, input string) (command.Identity, error) {
+	identify := func(ctx context.Context, cmd *cobra.Command, input string) (command.Identity, error) {
+		if err := lbValidateWait(cmd); err != nil {
+			return command.Identity{}, err
+		}
 		item, err := get(ctx, cmd, input)
 		id := spec.identity(&item)
 		if err != nil {
@@ -108,15 +144,43 @@ func lbCRUD[T any, P lbObject[T]](opts *globalOptions, spec lbSpec[T], flags fun
 		}
 		_, err = command.PathID(spec.noun, id.ID)
 		return id, err
-	}, func(ctx context.Context, cmd *cobra.Command, id string) error {
+	}
+	destroy := func(ctx context.Context, cmd *cobra.Command, id string) error {
 		a, err := opts.API(cmd.Flags())
 		if err != nil {
 			return err
 		}
 		var item T
 		spec.identify(&item, id)
-		return a.Destroy(ctx, P(&item))
-	})
-	return resource.Noun(spec.noun, spec.plural, "Manage "+spec.plural,
-		command.List(opts, spec.plural, spec.columns, list), command.Get(opts, spec.noun, spec.columns, get), create, update, remove)
+		if err := a.Destroy(ctx, P(&item)); err != nil {
+			return err
+		}
+		return lbWait(opts, cmd, a, spec, P(&item), true)
+	}
+	remove := command.Delete(opts, spec.noun, true, identify, destroy)
+	start := remove.RunE
+	finish := command.Delete(opts, spec.noun, false, identify, destroy).RunE
+	remove.RunE = func(cmd *cobra.Command, args []string) error {
+		wait, err := cmd.Flags().GetBool("wait")
+		if err != nil {
+			return err
+		}
+		if wait {
+			return finish(cmd, args)
+		}
+		return start(cmd, args)
+	}
+	listing := command.List(opts, spec.plural, spec.columns, list)
+	reading := command.Get(opts, spec.noun, spec.columns, get)
+	for _, cmd := range []*cobra.Command{create, update, remove} {
+		command.WaitFlags(cmd)
+	}
+	for _, parent := range []string{spec.parent, spec.otherParent} {
+		if parent != "" {
+			for _, cmd := range []*cobra.Command{listing, reading, update, remove} {
+				cmd.Flags().String(parent, "", parent+" name or identifier")
+			}
+		}
+	}
+	return resource.Noun(spec.noun, spec.plural, "Manage "+spec.plural, listing, reading, create, update, remove)
 }
