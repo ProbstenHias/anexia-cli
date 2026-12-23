@@ -1,29 +1,20 @@
 package cli
 
 import (
+	"context"
 	"fmt"
+	"strings"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 	"go.anx.io/go-anxcloud/pkg/ipam/prefix"
 
-	"github.com/ProbstenHias/anexia-cli/internal/confirm"
+	"github.com/ProbstenHias/anexia-cli/internal/command"
 	"github.com/ProbstenHias/anexia-cli/internal/errmap"
 	"github.com/ProbstenHias/anexia-cli/internal/output"
 	"github.com/ProbstenHias/anexia-cli/internal/resource"
 )
 
-// newNetworkPrefixCommand builds "network prefix". Prefixes have no object in
-// go-anxcloud's generic pkg/apis tree, so these commands drive the legacy
-// go-anxcloud Client supplies status handling that the prefix client lacks.
-
-// ipam/prefix client directly, sharing the paging and rendering helpers so the
-// result is indistinguishable from a Spec-driven noun.
-//
-// The write verbs drive the same legacy client. Its Create struct is the
-// contract for what the Engine accepts, so the create flags mirror it field for
-// field and nothing else is sent. Update offers --description only; see
-// newNetworkPrefixUpdateCommand for why its Name field is left out.
 func newNetworkPrefixCommand(opts *globalOptions) *cobra.Command {
 	return resource.Noun("prefix", "prefixes", "Work with Anexia IP prefixes",
 		newNetworkPrefixListCommand(opts),
@@ -53,104 +44,73 @@ func renderPrefixSummary(w *output.Writer, s prefix.Summary) error {
 }
 
 func newNetworkPrefixListCommand(opts *globalOptions) *cobra.Command {
-	var (
-		page   int
-		limit  int
-		all    bool
-		search string
-	)
-
-	cmd := &cobra.Command{
-		Use:   "list",
-		Short: "List prefixes",
-		Args:  cobra.NoArgs,
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			if err := resource.ValidatePaging(page, limit, all); err != nil {
-				return err
-			}
-
-			w, err := opts.Writer(cmd.OutOrStdout())
-			if err != nil {
-				return err
-			}
-
-			c, err := opts.Client(cmd.Flags())
-			if err != nil {
-				return err
-			}
-
-			ctx, cancel := opts.Context(cmd.Context())
-			defer cancel()
-
-			// Unlike the tags client, this one query-escapes its search
-			// term itself, so escaping here would encode the percent
-			// signs and search for the escaping rather than the value.
-			a := prefix.NewAPI(c)
-
-			found, err := resource.FetchPages(cmd.ErrOrStderr(), "prefixes", page, limit, all, func(p int) ([]prefix.Summary, error) {
-				return a.List(ctx, p, limit, search)
-			})
-			if err != nil {
-				return opts.Fail(fmt.Errorf("listing prefixes: %w", err))
-			}
-
-			return resource.RenderList(cmd, w, "prefixes", found, prefixColumns, prefixRow)
-		},
-	}
-
-	flags := cmd.Flags()
-	resource.RegisterPagingFlags(flags, &page, &limit, &all, "prefixes")
-	flags.StringVar(&search, "search", "", "only list prefixes matching this term")
-
+	var search string
+	cmd := command.List(opts, "prefixes", prefixSummaryColumns(), func(ctx context.Context, cmd *cobra.Command, limit int) ([]prefix.Summary, error) {
+		if cmd.Flags().Changed("search") && strings.TrimSpace(search) == "" {
+			return nil, errmap.Usagef("--search must not be empty")
+		}
+		c, err := opts.Client(cmd.Flags())
+		if err != nil {
+			return nil, err
+		}
+		return listPrefixes(ctx, cmd, prefix.NewAPI(c), limit, search)
+	})
+	cmd.Flags().StringVar(&search, "search", "", "filter prefixes by search term")
 	return cmd
 }
 
-func newNetworkPrefixGetCommand(opts *globalOptions) *cobra.Command {
-	return &cobra.Command{
-		Use:   "get <id>",
-		Short: "Show one prefix",
-		Args:  cobra.ExactArgs(1),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			if err := resource.ValidateIdentifier("prefix", args[0]); err != nil {
-				return err
-			}
-
-			w, err := opts.Writer(cmd.OutOrStdout())
-			if err != nil {
-				return err
-			}
-
-			c, err := opts.Client(cmd.Flags())
-			if err != nil {
-				return err
-			}
-
-			ctx, cancel := opts.Context(cmd.Context())
-			defer cancel()
-
-			info, err := prefix.NewAPI(c).Get(ctx, pathValue(args[0]))
-			if err != nil {
-				return opts.Fail(fmt.Errorf("reading prefix %q: %w", args[0], err))
-			}
-
-			if w.Format().Structured() {
-				return w.Object(info)
-			}
-
-			// Four columns, per the column budget in docs/cli-design.md.
-			// The netmask is already the tail of the name the Engine
-			// sends, and the location is one "-o json" away.
-			return w.Table(
-				[]string{"identifier", "name", "version", "status"},
-				[][]string{{
-					info.ID,
-					info.Name,
-					versionValue(info.IPVersion),
-					info.Status,
-				}},
-			)
-		},
+func prefixSummaryColumns() []resource.Column[prefix.Summary] {
+	return []resource.Column[prefix.Summary]{
+		{Name: "name", Value: func(p *prefix.Summary) string { return p.Name }},
+		{Name: "identifier", Value: func(p *prefix.Summary) string { return p.ID }},
+		{Name: "description", Value: func(p *prefix.Summary) string { return p.CustomerDescription }},
 	}
+}
+
+func listPrefixes(ctx context.Context, cmd *cobra.Command, api prefix.API, limit int, search string) ([]prefix.Summary, error) {
+	return command.Walk(ctx, cmd.ErrOrStderr(), limit, func(ctx context.Context, page, size int) ([]prefix.Summary, error) {
+		return api.List(ctx, page, size, search)
+	})
+}
+
+func prefixPath(ctx context.Context, cmd *cobra.Command, api prefix.API, input string) (string, error) {
+	id, err := command.Resolve(ctx, "prefix", input, func(ctx context.Context) ([]command.Identity, error) {
+		items, err := listPrefixes(ctx, cmd, api, 0, input)
+		ids := make([]command.Identity, 0, len(items))
+		for _, p := range items {
+			ids = append(ids, command.Identity{ID: p.ID, Name: p.Name})
+		}
+		return ids, err
+	})
+	if err != nil {
+		return "", err
+	}
+	return command.PathID("prefix", id)
+}
+
+func getPrefix(ctx context.Context, cmd *cobra.Command, opts *globalOptions, input string) (prefix.Info, error) {
+	c, err := opts.Client(cmd.Flags())
+	if err != nil {
+		return prefix.Info{}, err
+	}
+	api := prefix.NewAPI(c)
+	path, err := prefixPath(ctx, cmd, api, input)
+	if err != nil {
+		return prefix.Info{}, err
+	}
+	return api.Get(ctx, path)
+}
+
+func newNetworkPrefixGetCommand(opts *globalOptions) *cobra.Command {
+	columns := []resource.Column[prefix.Info]{
+		{Name: "name", Value: func(p *prefix.Info) string { return p.Name }},
+		{Name: "identifier", Value: func(p *prefix.Info) string { return p.ID }},
+		{Name: "version", Value: func(p *prefix.Info) string { return versionValue(p.IPVersion) }},
+		{Name: "status", Value: func(p *prefix.Info) string { return p.Status }},
+	}
+	return command.Get(opts, "prefix", columns, func(ctx context.Context, cmd *cobra.Command, input string) (prefix.Info, error) {
+		return getPrefix(ctx, cmd, opts, input)
+	})
 }
 
 // prefixCreateFlags holds what "prefix create" collects. The Engine takes the
@@ -367,36 +327,18 @@ func newNetworkPrefixUpdateCommand(opts *globalOptions) *cobra.Command {
 }
 
 func newNetworkPrefixDeleteCommand(opts *globalOptions) *cobra.Command {
-	return &cobra.Command{
-		Use:     "delete <id>",
-		Aliases: []string{"destroy"},
-		Short:   "Delete a prefix",
-		Args:    cobra.ExactArgs(1),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			if err := resource.ValidateIdentifier("prefix", args[0]); err != nil {
-				return err
-			}
-
-			question := fmt.Sprintf("delete prefix %q", args[0])
-			if err := confirm.Prompt(cmd.InOrStdin(), cmd.ErrOrStderr(), question, opts.AssumeYes()); err != nil {
-				return err
-			}
-
-			c, err := opts.Client(cmd.Flags())
-			if err != nil {
-				return err
-			}
-
-			ctx, cancel := opts.Context(cmd.Context())
-			defer cancel()
-
-			if err := prefix.NewAPI(c).Delete(ctx, pathValue(args[0])); err != nil {
-				return opts.Fail(fmt.Errorf("deleting prefix %q: %w", args[0], err))
-			}
-
-			_, err = fmt.Fprintf(cmd.ErrOrStderr(), "deleted prefix %s\n", args[0])
-
+	return command.Delete(opts, "prefix", false, func(ctx context.Context, cmd *cobra.Command, input string) (command.Identity, error) {
+		info, err := getPrefix(ctx, cmd, opts, input)
+		return command.Identity{ID: info.ID, Name: info.Name}, err
+	}, func(ctx context.Context, cmd *cobra.Command, id string) error {
+		path, err := command.PathID("prefix", id)
+		if err != nil {
 			return err
-		},
-	}
+		}
+		c, err := opts.Client(cmd.Flags())
+		if err != nil {
+			return err
+		}
+		return prefix.NewAPI(c).Delete(ctx, path)
+	})
 }

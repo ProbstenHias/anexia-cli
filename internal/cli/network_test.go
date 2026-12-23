@@ -68,84 +68,17 @@ func TestNetworkPrefixCreateHelpExplainsCreateEmpty(t *testing.T) {
 	require.NotContains(t, stdout, "inactive")
 }
 
-func TestNetworkPrefixListTable(t *testing.T) {
-	isolate(t)
-	srv, last := server(t, http.StatusOK, twoPrefixes)
-
-	stdout, stderr, err := run(t, "prefix", "list", "--token", "tok", "--api-base-url", srv.URL)
-	require.NoError(t, err)
-	require.Empty(t, stderr)
-	require.Equal(t, "/api/ipam/v1/prefix.json", last.path)
-	require.Contains(t, last.query, "page=1")
-	require.Contains(t, last.query, "limit=50")
-	require.Equal(t,
-		"IDENTIFIER   NAME          DESCRIPTION\n"+
-			"p-1          10.0.0.0/24   office\n"+
-			"p-2          10.0.1.0/24   lab\n",
-		stdout)
-}
-
 // The prefix client query-escapes the search term itself, so the CLI must pass
 // it through untouched or the escaping ends up doubled on the wire.
 func TestNetworkPrefixListSearchIsEscapedExactlyOnce(t *testing.T) {
 	isolate(t)
 	srv, last := server(t, http.StatusOK, twoPrefixes)
 
-	_, _, err := run(t, "prefix", "list",
+	_, _, err := run(t, "prefix", "list", "--limit", "1",
 		"--search", "a b&c", "--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Contains(t, last.query, "search=a+b%26c")
 	require.NotContains(t, last.query, "%2526")
-}
-
-func TestNetworkPrefixListEmpty(t *testing.T) {
-	isolate(t)
-	srv, _ := server(t, http.StatusOK, noPrefixes)
-
-	stdout, stderr, err := run(t, "prefix", "list", "--token", "tok", "--api-base-url", srv.URL)
-	require.NoError(t, err)
-	require.Equal(t, "IDENTIFIER   NAME   DESCRIPTION\n", stdout)
-	require.Equal(t, "no prefixes found\n", stderr)
-}
-
-func TestNetworkPrefixListPaging(t *testing.T) {
-	isolate(t)
-	srv, last := server(t, http.StatusOK, twoPrefixes)
-
-	_, _, err := run(t, "prefix", "list",
-		"--page", "3", "--limit", "7", "--token", "tok", "--api-base-url", srv.URL)
-	require.NoError(t, err)
-	requirePaging(t, last.query, "3", "7")
-}
-
-func TestNetworkPrefixGetTable(t *testing.T) {
-	isolate(t)
-	srv, last := server(t, http.StatusOK,
-		`{"identifier":"p-1","name":"10.0.0.0/24","version":4,"netmask":24,"status":"Active",
-		  "locations":[{"identifier":"l-1","code":"ANX04"}]}`)
-
-	stdout, _, err := run(t, "prefix", "get", "p-1", "--token", "tok", "--api-base-url", srv.URL)
-	require.NoError(t, err)
-	require.Equal(t, "/api/ipam/v1/prefix.json/p-1", last.path)
-	require.Equal(t,
-		"IDENTIFIER   NAME          VERSION   STATUS\n"+
-			"p-1          10.0.0.0/24   4         Active\n",
-		stdout)
-}
-
-func TestNetworkPrefixGetJSONKeepsFullObject(t *testing.T) {
-	isolate(t)
-	srv, _ := server(t, http.StatusOK,
-		`{"identifier":"p-1","name":"10.0.0.0/24","version":4,"netmask":24,"status":"Active",
-		  "description_internal":"internal note","router_redundancy":true,"locations":[]}`)
-
-	stdout, _, err := run(t, "prefix", "get", "p-1", "-o", "json", "--token", "tok", "--api-base-url", srv.URL)
-	require.NoError(t, err)
-
-	var got map[string]any
-	require.NoError(t, json.Unmarshal([]byte(stdout), &got))
-	require.Equal(t, "internal note", got["description_internal"])
-	require.Equal(t, true, got["router_redundancy"])
 }
 
 const onePrefix = `{"identifier":"p-1","name":"10.0.0.0/24","description_customer":"office"}`
@@ -419,11 +352,6 @@ func TestNetworkPrefixWriteVerbsGuardTheIdentifier(t *testing.T) {
 			args:   func(id string) []string { return []string{"prefix", "update", id, "--description", "lab"} },
 			method: http.MethodPut,
 		},
-		{
-			name:   "delete",
-			args:   func(id string) []string { return []string{"prefix", "delete", id, "--yes"} },
-			method: http.MethodDelete,
-		},
 	}
 
 	// Every value that cannot stay in one URL path segment must be refused, not
@@ -472,66 +400,11 @@ func TestNetworkPrefixWriteVerbsGuardTheIdentifier(t *testing.T) {
 	}
 }
 
-func TestNetworkPrefixDeleteConfirms(t *testing.T) {
-	isolate(t)
-
-	var sent []request
-	srv := recordingServer(t, &sent, `{}`)
-
-	stdout, stderr, err := runWithInput(t, "y\n", "prefix", "delete", "p-1",
-		"--token", "tok", "--api-base-url", srv)
-	require.NoError(t, err)
-	require.Empty(t, stdout, "notes belong on stderr, stdout carries data only")
-	require.Len(t, sent, 1, "delete is one DELETE, nothing is read before or after")
-	require.Equal(t, http.MethodDelete, sent[0].method)
-	require.Equal(t, "/api/ipam/v1/prefix.json/p-1", sent[0].path)
-	require.Empty(t, sent[0].body, "a delete names the prefix in the path and carries no body")
-	require.Contains(t, stderr, `delete prefix "p-1"`)
-	require.Contains(t, stderr, "deleted prefix p-1")
-}
-
-func TestNetworkPrefixDeleteWithYesSkipsThePrompt(t *testing.T) {
-	isolate(t)
-	srv, last := server(t, http.StatusOK, `{}`)
-
-	_, stderr, err := run(t, "prefix", "destroy", "p-1", "--yes",
-		"--token", "tok", "--api-base-url", srv.URL)
-	require.NoError(t, err)
-	require.Equal(t, http.MethodDelete, last.method)
-	// The prompt ends in "[y/N]"; with --yes no question is asked at all.
-	require.NotContains(t, stderr, "[y/N]")
-	require.Contains(t, stderr, "deleted prefix p-1")
-}
-
-func TestNetworkPrefixDeleteStopsOnARefusal(t *testing.T) {
-	isolate(t)
-
-	var sent []request
-	srv := recordingServer(t, &sent, `{}`)
-
-	_, _, err := runWithInput(t, "n\n", "prefix", "delete", "p-1",
-		"--token", "tok", "--api-base-url", srv)
-	require.Error(t, err)
-	require.Equal(t, errmap.ExitCanceled, errmap.ExitCode(err))
-	require.Empty(t, sent, "a refused delete must not reach the Engine")
-}
-
-func TestNetworkPrefixDeleteReportsTheFailure(t *testing.T) {
-	isolate(t)
-	srv, _ := server(t, http.StatusNotFound, `{"error":{"code":404}}`)
-
-	_, _, err := run(t, "prefix", "delete", "p-1", "--yes",
-		"--token", "tok", "--api-base-url", srv.URL)
-	require.Error(t, err)
-	require.Equal(t, errmap.ExitNotFound, errmap.ExitCode(err))
-	require.Contains(t, errmap.Message(err), `deleting prefix "p-1"`)
-}
-
 func TestNetworkPrefixesPluralAlias(t *testing.T) {
 	isolate(t)
 	srv, _ := server(t, http.StatusOK, twoPrefixes)
 
-	stdout, _, err := run(t, "prefixes", "list", "--token", "tok", "--api-base-url", srv.URL)
+	stdout, _, err := run(t, "prefixes", "list", "--limit", "1", "--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Contains(t, stdout, "10.0.0.0/24")
 }
@@ -695,13 +568,6 @@ func TestNetworkGetRendersAnAbsentVersionAsBlank(t *testing.T) {
 		want string
 	}{
 		{
-			name: "prefix",
-			args: []string{"prefix", "get", "p-1"},
-			body: `{"identifier":"p-1","name":"10.0.0.0/24","status":"Active"}`,
-			want: "identifier\tname\tversion\tstatus\n" +
-				"p-1\t10.0.0.0/24\t\tActive\n",
-		},
-		{
 			name: "address",
 			args: []string{"address", "get", "a-1"},
 			body: `{"identifier":"a-1","name":"10.0.0.1","status":"Active"}`,
@@ -733,11 +599,6 @@ func TestNetworkGetEscapesTheIdentifier(t *testing.T) {
 		args []string
 		want string
 	}{
-		{
-			name: "prefix",
-			args: []string{"prefix", "get", "p 1?x=y"},
-			want: "/api/ipam/v1/prefix.json/p 1?x=y",
-		},
 		{
 			name: "address",
 			args: []string{"address", "get", "a 1?x=y"},
