@@ -13,8 +13,23 @@ import (
 )
 
 func newStorageCommand(opts *globalOptions) *cobra.Command {
-	group := &cobra.Command{Use: "storage", Short: "Object storage (beta)"}
+	group := resource.Group("storage", "Object storage (beta)")
 	group.AddCommand(
+		newStorageBucket(opts),
+		newStorageTenant(opts),
+		newStorageUser(opts),
+		newStorageKey(opts),
+		newStorageInterface(opts),
+		storageRead(opts, "endpoint", "endpoints", func(id string) *storage.Endpoint { return &storage.Endpoint{Identifier: id} },
+			func(e *storage.Endpoint) command.Identity {
+				e.EndpointPassword = ""
+				name := e.Name
+				if name == "" {
+					name = e.URL
+				}
+				return command.Identity{ID: e.Identifier, Name: name, Code: e.URL}
+			}),
+
 		storageRead(opts, "region", "regions", func(id string) *storage.Region { return &storage.Region{Identifier: id} },
 			func(r *storage.Region) command.Identity { return command.Identity{ID: r.Identifier, Name: r.Name} }),
 		storageRead(opts, "backend", "backends", func(id string) *storage.S3Backend { return &storage.S3Backend{Identifier: id} },
@@ -64,7 +79,7 @@ func storageRead[T any, P storageObject[T]](opts *globalOptions, noun, plural st
 		if err != nil {
 			return zero, err
 		}
-		id, err := storageResolve(ctx, cmd, a, noun, input, object(""), identity)
+		id, err := storageID(ctx, cmd, a, noun, input, object(""), identity)
 		if err != nil {
 			return zero, err
 		}
