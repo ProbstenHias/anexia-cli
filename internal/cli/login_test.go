@@ -59,7 +59,7 @@ func TestLogin(t *testing.T) {
 				args = append(args, "--api-base-url", srv.URL)
 			}
 			if tt.flagToken {
-				args = append(args, "--token", token)
+				args = append(args, "--token", token+"\r\n")
 				input = "ignored-stdin-token"
 			}
 			if tt.existing {

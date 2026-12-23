@@ -67,7 +67,8 @@ func loginToken(cmd *cobra.Command) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		if strings.TrimSpace(token) == "" {
+		token = strings.TrimSpace(token)
+		if token == "" {
 			return "", errmap.Usagef("--token must not be empty")
 		}
 		return token, nil

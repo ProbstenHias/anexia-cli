@@ -97,7 +97,12 @@ func getLocation(ctx context.Context, cmd *cobra.Command, sdk *anxsdk.Client, in
 	}
 	for _, l := range items {
 		if strings.EqualFold(l.Identifier, id) {
-			return enrichLocation(ctx, cmd, sdk, &l)
+			details, err := enrichLocation(ctx, cmd, sdk, &l)
+			// Tokens without vSphere access can still read the core location.
+			if code := errmap.ExitCode(err); code == errmap.ExitAuth || code == errmap.ExitUsage {
+				_, err = fmt.Fprintln(cmd.ErrOrStderr(), "warning: could not read the vSphere data of this location; availability zones and disk types may be missing")
+			}
+			return details, err
 		}
 	}
 	return locationDetails{}, api.ErrNotFound

@@ -68,7 +68,7 @@ func SDKPage[T any](fetch paging.PageFetcher[T]) Page[T] {
 func LegacyPage[T any](a api.API, filter types.FilterObject) Page[T] {
 	return func(ctx context.Context, page, limit int) ([]T, error) {
 		if hook, ok := filter.(types.PaginationSupportHook); ok && page > 1 {
-			paged, err := hook.HasPagination(ctx)
+			paged, err := hook.HasPagination(types.ContextWithOperation(ctx, types.OperationList))
 			if err != nil || !paged {
 				return nil, err
 			}

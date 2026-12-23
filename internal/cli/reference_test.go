@@ -82,6 +82,27 @@ func TestReferenceLocationGet(t *testing.T) {
 	}
 }
 
+func TestLocationGetWithoutVSphereAccess(t *testing.T) {
+	isolate(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Path != "/api/core/v1/location.json" {
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		items := `[]`
+		if r.URL.Query().Get("page") == "1" {
+			items = `[{"identifier":"core-id","code":"ANX04","name":"Vienna"}]`
+		}
+		_, _ = fmt.Fprintf(w, `{"data":{"data":%s}}`, items)
+	}))
+	defer srv.Close()
+	out, stderr, err := run(t, "location", "get", "ANX04", "--api-base-url", srv.URL, "--token", "test-token")
+	require.NoError(t, err)
+	require.Contains(t, out, "core-id")
+	require.Contains(t, stderr, "warning: could not read the vSphere data")
+}
+
 func TestReferenceVLANPatch(t *testing.T) {
 	isolate(t)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

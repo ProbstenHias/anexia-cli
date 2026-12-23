@@ -186,6 +186,25 @@ func TestWait(t *testing.T) {
 	require.Equal(t, 2*time.Minute, *timeout)
 }
 
+func TestPollDeadlineDuringRequest(t *testing.T) {
+	t.Parallel()
+	srv := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { <-r.Context().Done() }))
+	defer srv.Close()
+	err := command.Poll(t.Context(), io.Discard, "VLAN", 50*time.Millisecond, time.Hour, func(ctx context.Context) (bool, error) {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL, http.NoBody)
+		if err != nil {
+			return false, err
+		}
+		res, err := srv.Client().Do(req)
+		if err != nil {
+			return false, err
+		}
+		return true, res.Body.Close()
+	})
+	require.ErrorContains(t, err, "raise --wait-timeout")
+	require.Equal(t, errmap.ExitTimeout, errmap.ExitCode(err))
+}
+
 func TestPollKeepsCheckResultAtDeadline(t *testing.T) {
 	t.Parallel()
 	checkErr := errors.New("check failed")
