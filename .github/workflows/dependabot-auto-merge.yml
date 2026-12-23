@@ -5,13 +5,14 @@ on: pull_request
 permissions: {}
 
 jobs:
-  # Only the `auto-merge` group in dependabot.yml qualifies. The group name is part
+  # Only the `auto-merge` groups in dependabot.yml qualify. The group name is part
   # of the branch name, so dependabot.yml alone decides what merges without review.
   # GitHub merges once the checks required on main have passed.
   auto-merge:
     if: >-
       github.event.pull_request.user.login == 'dependabot[bot]' &&
-      startsWith(github.head_ref, 'dependabot/github_actions/auto-merge-')
+      (startsWith(github.head_ref, 'dependabot/github_actions/auto-merge-') ||
+      startsWith(github.head_ref, 'dependabot/go_modules/auto-merge-'))
     runs-on: ubuntu-latest
     permissions:
       contents: write
