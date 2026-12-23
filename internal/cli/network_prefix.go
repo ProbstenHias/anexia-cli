@@ -15,6 +15,8 @@ import (
 
 // newNetworkPrefixCommand builds "network prefix". Prefixes have no object in
 // go-anxcloud's generic pkg/apis tree, so these commands drive the legacy
+// go-anxcloud Client supplies status handling that the prefix client lacks.
+
 // ipam/prefix client directly, sharing the paging and rendering helpers so the
 // result is indistinguishable from a Spec-driven noun.
 //
