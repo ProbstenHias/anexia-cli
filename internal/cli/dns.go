@@ -88,10 +88,10 @@ func newDNSZoneCommand(opts *globalOptions) *cobra.Command {
 		return z, err
 	}
 	update := command.Update(opts, "zone", columns, func(ctx context.Context, cmd *cobra.Command, name string) (clouddnsv1.Zone, error) {
-		var z clouddnsv1.Zone
-		if err := updatePayload(&z); err != nil {
-			return z, err
+		if err := updatePayload(&clouddnsv1.Zone{}); err != nil {
+			return clouddnsv1.Zone{}, err
 		}
+		var z clouddnsv1.Zone
 		a, err := zoneAPI(opts, cmd, name)
 		if err != nil {
 			return z, err

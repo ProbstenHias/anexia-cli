@@ -2,6 +2,7 @@ package cli_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -258,6 +259,73 @@ func TestDNSZoneUpdateWithNothingChangedIsRejected(t *testing.T) {
 	}
 }
 
+func TestDNSZoneUpdateReplacesNotifyAllowedIPs(t *testing.T) {
+	isolate(t)
+	var sent []request
+	srv := recordingServer(t, &sent, `{"name":"example.com","notify_allowed_ips":["192.0.2.1"]}`, oneZone)
+	_, _, err := run(t, "dns", "zone", "update", "example.com", "--notify-allowed-ip", "192.0.2.2", "--token", "tok", "--api-base-url", srv)
+	require.NoError(t, err)
+	require.Len(t, sent, 2)
+	require.Contains(t, sent[1].body, `"notify_allowed_ips":["192.0.2.2"]`)
+}
+
+func TestDNSRecordRejectsBlankInputBeforeRequest(t *testing.T) {
+	isolate(t)
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"get", "example.com", " ", "A"}, `use "@"`},
+		{[]string{"delete", "example.com", "", "A", "--yes"}, `use "@"`},
+		{[]string{"update", "example.com", "", "A", "--ttl", "300"}, `use "@"`},
+		{[]string{"create", "example.com", "", "A", "192.0.2.1"}, `use "@"`},
+		{[]string{"update", "example.com", "rec-1", "--name", " "}, `use "@"`},
+		{[]string{"update", "example.com", "rec-1", "--type", " "}, `--type cannot be blank`},
+		{[]string{"update", "example.com", "rec-1", "--rdata", ""}, `--rdata cannot be blank`},
+	} {
+		t.Run(fmt.Sprint(tc.args), func(t *testing.T) {
+			var sent []request
+			srv := recordingServer(t, &sent, `[{"identifier":"rec-1","name":"@","type":"A","rdata":"192.0.2.1","ttl":3600}]`)
+			args := append([]string{"dns", "record"}, tc.args...)
+			_, _, err := run(t, append(args, "--token", "tok", "--api-base-url", srv)...)
+			require.ErrorContains(t, err, tc.want)
+			require.Equal(t, errmap.ExitUsage, errmap.ExitCode(err))
+			require.Empty(t, sent)
+		})
+	}
+}
+
+func TestDNSRecordUpdateNormalizesEngineApex(t *testing.T) {
+	isolate(t)
+	var sent []request
+	srv := recordingServer(t, &sent, `[{"identifier":"rec-1","name":"","type":"A","rdata":"192.0.2.1","ttl":3600}]`, `{}`)
+	_, _, err := run(t, "dns", "record", "update", "example.com", "@", "A", "--ttl", "300", "--token", "tok", "--api-base-url", srv)
+	require.Len(t, sent, 2)
+	require.Contains(t, sent[1].body, `"name":"@"`)
+	require.Error(t, err) // No revision was returned by the fixture.
+}
+
+func TestDNSRecordAmbiguityShowsIDsAndData(t *testing.T) {
+	isolate(t)
+	srv, _ := server(t, http.StatusOK, `[{"identifier":"rec-1","name":"www","type":"A","rdata":"192.0.2.1"},{"identifier":"rec-2","name":"www","type":"A","rdata":"192.0.2.2","region":"EU"}]`)
+	_, _, err := run(t, "dns", "record", "get", "example.com", "www", "A", "--token", "tok", "--api-base-url", srv.URL)
+	require.ErrorContains(t, err, `rec-1 ("192.0.2.1")`)
+	require.ErrorContains(t, err, `rec-2 ("192.0.2.2", region "EU")`)
+	require.Equal(t, errmap.ExitUsage, errmap.ExitCode(err))
+}
+
+func TestDNSRecordGetRendersEngineApex(t *testing.T) {
+	isolate(t)
+	srv, _ := server(t, http.StatusOK, `[{"identifier":"rec-1","name":"","type":"A","rdata":"192.0.2.1"}]`)
+	for _, tc := range []struct{ format, want string }{{"table", "@"}, {"json", `"name": ""`}, {"yaml", `name: ""`}} {
+		t.Run(tc.format, func(t *testing.T) {
+			stdout, _, err := run(t, "dns", "record", "get", "example.com", "@", "A", "-o", tc.format, "--token", "tok", "--api-base-url", srv.URL)
+			require.NoError(t, err)
+			require.Contains(t, stdout, tc.want)
+		})
+	}
+}
+
 func TestDNSZoneDeleteConfirms(t *testing.T) {
 	isolate(t)
 	srv, last := server(t, http.StatusOK, oneZone)
@@ -485,6 +553,7 @@ func TestDNSRecordCreateRequiresItsPayload(t *testing.T) {
 		{name: "missing argument", args: []string{"www", "A"}, want: "specify a zone, name, type and data"},
 		{name: "no type", args: []string{"www", "", "10.0.0.1"}, want: "record type cannot be empty"},
 		{name: "no rdata", args: []string{"www", "A", ""}, want: "record data cannot be empty"},
+		{name: "blank rdata", args: []string{"www", "A", " "}, want: "record data cannot be empty"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			args := append([]string{"dns", "record", "create", "example.com"}, tc.args...)
@@ -608,7 +677,7 @@ func TestDNSRecordUpdateWithNothingChangedIsRejected(t *testing.T) {
 func TestDNSRecordDeleteConfirms(t *testing.T) {
 	isolate(t)
 	var sent []request
-	srv := recordingServer(t, &sent, twoRecords, `{"identifier":"rec-1","name":"www"}`)
+	srv := recordingServer(t, &sent, `[{"identifier":"rec-1","name":"www","type":"A","rdata":"10.0.0.1","region":"EU"}]`, `{"identifier":"rec-1","name":"www"}`)
 
 	_, stderr, err := runWithInput(t, "y\n", "dns", "record", "delete", "example.com", "www", "A",
 		"--token", "tok", "--api-base-url", srv)
@@ -617,6 +686,8 @@ func TestDNSRecordDeleteConfirms(t *testing.T) {
 	require.Equal(t, http.MethodDelete, sent[1].method)
 	require.Equal(t, "/api/clouddns/v1/zone.json/example.com/records/rec-1", sent[1].path)
 	require.Contains(t, stderr, `deleted record "www" (rec-1)`)
+	require.Contains(t, stderr, `A "10.0.0.1"`)
+	require.Contains(t, stderr, `region "EU"`)
 }
 
 func TestDNSZoneImportSendsTheFile(t *testing.T) {
