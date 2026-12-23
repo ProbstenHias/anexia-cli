@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"net/netip"
 	"net/url"
 	"strconv"
@@ -189,10 +190,13 @@ func readAddress(ctx context.Context, cmd *cobra.Command, opts *globalOptions, i
 	return api.Get(ctx, path)
 }
 
-func addressGet(opts *globalOptions) *cobra.Command {
+func addressDetailsColumns() []resource.Column[ipam.AddressGetResponse] {
 	columns := vlanColumns(func(a *ipam.AddressGetResponse) string { return a.Name }, func(a *ipam.AddressGetResponse) string { return a.Identifier }, func(a *ipam.AddressGetResponse) string { return a.DescriptionCustomer })
-	columns = append(columns, resource.Column[ipam.AddressGetResponse]{Name: "status", Value: func(a *ipam.AddressGetResponse) string { return a.Status }})
-	return command.Get(opts, "address", columns, func(ctx context.Context, cmd *cobra.Command, input string) (ipam.AddressGetResponse, error) {
+	return append(columns, resource.Column[ipam.AddressGetResponse]{Name: "status", Value: func(a *ipam.AddressGetResponse) string { return a.Status }})
+}
+
+func addressGet(opts *globalOptions) *cobra.Command {
+	return command.Get(opts, "address", addressDetailsColumns(), func(ctx context.Context, cmd *cobra.Command, input string) (ipam.AddressGetResponse, error) {
 		return readAddress(ctx, cmd, opts, input)
 	})
 }
@@ -219,59 +223,59 @@ func addressCreate(opts *globalOptions) *cobra.Command {
 	var role string
 	var wait *bool
 	var timeout *time.Duration
-	columns := vlanColumns(func(a *ipam.AddressCreateResponse) string { return a.Name }, func(a *ipam.AddressCreateResponse) string { return a.Identifier }, func(a *ipam.AddressCreateResponse) string {
-		if a.DescriptionCustomer == nil {
-			return ""
-		}
-		return *a.DescriptionCustomer
-	})
-	cmd := command.Create(opts, "address", columns, func(ctx context.Context, cmd *cobra.Command) (ipam.AddressCreateResponse, error) {
+	cmd := command.Create(opts, "address", networkCreateColumns(), func(ctx context.Context, cmd *cobra.Command) (networkCreateResult, error) {
 		body := request
 		if err := addressNonempty(cmd, "prefix"); err != nil {
-			return ipam.AddressCreateResponse{}, err
+			return networkCreateResult{}, err
 		}
 		if ip, err := netip.ParseAddr(body.Name); err != nil || ip.Zone() != "" {
-			return ipam.AddressCreateResponse{}, errmap.Usagef("--address must be an IP address")
+			return networkCreateResult{}, errmap.Usagef("--address must be an IP address")
 		}
 		if *timeout <= 0 {
-			return ipam.AddressCreateResponse{}, errmap.Usagef("--wait-timeout must be greater than zero")
+			return networkCreateResult{}, errmap.Usagef("--wait-timeout must be greater than zero")
 		}
 		var err error
 		body.Role, err = parseAddressRole(role)
 		if err != nil {
-			return ipam.AddressCreateResponse{}, err
+			return networkCreateResult{}, err
 		}
 		sdk, err := opts.SDK(cmd.Flags())
 		if err != nil {
-			return ipam.AddressCreateResponse{}, err
+			return networkCreateResult{}, err
 		}
 		_, _, body.Prefix, err = addressReferences(ctx, cmd, opts, sdk, "", "", body.Prefix)
 		if err != nil {
-			return ipam.AddressCreateResponse{}, err
+			return networkCreateResult{}, err
 		}
 		api := sdk.V1().Ipam().Addresses()
 		created, err := api.Create(ctx, body)
 		if err != nil {
-			return ipam.AddressCreateResponse{}, err
+			return networkCreateResult{}, err
 		}
 		if !*wait {
 			_, err = fmt.Fprintf(cmd.ErrOrStderr(), "started creation of address %s\n", created.Identifier)
-			return created, err
+			var description string
+			if created.DescriptionCustomer != nil {
+				description = *created.DescriptionCustomer
+			}
+			return networkCreateResult{object: created, name: created.Name, id: created.Identifier, description: description}, err
 		}
 		path, err := command.PathID("address", created.Identifier)
 		if err != nil {
-			return created, &networkCreateWaitError{noun: "address", id: created.Identifier, cause: err}
+			return networkCreateResult{}, &networkCreateWaitError{noun: "address", id: created.Identifier, cause: err}
 		}
+		var a ipam.AddressGetResponse
 		err = command.Poll(cmd.Context(), cmd.ErrOrStderr(), "address "+created.Identifier, *timeout, time.Second, func(ctx context.Context) (bool, error) {
 			requestCtx, cancel := opts.Context(ctx)
 			defer cancel()
-			a, err := api.Get(requestCtx, path)
+			var err error
+			a, err = api.Get(requestCtx, path)
 			return a.Status == "Inactive", err
 		})
 		if err != nil {
-			return created, &networkCreateWaitError{noun: "address", id: created.Identifier, cause: err}
+			return networkCreateResult{}, &networkCreateWaitError{noun: "address", id: created.Identifier, cause: err}
 		}
-		return created, nil
+		return networkCreateResult{object: a, name: a.Name, id: a.Identifier, description: a.DescriptionCustomer}, warnAddressRDNS(cmd.ErrOrStderr(), "created", a.Identifier, body.RdnsName, a.RdnsName)
 	})
 	flags := cmd.Flags()
 	flags.StringVar(&request.Prefix, "prefix", "", "prefix CIDR or identifier")
@@ -286,10 +290,9 @@ func addressCreate(opts *globalOptions) *cobra.Command {
 
 func addressUpdate(opts *globalOptions) *cobra.Command {
 	var description, rdns, role string
-	columns := []resource.Column[ipam.AddressUpdateResponse]{{Name: "identifier", Value: func(a *ipam.AddressUpdateResponse) string { return a.Identifier }}}
-	cmd := command.Update(opts, "address", columns, func(ctx context.Context, cmd *cobra.Command, input string) (ipam.AddressUpdateResponse, error) {
+	cmd := command.Update(opts, "address", addressDetailsColumns(), func(ctx context.Context, cmd *cobra.Command, input string) (ipam.AddressGetResponse, error) {
 		if err := command.RequireChanges(cmd, "description", "rdns", "role"); err != nil {
-			return ipam.AddressUpdateResponse{}, err
+			return ipam.AddressGetResponse{}, err
 		}
 		var body ipam.AddressUpdateRequest
 		if cmd.Flags().Changed("description") {
@@ -301,25 +304,42 @@ func addressUpdate(opts *globalOptions) *cobra.Command {
 		if cmd.Flags().Changed("role") {
 			value, err := parseAddressRole(role)
 			if err != nil {
-				return ipam.AddressUpdateResponse{}, err
+				return ipam.AddressGetResponse{}, err
 			}
 			body.Role = &value
 		}
 		sdk, err := opts.SDK(cmd.Flags())
 		if err != nil {
-			return ipam.AddressUpdateResponse{}, err
+			return ipam.AddressGetResponse{}, err
 		}
 		api := sdk.V1().Ipam().Addresses()
 		path, err := addressPath(ctx, cmd, api, input)
 		if err != nil {
-			return ipam.AddressUpdateResponse{}, err
+			return ipam.AddressGetResponse{}, err
 		}
-		return anx.UpdateAddress(ctx, api, path, body)
+		if _, err := anx.UpdateAddress(ctx, api, path, body); err != nil {
+			return ipam.AddressGetResponse{}, err
+		}
+		readCtx, cancel := opts.Context(cmd.Context())
+		defer cancel()
+		address, err := api.Get(readCtx, path)
+		if err != nil {
+			return ipam.AddressGetResponse{}, fmt.Errorf("update was applied, but reading the address back failed: %w", err)
+		}
+		return address, warnAddressRDNS(cmd.ErrOrStderr(), "updated", address.Identifier, rdns, address.RdnsName)
 	})
 	cmd.Flags().StringVar(&description, "description", "", "customer description; empty clears it")
 	cmd.Flags().StringVar(&rdns, "rdns", "", "reverse DNS name; empty clears it")
 	cmd.Flags().StringVar(&role, "role", "", "address role")
 	return cmd
+}
+
+func warnAddressRDNS(notices io.Writer, action, id, requested string, actual *string) error {
+	if requested == "" || actual != nil && strings.EqualFold(strings.TrimSuffix(requested, "."), strings.TrimSuffix(*actual, ".")) {
+		return nil
+	}
+	_, err := fmt.Fprintf(notices, "warning: address %s was %s, but the Engine did not set the reverse DNS name to %q\n", id, action, requested)
+	return err
 }
 
 func addressReserve(opts *globalOptions) *cobra.Command {
