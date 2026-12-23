@@ -41,7 +41,10 @@ func newKubernetesKubeconfigCommand(opts *globalOptions) *cobra.Command {
 				return opts.Fail(fmt.Errorf("requesting kubeconfig: %w", err))
 			}
 			err = command.Poll(cmd.Context(), cmd.ErrOrStderr(), "kubeconfig", *timeout, 5*time.Second, func(poll context.Context) (bool, error) {
-				item, err = clusters.Get(poll, id)
+				req, cancel := opts.Context(poll)
+				defer cancel()
+				var err error
+				item, err = clusters.Get(req, id)
 				return item.Kubeconfig != "", err
 			})
 			if err != nil {

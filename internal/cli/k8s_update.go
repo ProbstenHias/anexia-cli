@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/url"
 	"strings"
@@ -67,9 +68,11 @@ func newK8sClusterSettings(opts *globalOptions, columns []resource.Column[k8sv1.
 		if err != nil {
 			return k8sv1.Cluster{}, err
 		}
-		err = a.Get(ctx, &c)
+		if err := a.Get(ctx, &c); err != nil {
+			return c, fmt.Errorf("update was applied, but reading it back failed: %w", err)
+		}
 		c.KubeConfig = nil
-		return c, err
+		return c, nil
 	})
 	k8sSettingFlags(update, texts, bools)
 	return update
@@ -190,9 +193,11 @@ func newK8sNodePoolUpdate(opts *globalOptions, columns []resource.Column[k8sv1.N
 		if err := a.Update(ctx, &k8sPatch{id: p.Identifier, collection: "node_pool", fields: fields}); err != nil {
 			return p, err
 		}
-		err = a.Get(ctx, &p)
+		if err := a.Get(ctx, &p); err != nil {
+			return p, fmt.Errorf("update was applied, but reading it back failed: %w", err)
+		}
 		p.Cluster.KubeConfig = nil
-		return p, err
+		return p, nil
 	})
 	k8sSettingFlags(update, texts, bools)
 	for flag, setting := range numbers {

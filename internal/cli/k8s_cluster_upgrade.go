@@ -92,7 +92,7 @@ func newKubernetesClusterUpgradeCommand(opts *globalOptions) *cobra.Command {
 					return false, nil
 				}
 			}); err != nil {
-				return opts.Fail(err)
+				return opts.Fail(fmt.Errorf("upgrade of cluster %q from Kubernetes %s was started, but completion could not be confirmed: %w", cluster.Name, cluster.Version, err))
 			}
 			_, err := fmt.Fprintf(cmd.ErrOrStderr(), "upgraded cluster %q\n", cluster.Name)
 			return err
