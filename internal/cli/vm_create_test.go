@@ -38,7 +38,7 @@ func TestVMCreate(t *testing.T) {
 		{name: "reads files before remote lookups", template: "Linux", missingFile: true, exit: 1, wantError: "reading --password-file"},
 		{name: "POST has a fresh timeout", template: "Linux", flags: []string{"--timeout=600ms"}, separateTimeout: true, post: true},
 		{name: "identifier accepts latest build keyword", template: "new", flags: []string{"--build=latest"}, post: true},
-		{name: "redacts synchronous error", template: "Linux", response: `{"errors":["` + secret + `"]}`, post: true, exit: 1},
+		{name: "redacts synchronous error", template: "Linux", response: `{"errors":["` + secret + `"]}`, post: true, exit: 1, wantError: "the VM may still be created"},
 		{name: "failed lookup", template: "missing", exit: errmap.ExitNotFound},
 		{name: "contradictory credentials", template: "Linux", flags: []string{"--ssh-key=-"}, exit: errmap.ExitUsage},
 		{name: "selects explicit build", template: "Linux", flags: []string{"--build=b2"}, post: true},
