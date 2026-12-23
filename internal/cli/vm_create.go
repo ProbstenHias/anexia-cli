@@ -1,0 +1,361 @@
+package cli
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"math"
+	"net/netip"
+	"net/url"
+	"strings"
+	"time"
+
+	"github.com/anexia/go-anxsdk/v1/common"
+	"github.com/spf13/cobra"
+	vspherev1 "go.anx.io/go-anxcloud/pkg/apis/vsphere/v1"
+	"go.anx.io/go-anxcloud/pkg/client"
+	"go.anx.io/go-anxcloud/pkg/vsphere/info"
+	"go.anx.io/go-anxcloud/pkg/vsphere/powercontrol"
+	cputypes "go.anx.io/go-anxcloud/pkg/vsphere/provisioning/cpuperformancetypes"
+	"go.anx.io/go-anxcloud/pkg/vsphere/provisioning/disktype"
+	"go.anx.io/go-anxcloud/pkg/vsphere/provisioning/nictype"
+	"go.anx.io/go-anxcloud/pkg/vsphere/provisioning/progress"
+	"go.anx.io/go-anxcloud/pkg/vsphere/provisioning/vm"
+
+	"github.com/ProbstenHias/anexia-cli/internal/command"
+	"github.com/ProbstenHias/anexia-cli/internal/errmap"
+	"github.com/ProbstenHias/anexia-cli/internal/resource"
+)
+
+type vmCreateFlags struct {
+	name, location, template, build, vlan, cpuType, diskType, nicType string
+	ssh, password, script                                             string
+	usersIPs, dns                                                     []string
+	cpus, disk                                                        int
+	memory                                                            float64
+}
+
+type vmCreateResult struct {
+	*vmDetails
+	TaskID string `json:"task_id,omitempty"`
+}
+
+func newVMCreate(opts *globalOptions) *cobra.Command {
+	var input vmCreateFlags
+	var wait *bool
+	var timeout *time.Duration
+	columns := []resource.Column[vmCreateResult]{
+		{Name: "name", Value: func(result *vmCreateResult) string {
+			if result.vmDetails != nil {
+				return result.Name
+			}
+			return ""
+		}},
+		{Name: "identifier", Value: func(result *vmCreateResult) string {
+			if result.vmDetails != nil {
+				return result.Identifier
+			}
+			return ""
+		}},
+		{Name: "task", Value: func(result *vmCreateResult) string { return result.TaskID }},
+	}
+	cmd := command.Create(opts, "VM", columns, func(ctx context.Context, cmd *cobra.Command) (vmCreateResult, error) {
+		if *wait && *timeout <= 0 {
+			return vmCreateResult{}, errmap.Usagef("--wait-timeout must be greater than zero")
+		}
+		definition, err := prepareVMDefinition(ctx, cmd, opts, &input)
+		if err != nil {
+			return vmCreateResult{}, err
+		}
+		c, err := opts.Client(cmd.Flags())
+		if err != nil {
+			return vmCreateResult{}, err
+		}
+		return provisionVM(ctx, cmd, opts, c, &definition, *wait, *timeout)
+	})
+	flags := cmd.Flags()
+	flags.StringVar(&input.name, "name", "", "VM hostname")
+	flags.StringVar(&input.location, "location", "", "vSphere location code, name or ID")
+	flags.StringVar(&input.template, "template", "", "template name or ID")
+	flags.StringVar(&input.build, "build", "", "template build (newest by default)")
+	flags.IntVar(&input.cpus, "cpus", 0, "number of CPUs")
+	flags.Float64Var(&input.memory, "memory", 0, "memory in GiB")
+	flags.IntVar(&input.disk, "disk", 0, "primary disk size in whole GiB")
+	flags.StringVar(&input.vlan, "vlan", "", "VLAN name or ID")
+	flags.StringArrayVar(&input.usersIPs, "ip", nil, "IP address or ID (repeatable)")
+	flags.StringVar(&input.cpuType, "cpu-type", "", "CPU type (Engine default if omitted)")
+	flags.StringVar(&input.diskType, "disk-type", "", "disk type (location default if omitted)")
+	flags.StringVar(&input.nicType, "nic-type", "", "NIC type")
+	flags.StringVar(&input.ssh, "ssh-key", "", "SSH public key file (- for stdin)")
+	flags.StringVar(&input.password, "password-file", "", "password file (- for stdin)")
+	flags.StringVar(&input.script, "script", "", "first-boot script file (- for stdin)")
+	flags.StringArrayVar(&input.dns, "dns", nil, "DNS server address (repeatable, up to four)")
+	command.Required(cmd, "name", "location", "template", "cpus", "memory", "disk", "vlan")
+	wait, timeout = command.WaitFlags(cmd)
+	return cmd
+}
+
+func prepareVMDefinition(ctx context.Context, cmd *cobra.Command, opts *globalOptions, in *vmCreateFlags) (vm.Definition, error) {
+	if err := validateVMCreate(cmd, in); err != nil {
+		return vm.Definition{}, err
+	}
+	memory, err := vmMemoryMiB(in.memory)
+	if err != nil {
+		return vm.Definition{}, err
+	}
+	location, err := vmLocationPath(ctx, cmd, opts, in.location)
+	if err != nil {
+		return vm.Definition{}, err
+	}
+	templates, err := listVMTemplatesAt(ctx, cmd, opts, location, vspherev1.TypeTemplate, 0)
+	if err != nil {
+		return vm.Definition{}, err
+	}
+	template, err := selectVMTemplate(in.template, in.build, templates)
+	if err != nil {
+		return vm.Definition{}, err
+	}
+	templateID, err := command.PathID("template", template.Identifier)
+	if err != nil {
+		return vm.Definition{}, err
+	}
+	c, err := opts.Client(cmd.Flags())
+	if err != nil {
+		return vm.Definition{}, err
+	}
+	cpu, err := resolveVMCPUType(ctx, c, in.cpuType)
+	if err != nil {
+		return vm.Definition{}, err
+	}
+	disk, err := resolveVMDiskType(ctx, c, location, in.diskType)
+	if err != nil {
+		return vm.Definition{}, err
+	}
+	network, err := resolveVMNetwork(ctx, cmd, opts, c, in.vlan, in.nicType, in.usersIPs)
+	if err != nil {
+		return vm.Definition{}, err
+	}
+	def := vm.Definition{
+		Location: location, TemplateType: string(vspherev1.TypeTemplate), TemplateID: templateID,
+		Hostname: in.name, Memory: memory, CPUs: in.cpus, Disk: in.disk, DiskType: disk, CPUPerformanceType: cpu, Network: []vm.Network{network},
+	}
+	for i, dest := range []*string{&def.DNS1, &def.DNS2, &def.DNS3, &def.DNS4} {
+		if i < len(in.dns) {
+			*dest = in.dns[i]
+		}
+	}
+	if err := readVMCreateFiles(cmd, in, &def); err != nil {
+		return vm.Definition{}, err
+	}
+	return def, nil
+}
+
+func validateVMCreate(cmd *cobra.Command, in *vmCreateFlags) error {
+	for _, item := range []struct{ flag, value string }{
+		{"name", in.name},
+		{"location", in.location},
+		{"template", in.template},
+		{"vlan", in.vlan},
+		{"build", in.build},
+		{"ssh-key", in.ssh},
+		{"password-file", in.password},
+		{"script", in.script},
+		{"disk-type", in.diskType},
+		{"cpu-type", in.cpuType},
+		{"nic-type", in.nicType},
+	} {
+		if cmd.Flags().Changed(item.flag) && strings.TrimSpace(item.value) == "" {
+			return errmap.Usagef("--%s must not be empty", item.flag)
+		}
+	}
+	if in.cpus <= 0 || in.disk <= 0 {
+		return errmap.Usagef("--cpus and --disk must be greater than zero")
+	}
+	if (in.ssh == "") == (in.password == "") {
+		return errmap.Usagef("specify exactly one of --ssh-key or --password-file")
+	}
+	if in.script == "-" && (in.ssh == "-" || in.password == "-") {
+		return errmap.Usagef("only one input may read standard input")
+	}
+	if len(in.dns) > 4 {
+		return errmap.Usagef("specify at most four --dns addresses")
+	}
+	for _, dns := range in.dns {
+		if ip, err := netip.ParseAddr(dns); err != nil || ip.Zone() != "" {
+			return errmap.Usagef("--dns requires an IP address")
+		}
+	}
+	return validateVMIPs(in.usersIPs)
+}
+
+func readVMCreateFiles(cmd *cobra.Command, in *vmCreateFlags, def *vm.Definition) error {
+	for _, item := range []struct {
+		flag, path string
+		dest       *string
+	}{
+		{"ssh-key", in.ssh, &def.SSH}, {"password-file", in.password, &def.Password}, {"script", in.script, &def.Script},
+	} {
+		if item.path == "" {
+			continue
+		}
+		data, err := command.ReadInput(cmd.InOrStdin(), item.path)
+		if err != nil {
+			return fmt.Errorf("reading --%s: %w", item.flag, err)
+		}
+		*item.dest = string(data)
+		if item.flag == "password-file" {
+			*item.dest = strings.TrimSuffix(strings.TrimSuffix(*item.dest, "\n"), "\r")
+		}
+		if strings.TrimSpace(*item.dest) == "" {
+			return errmap.Usagef("--%s input must not be empty", item.flag)
+		}
+	}
+	return nil
+}
+
+func vmMemoryMiB(gib float64) (int, error) {
+	mib := gib * 1024
+	if !(mib > 0 && mib < math.MaxInt) || mib != math.Trunc(mib) {
+		return 0, errmap.Usagef("--memory must be positive GiB in whole MiB increments")
+	}
+	return int(mib), nil
+}
+
+func validateVMIPs(ips []string) error {
+	for _, input := range ips {
+		if common.IsEngineIdentifier(input) {
+			continue
+		}
+		if ip, err := netip.ParseAddr(input); err != nil || ip.Zone() != "" {
+			return errmap.Usagef("--ip requires an IP address or ID")
+		}
+	}
+	return nil
+}
+
+func resolveVMNetwork(ctx context.Context, cmd *cobra.Command, opts *globalOptions, c client.Client, vlan, nic string, ips []string) (vm.Network, error) {
+	sdk, err := opts.SDK(cmd.Flags())
+	if err != nil {
+		return vm.Network{}, err
+	}
+	path, err := vlanPath(ctx, cmd, sdk.V1().Vlans(), vlan)
+	if err != nil {
+		return vm.Network{}, err
+	}
+	vlanID, err := url.PathUnescape(path)
+	if err != nil {
+		return vm.Network{}, err
+	}
+	if nic != "" {
+		types, err := nictype.NewAPI(c).List(ctx)
+		if err != nil {
+			return vm.Network{}, err
+		}
+		for _, candidate := range types {
+			if strings.EqualFold(candidate, nic) {
+				return vm.Network{VLAN: vlanID, NICType: candidate, IPs: ips}, nil
+			}
+		}
+		return vm.Network{}, errmap.Usagef("unknown NIC type %q; see 'vm nic-type list'", nic)
+	}
+	return vm.Network{VLAN: vlanID, IPs: ips}, nil
+}
+
+func resolveVMCPUType(ctx context.Context, c client.Client, cpu string) (string, error) {
+	if cpu == "" {
+		return "", nil
+	}
+	types, err := cputypes.NewAPI(c).List(ctx)
+	if err != nil {
+		return "", err
+	}
+	for _, candidate := range types {
+		if strings.EqualFold(candidate.ID, cpu) {
+			return candidate.ID, nil
+		}
+	}
+	return "", errmap.Usagef("unknown CPU type %q; see 'vm cpu-type list'", cpu)
+}
+
+func resolveVMDiskType(ctx context.Context, c client.Client, location, disk string) (string, error) {
+	if disk == "" {
+		return "", nil
+	}
+	types, err := disktype.NewAPI(c).List(ctx, location, 1, 1000)
+	if err != nil {
+		return "", err
+	}
+	for _, candidate := range types {
+		if strings.EqualFold(candidate.ID, disk) {
+			return candidate.ID, nil
+		}
+	}
+	return "", errmap.Usagef("unknown disk type %q at this location; see 'location get'", disk)
+}
+
+type vmProvisionError struct {
+	message string
+	cause   error
+}
+
+func (e vmProvisionError) Error() string { return e.message }
+func (e vmProvisionError) Unwrap() error { return e.cause }
+
+func provisionVM(ctx context.Context, cmd *cobra.Command, opts *globalOptions, c client.Client, def *vm.Definition, wait bool, timeout time.Duration) (vmCreateResult, error) {
+	result, err := vm.NewAPI(c).Provision(ctx, *def, true)
+	if err != nil {
+		return vmCreateResult{}, vmProvisionError{"provisioning request failed; Engine details withheld", err}
+	}
+	task, err := command.PathID("provisioning task", result.Identifier)
+	if err != nil || (def.Password != "" && strings.Contains(result.Identifier, def.Password)) {
+		return vmCreateResult{}, errors.New("provisioning started but returned an invalid task identifier")
+	}
+	if !wait {
+		_, err := fmt.Fprintln(cmd.ErrOrStderr(), "started VM provisioning")
+		return vmCreateResult{TaskID: result.Identifier}, err
+	}
+	id, err := waitVMProvisioning(cmd, opts, c, task, timeout)
+	if err != nil {
+		return vmCreateResult{}, err
+	}
+	ctx, cancel := opts.Context(cmd.Context())
+	defer cancel()
+	item, err := info.NewAPI(c).Get(ctx, id)
+	if err != nil {
+		return vmCreateResult{}, vmProvisionError{"provisioned VM but could not read its details", err}
+	}
+	state, err := powercontrol.NewAPI(c).Get(ctx, id)
+	if err != nil {
+		return vmCreateResult{}, vmProvisionError{"provisioned VM but could not read its power state", err}
+	}
+	return vmCreateResult{vmDetails: &vmDetails{Info: item, PowerState: state}}, nil
+}
+
+func waitVMProvisioning(cmd *cobra.Command, opts *globalOptions, c client.Client, task string, timeout time.Duration) (string, error) {
+	var id string
+	err := command.Poll(cmd.Context(), cmd.ErrOrStderr(), "VM provisioning", timeout, 5*time.Second, func(ctx context.Context) (bool, error) {
+		ctx, cancel := opts.Context(ctx)
+		defer cancel()
+		state, err := progress.NewAPI(c).Get(ctx, task)
+		if err != nil || len(state.Errors) != 0 {
+			return false, vmProvisionError{"provisioning progress reported an error; Engine details withheld", err}
+		}
+		switch state.Status {
+		case progress.StatusFailed, progress.StatusCancelled:
+			return false, errors.New("provisioning failed or was canceled by the Engine")
+		case progress.StatusSuccess:
+		case progress.StatusInProgress:
+			return false, nil
+		default:
+			if state.Progress != 100 {
+				return false, nil
+			}
+		}
+		id, err = command.PathID("VM", state.VMIdentifier)
+		if err != nil {
+			return false, errors.New("provisioning completed without a usable VM identifier")
+		}
+		return true, nil
+	})
+	return id, err
+}

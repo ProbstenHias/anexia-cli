@@ -8,7 +8,48 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/ProbstenHias/anexia-cli/internal/errmap"
 )
+
+func TestVMPowerFailures(t *testing.T) {
+	const id = "0123456789abcdef0123456789abcdef"
+	for _, tt := range []struct {
+		name         string
+		args         []string
+		status, exit int
+		body, poll   string
+	}{
+		{"stop declined", []string{"stop", id}, 0, errmap.ExitCanceled, "", ""},
+		{"HTTP error", []string{"start", id}, http.StatusNotFound, errmap.ExitNotFound, "", ""},
+		{"request rejected", []string{"start", id}, http.StatusOK, 1, `{"error":"start failed"}`, ""},
+		{"task failed", []string{"start", id, "--wait"}, http.StatusOK, 1, `{"task_id":"task"}`, `{"progress":100,"error":"start failed"}`},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			isolate(t)
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				if tt.status == 0 {
+					t.Error("unexpected request before confirmation")
+					http.NotFound(w, r)
+					return
+				}
+				w.WriteHeader(tt.status)
+				if r.Method == http.MethodGet {
+					_, _ = fmt.Fprint(w, tt.poll)
+					return
+				}
+				_, _ = fmt.Fprint(w, tt.body)
+			}))
+			defer srv.Close()
+			_, _, err := run(t, append([]string{"--token", "tok", "--api-base-url", srv.URL, "vm"}, tt.args...)...)
+			require.Equal(t, tt.exit, errmap.ExitCode(err), "%v", err)
+			if tt.exit == 1 {
+				require.ErrorContains(t, err, "start failed")
+			}
+		})
+	}
+}
 
 func TestVMOperations(t *testing.T) {
 	const id = "0123456789abcdef0123456789abcdef"
@@ -25,10 +66,9 @@ func TestVMOperations(t *testing.T) {
 		{"delete immediately", []string{"delete", id, "--yes"}, []string{"GET info.json/" + id + "/info", "DELETE provisioning/vm.json/" + id + "?delayed=false"}, "started deletion"},
 		{"delete later", []string{"delete", id, "--delayed", "--yes"}, []string{"GET info.json/" + id + "/info", "DELETE provisioning/vm.json/" + id + "?delayed=true"}, "started deletion"},
 		{"start", []string{"start", id}, []string{"PUT powercontrol.json/" + id + "/on"}, "started"},
-		{"graceful stop", []string{"stop", id}, []string{"PUT powercontrol.json/" + id + "/shutdown"}, "started"},
-		{"graceful restart", []string{"restart", id}, []string{"PUT powercontrol.json/" + id + "/reboot"}, "started"},
-		{"confirmed hard stop", []string{"stop", id, "--force", "--yes"}, []string{"PUT powercontrol.json/" + id + "/hard_shutdown"}, "started"},
-		{"confirmed hard restart", []string{"restart", id, "--force", "--yes"}, []string{"PUT powercontrol.json/" + id + "/hard_reboot"}, "started"},
+		{"graceful stop", []string{"stop", id, "--yes"}, []string{"PUT powercontrol.json/" + id + "/shutdown"}, "started"},
+		{"graceful restart", []string{"restart", id, "--yes"}, []string{"PUT powercontrol.json/" + id + "/reboot"}, "started"},
+		{"wait for start", []string{"start", id, "--wait"}, []string{"PUT powercontrol.json/" + id + "/on", "GET powercontrol.json/" + id + "/tasks/task/info"}, "completed"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			isolate(t)
@@ -41,20 +81,22 @@ func TestVMOperations(t *testing.T) {
 					if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body == nil || len(body) != 0 {
 						t.Errorf("power payload = %v, error = %v; want {}", body, err)
 					}
-					fmt.Fprintf(w, `{"identifier":%q,"task_id":"task"}`, id)
+					_, _ = fmt.Fprintf(w, `{"identifier":%q,"task_id":"task"}`, id)
 					return
 				}
 				switch r.URL.Path {
 				case base + "search/by_name.json", base + "search/by_tags.json":
 					if r.URL.Query().Get("page") == "1" {
-						fmt.Fprintf(w, `{"data":[{"identifier":%q,"name":"Web"}]}`, id)
+						_, _ = fmt.Fprintf(w, `{"data":[{"identifier":%q,"name":"Web"}]}`, id)
 					} else {
-						fmt.Fprint(w, `{"data":[]}`)
+						_, _ = fmt.Fprint(w, `{"data":[]}`)
 					}
 				case base + "info.json/" + id + "/info", base + "provisioning/vm.json/" + id:
-					fmt.Fprintf(w, `{"identifier":%q,"name":"Web"}`, id)
+					_, _ = fmt.Fprintf(w, `{"identifier":%q,"name":"Web"}`, id)
 				case base + "powercontrol.json/" + id + "/info":
-					fmt.Fprint(w, `"VM_POWER_STATE_POWERED_ON"`)
+					_, _ = fmt.Fprint(w, `"VM_POWER_STATE_POWERED_ON"`)
+				case base + "powercontrol.json/" + id + "/tasks/task/info":
+					_, _ = fmt.Fprint(w, `{"progress":100}`)
 				default:
 					http.NotFound(w, r)
 				}
