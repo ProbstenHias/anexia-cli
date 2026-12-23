@@ -3,12 +3,14 @@ package cli
 import (
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"mime"
 	"net/http"
 	"net/netip"
 	"net/url"
+	"os"
 	"path/filepath"
 	"strings"
 	"time"
@@ -60,14 +62,14 @@ func (f *functionFields) register(cmd *cobra.Command) {
 	flags.StringVar(&f.archive, "archive", "", "local archive (replaces the whole source)")
 	flags.StringVar(&f.git.URL, "git-url", "", "Git repository URL without credentials (Git flags replace the whole source)")
 	flags.StringVar(&f.git.Branch, "git-branch", "", "Git branch")
-	flags.StringVar(&f.git.Username, "git-username-file", "", "Git username from a file or - for stdin")
-	flags.StringVar(&f.git.Password, "git-password-file", "", "Git password from a file or - for stdin")
-	flags.StringVar(&f.git.PrivateKey, "git-private-key-file", "", "Git private key from a file or - for stdin")
+	flags.StringVar(&f.git.Username, "git-username-file", "", "Git username from a file or - for stdin (pass an empty flag value to clear)")
+	flags.StringVar(&f.git.Password, "git-password-file", "", "Git password from a file or - for stdin (pass an empty flag value to clear)")
+	flags.StringVar(&f.git.PrivateKey, "git-private-key-file", "", "Git private key from a file or - for stdin (pass an empty flag value to clear)")
 	flags.StringVar(&f.s3.Endpoint, "s3-endpoint", "", "S3 endpoint without credentials (S3 flags replace the whole source)")
 	flags.StringVar(&f.s3.BucketName, "s3-bucket", "", "S3 bucket name")
 	flags.StringVar(&f.s3.ObjectPath, "s3-object", "", "S3 object path")
-	flags.StringVar(&f.s3.AccessKey, "s3-access-key-file", "", "S3 access key from a file or - for stdin")
-	flags.StringVar(&f.s3.SecretKey, "s3-secret-key-file", "", "S3 secret key from a file or - for stdin")
+	flags.StringVar(&f.s3.AccessKey, "s3-access-key-file", "", "S3 access key from a file or - for stdin (pass an empty flag value to clear)")
+	flags.StringVar(&f.s3.SecretKey, "s3-secret-key-file", "", "S3 secret key from a file or - for stdin (pass an empty flag value to clear)")
 	flags.StringArrayVar(&f.env, "env", nil, "environment variable KEY=VALUE (repeatable)")
 	flags.StringArrayVar(&f.secrets, "secret-env", nil, "secret environment variable KEY=FILE (repeatable; - for stdin)")
 	flags.StringArrayVar(&f.hosts, "hostname", nil, "hostname mapping host=ip (repeatable)")
@@ -97,7 +99,7 @@ func (f *functionFields) save(ctx context.Context, cmd *cobra.Command, r e5eReso
 	usedStdin := false
 	read := func(path string) (string, error) {
 		if path == "-" && usedStdin {
-			return "", errmap.Usagef("only one input can read from stdin")
+			return "", errmap.Usage(errFunctionStdinReuse)
 		}
 		usedStdin = usedStdin || path == "-"
 		b, err := command.ReadInput(cmd.InOrStdin(), path)
@@ -113,7 +115,7 @@ func (f *functionFields) save(ctx context.Context, cmd *cobra.Command, r e5eReso
 	if create {
 		err = a.Create(ctx, &item)
 	} else {
-		err = a.Update(ctx, &item)
+		err = a.Update(ctx, &functionCredentialUpdate{Function: &item, clear: f.clearedCredentials(cmd)})
 	}
 	if err != nil {
 		return e5e.Function{}, safeFunctionError(err)
@@ -219,8 +221,8 @@ func (f *functionFields) source(cmd *cobra.Command, item *e5e.Function, read fun
 		if !sourceURL(meta.Endpoint) || meta.BucketName == "" || meta.ObjectPath == "" {
 			return errmap.Usagef("S3 requires --s3-endpoint (without credentials), --s3-bucket and --s3-object")
 		}
-		if flags.Changed("s3-access-key-file") != flags.Changed("s3-secret-key-file") {
-			return errmap.Usagef("supply both S3 credential files or neither")
+		if (meta.AccessKey == "") != (meta.SecretKey == "") {
+			return errmap.Usagef("supply both S3 credential files or clear both")
 		}
 		if err := readFunctionCredentials(cmd, read, map[string]*string{"s3-access-key-file": &meta.AccessKey, "s3-secret-key-file": &meta.SecretKey}); err != nil {
 			return err
@@ -258,10 +260,65 @@ func sourceURL(input string) bool {
 	return err == nil && u.Scheme != "" && u.Host != "" && u.User == nil && u.RawQuery == "" && u.Fragment == ""
 }
 
+var errFunctionStdinReuse = errors.New("only one input can read from stdin")
+
+func functionInputError(err error, input string) error {
+	if errors.Is(err, errFunctionStdinReuse) {
+		return err
+	}
+	var pathErr *os.PathError
+	if errors.As(err, &pathErr) {
+		return errmap.Usagef("cannot read %s: %v", input, pathErr.Err)
+	}
+	return errmap.Usagef("cannot read %s", input)
+}
+
+type functionCredentialUpdate struct {
+	*e5e.Function
+	clear []string
+}
+
+func (f *functionFields) clearedCredentials(cmd *cobra.Command) []string {
+	var fields []string
+	for _, entry := range []struct{ flag, field, input string }{
+		{"git-username-file", "git_username", f.git.Username},
+		{"git-password-file", "git_password", f.git.Password},
+		{"git-private-key-file", "git_private_key", f.git.PrivateKey},
+		{"s3-access-key-file", "s3_access_key", f.s3.AccessKey},
+		{"s3-secret-key-file", "s3_secret_key", f.s3.SecretKey},
+	} {
+		if entry.input == "" && cmd.Flags().Changed(entry.flag) {
+			fields = append(fields, entry.field)
+		}
+	}
+	return fields
+}
+
+func (f *functionCredentialUpdate) FilterAPIRequestBody(_ context.Context) (any, error) {
+	if len(f.clear) == 0 {
+		return f.Function, nil
+	}
+	data, err := json.Marshal(f.StorageBackendMeta)
+	if err != nil {
+		return nil, err
+	}
+	var meta map[string]json.RawMessage
+	if err := json.Unmarshal(data, &meta); err != nil {
+		return nil, err
+	}
+	for _, field := range f.clear {
+		meta[field] = json.RawMessage(`""`)
+	}
+	return struct {
+		*e5e.Function
+		Meta map[string]json.RawMessage `json:"storage_backend_meta"`
+	}{Function: f.Function, Meta: meta}, nil
+}
+
 func requireSourceCredentials(cmd *cobra.Command, existing map[string]string) error {
 	for _, flag := range []string{"git-username-file", "git-password-file", "git-private-key-file", "s3-access-key-file", "s3-secret-key-file"} {
 		if existing[flag] != "" && !cmd.Flags().Changed(flag) {
-			return errmap.Usagef("source flags replace the whole source; supply the existing credential again with --%s", flag)
+			return errmap.Usagef("source flags replace the whole source; supply the existing credential again with --%s or clear it with --%s=", flag, flag)
 		}
 	}
 	return nil
@@ -269,12 +326,12 @@ func requireSourceCredentials(cmd *cobra.Command, existing map[string]string) er
 
 func readFunctionCredentials(cmd *cobra.Command, read func(string) (string, error), fields map[string]*string) error {
 	for flag, dest := range fields {
-		if !cmd.Flags().Changed(flag) {
+		if !cmd.Flags().Changed(flag) || *dest == "" {
 			continue
 		}
 		value, err := read(*dest)
 		if err != nil {
-			return errmap.Usagef("cannot read credential input for --%s", flag)
+			return functionInputError(err, "credential input for --"+flag)
 		}
 		trimmed := strings.TrimRight(value, "\r\n")
 		if trimmed == "" {
@@ -314,7 +371,7 @@ func (f *functionFields) configuration(item *e5e.Function, read func(string) (st
 				}
 				result, err := read(value)
 				if err != nil {
-					return errmap.Usagef("cannot read --secret-env input for variable %q", key)
+					return functionInputError(err, fmt.Sprintf("--secret-env input for variable %q", key))
 				}
 				value = strings.TrimRight(result, "\r\n")
 				if value == "" {

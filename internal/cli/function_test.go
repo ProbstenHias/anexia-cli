@@ -241,3 +241,35 @@ func TestFunctionSecretFiles(t *testing.T) {
 		})
 	}
 }
+
+func TestFunctionInputFailureCauses(t *testing.T) {
+	isolate(t)
+	const id = "0123456789abcdef0123456789abcdef"
+	missing := filepath.Join(t.TempDir(), "fixture-hidden")
+	for _, tt := range []struct {
+		name, want string
+		flags      []string
+	}{
+		{"missing secret file", "no such file or directory", []string{"--secret-env", "TOKEN=" + missing}},
+		{"missing credential file", "no such file or directory", []string{"--git-url", "https://example.com/repo", "--git-password-file", missing}},
+		{"stdin used twice", "only one input can read from stdin", []string{"--git-url", "https://example.com/repo", "--git-password-file", "-", "--secret-env", "TOKEN=-"}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			srv, last := server(t, 200, `{}`)
+			_, _, err := runWithInput(t, "value", append([]string{"--api-base-url", srv.URL, "--token", "token", "function", "update", id}, tt.flags...)...)
+			require.ErrorContains(t, err, tt.want)
+			require.NotContains(t, err.Error(), missing)
+			require.Equal(t, "GET", last.method)
+		})
+	}
+}
+
+func TestFunctionClearGitCredential(t *testing.T) {
+	isolate(t)
+	const id = "0123456789abcdef0123456789abcdef"
+	srv, last := server(t, 200, `{"storage_backend":"git","storage_backend_meta":{"git_password":"old"}}`)
+	_, _, err := runWithInput(t, "new-key\n", "--api-base-url", srv.URL, "--token", "token", "function", "update", id, "--git-url", "https://example.com/repo", "--git-password-file=", "--git-private-key-file=-")
+	require.NoError(t, err)
+	require.Equal(t, "PUT", last.method)
+	require.JSONEq(t, `{"identifier":"`+id+`","storage_backend":"git","storage_backend_meta":{"git_url":"https://example.com/repo","git_password":"","git_private_key":"new-key\n"}}`, last.body)
+}
