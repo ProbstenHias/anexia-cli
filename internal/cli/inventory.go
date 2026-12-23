@@ -36,8 +36,11 @@ func newInventoryResourceCommand(opts *globalOptions) *cobra.Command {
 		}
 		return a.Get(ctx, id)
 	})
-	return resource.Noun("resource", "resources", "Work with Anexia resources", newInventoryResourceList(opts), get, newInventoryResourceTags(opts))
+	return withRequestTimeout(resource.Noun("resource", "resources", "Work with Anexia resources", newInventoryResourceList(opts), get, newInventoryResourceTags(opts)), 2*time.Minute)
 }
+
+// The Engine takes about 40s per page regardless of its size.
+const resourcePageSize = 1000
 
 func newInventoryResourceList(opts *globalOptions) *cobra.Command {
 	var search, tag, kind string
@@ -48,6 +51,9 @@ func newInventoryResourceList(opts *globalOptions) *cobra.Command {
 	list := command.List(opts, "resources", columns, func(ctx context.Context, cmd *cobra.Command, limit int) ([]common.Resource, error) {
 		if err := validateTagFlags(cmd, "search", "tag", "type"); err != nil {
 			return nil, err
+		}
+		if kind != "" && search == "" && tag == "" {
+			return nil, errmap.Usagef("--type needs --search or --tag, because the type is read with one request per resource")
 		}
 		sdk, err := opts.SDK(cmd.Flags())
 		if err != nil {
@@ -62,13 +68,13 @@ func newInventoryResourceList(opts *globalOptions) *cobra.Command {
 			params.TagName = &tag
 		}
 		if kind == "" {
-			return command.Walk(ctx, cmd.ErrOrStderr(), limit, inventoryResourcePage(a, params))
+			return command.WalkPages(ctx, cmd.ErrOrStderr(), limit, resourcePageSize, inventoryResourcePage(a, params))
 		}
 		return listInventoryResourceType(ctx, cmd, a, params, kind, limit)
 	})
 	list.Flags().StringVar(&search, "search", "", "search resource names")
 	list.Flags().StringVar(&tag, "tag", "", "filter by tag name")
-	list.Flags().StringVar(&kind, "type", "", "filter by resource type name or identifier")
+	list.Flags().StringVar(&kind, "type", "", "filter by resource type name or identifier (needs --search or --tag)")
 	return list
 }
 
@@ -82,7 +88,7 @@ func listInventoryResourceType(ctx context.Context, cmd *cobra.Command, a core.R
 	// The SDK exposes resource types only on the detail endpoint.
 	matches := []common.Resource{}
 	fetch := inventoryResourcePage(a, params)
-	_, err := command.Walk(ctx, cmd.ErrOrStderr(), 0, func(ctx context.Context, page, size int) ([]struct{}, error) {
+	_, err := command.WalkPages(ctx, cmd.ErrOrStderr(), 0, resourcePageSize, func(ctx context.Context, page, size int) ([]struct{}, error) {
 		items, err := fetch(ctx, page, size)
 		if err != nil {
 			return nil, err
@@ -121,7 +127,7 @@ func resolveInventoryResource(ctx context.Context, cmd *cobra.Command, opts *glo
 	}
 	a := sdk.V1().Core().Resources()
 	id, err := command.Resolve(ctx, "resource", input, func(ctx context.Context) ([]command.Identity, error) {
-		items, err := command.Walk(ctx, cmd.ErrOrStderr(), 0, inventoryResourcePage(a, core.ResourceListParams{Query: &input}))
+		items, err := command.WalkPages(ctx, cmd.ErrOrStderr(), 0, resourcePageSize, inventoryResourcePage(a, core.ResourceListParams{Query: &input}))
 		matches := make([]command.Identity, 0, len(items))
 		for _, item := range items {
 			matches = append(matches, command.Identity{ID: item.Identifier, Name: item.Name})
