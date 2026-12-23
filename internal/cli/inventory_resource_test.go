@@ -6,6 +6,8 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/ProbstenHias/anexia-cli/internal/errmap"
 )
 
 func TestInventoryResourceListFiltersTypeBeforeLimit(t *testing.T) {
@@ -34,7 +36,7 @@ func TestInventoryResourceListFiltersTypeBeforeLimit(t *testing.T) {
 		}
 	}))
 	t.Cleanup(srv.Close)
-	out, _, err := run(t, "resource", "list", "--type", "vm", "--limit", "1", "-o", "json", "--token", "tok", "--api-base-url", srv.URL)
+	out, _, err := run(t, "resource", "list", "--type", "vm", "--search", "x", "--limit", "1", "-o", "json", "--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.JSONEq(t, `[{"name":"vm","identifier":"r-2"}]`, out)
 }
@@ -154,4 +156,21 @@ func TestInventoryResourceTagListUsesTagEndpoint(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "/api/core/v1/resource.json/"+id+"/tags", last.path)
 	require.JSONEq(t, `[{"name":"prod","identifier":"t-1"}]`, out)
+}
+
+func TestResourceListTypeNeedsAnotherFilter(t *testing.T) {
+	isolate(t)
+	srv, last := server(t, http.StatusOK, `{}`)
+	_, _, err := run(t, "resource", "list", "--type", "vm", "--token", "tok", "--api-base-url", srv.URL)
+	require.Equal(t, errmap.ExitUsage, errmap.ExitCode(err))
+	require.ErrorContains(t, err, "--search or --tag")
+	require.Empty(t, last.method)
+}
+
+func TestResourceHelpNamesItsTimeout(t *testing.T) {
+	isolate(t)
+	stdout, _, err := run(t, "resource", "--help")
+	require.NoError(t, err)
+	require.Contains(t, stdout, "Work with Anexia resources")
+	require.Contains(t, stdout, "2m0s")
 }
