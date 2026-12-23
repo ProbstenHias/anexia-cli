@@ -21,6 +21,7 @@ func newVSphereCommand(opts *globalOptions) *cobra.Command {
 		newVSphereTemplateCommand(opts),
 		newVSphereDiskTypeCommand(opts),
 		newVSphereAvailabilityZoneCommand(opts),
+		newVSphereVMCommand(opts),
 	)
 }
 

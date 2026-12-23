@@ -75,6 +75,8 @@ type Spec[O any, PO Pointer[O]] struct {
 	// Delete enables "<noun> delete <id>", and requires Identify. It has no
 	// payload, which is why it is a flag where create and update are hooks.
 	Delete bool
+	// AsyncDelete reports that deletion was triggered, not completed.
+	AsyncDelete bool
 
 	// Identify writes a positional identifier into an empty object so the
 	// single-object verbs can address it.

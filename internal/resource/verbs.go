@@ -452,7 +452,11 @@ func newDeleteCommand[O any, PO Pointer[O]](env Env, spec Spec[O, PO]) *cobra.Co
 			return env.Fail(fmt.Errorf("deleting %s %q: %w", spec.Noun, args[0], err))
 		}
 
-		_, err = fmt.Fprintf(cmd.ErrOrStderr(), "deleted %s %s\n", spec.Noun, args[0])
+		message := "deleted"
+		if spec.AsyncDelete {
+			message = "triggered deletion of"
+		}
+		_, err = fmt.Fprintf(cmd.ErrOrStderr(), "%s %s %s\n", message, spec.Noun, args[0])
 
 		return err
 	}
