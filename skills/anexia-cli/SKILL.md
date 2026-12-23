@@ -9,6 +9,7 @@ description: Use when operating Anexia or Anexia Engine through the anexia comma
 
 - Start with `anexia --help`. Read help for each group and verb before running it. Do not guess flags or infer commands from another cloud CLI.
 - Where the command accepts a name or ID, names must match exactly, ignoring case. Locations also accept codes. If several objects match, use the intended object's ID; do not pick one by position.
+- The Engine can change a name on creation: VMs get a customer number prefix, buckets get a suffix, and storage keys get a generated name. Continue with the name or ID from the create output.
 
 ## Read results
 

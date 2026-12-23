@@ -44,12 +44,12 @@ Examples use sample names. Replace them with values from your account. Where a c
 anexia location get ANX04
 anexia vm template list --location ANX04
 anexia vm create --name web-01 --location ANX04 --template Debian --vlan web \
-  --cpus 2 --memory 4 --disk 40 --wait
-anexia vm stop web-01 --wait
-anexia vm delete web-01
+  --cpus 2 --memory 4 --disk 40 --ssh-key ~/.ssh/id_ed25519.pub --wait
+anexia vm stop 12345-web-01 --wait
+anexia vm delete 12345-web-01
 ```
 
-Use a template and VLAN available at your location. Memory and disk sizes are in GiB. Delete asks for confirmation. When an operation offers `--wait`, use it to wait for completion. Without it, `started` means the Engine accepted the request, not that it finished. `--wait-timeout` bounds the wait; `--timeout` bounds each API request.
+The Engine puts your customer number in front of the VM name, so use the name that `vm create --wait` or `vm list` shows. Use a template and VLAN available at your location. Memory and disk sizes are in GiB. Delete asks for confirmation. When an operation offers `--wait`, use it to wait for completion. Without it, `started` means the Engine accepted the request, not that it finished. `--wait-timeout` bounds the wait; `--timeout` bounds each API request.
 
 ### Find an IP address and manage DNS records
 
