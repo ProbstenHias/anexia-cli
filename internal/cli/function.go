@@ -16,6 +16,7 @@ func newFunctionCommand(opts *globalOptions) *cobra.Command {
 	cmd := resource.Noun("function", "functions", "Manage e5e functions and applications", newFunctionAppCommand(opts))
 	cmd.Aliases = append(cmd.Aliases, "e5e")
 	cmd.AddCommand(functionResource(opts).reads()...)
+	cmd.AddCommand(newFunctionWriteCommand(opts, true), newFunctionWriteCommand(opts, false))
 
 	return cmd
 }
@@ -37,7 +38,11 @@ func (r e5eResource[T, P]) list(ctx context.Context, cmd *cobra.Command, limit i
 	if err != nil {
 		return nil, err
 	}
-	return command.Walk(ctx, cmd.ErrOrStderr(), limit, command.LegacyPage[T](a, r.object("")))
+	items, err := command.Walk(ctx, cmd.ErrOrStderr(), limit, command.LegacyPage[T](a, r.object("")))
+	if r.redact != nil {
+		err = safeFunctionError(err)
+	}
+	return items, err
 }
 
 func (r e5eResource[T, P]) resolve(ctx context.Context, cmd *cobra.Command, input string) (string, error) {
@@ -68,6 +73,9 @@ func (r e5eResource[T, P]) get(ctx context.Context, cmd *cobra.Command, input st
 	}
 	item := r.object(id)
 	err = a.Get(ctx, item)
+	if r.redact != nil {
+		err = safeFunctionError(err)
+	}
 	return *item, err
 }
 
@@ -102,7 +110,11 @@ func (r e5eResource[T, P]) reads() []*cobra.Command {
 			if err != nil {
 				return err
 			}
-			return a.Destroy(ctx, r.object(id))
+			err = a.Destroy(ctx, r.object(id))
+			if r.redact != nil {
+				err = safeFunctionError(err)
+			}
+			return err
 		}),
 	}
 }
