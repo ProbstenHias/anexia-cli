@@ -2,6 +2,9 @@ package cli
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
 
 	v1 "github.com/anexia/go-anxsdk/v1"
 	"github.com/spf13/cobra"
@@ -180,4 +183,41 @@ func vlanPath(ctx context.Context, cmd *cobra.Command, vlans v1.VlansAPI, input 
 		return "", err
 	}
 	return command.PathID("VLAN", id)
+}
+
+// A wait failure follows a successful write, so drop the create error prefix.
+type networkCreateWaitError struct {
+	noun, id string
+	cause    error
+}
+
+func (e *networkCreateWaitError) Error() string {
+	return fmt.Sprintf("%s %s was created, but readiness was not confirmed: %v; check with 'anexia %s get %s' instead of creating again", e.noun, e.id, e.cause, e.noun, e.id)
+}
+
+func (e *networkCreateWaitError) Unwrap() error { return e.cause }
+
+func reportNetworkCreateWaitError(cmd *cobra.Command, opts *globalOptions) *cobra.Command {
+	run := cmd.RunE
+	cmd.RunE = func(cmd *cobra.Command, args []string) error {
+		err := run(cmd, args)
+		var waitErr *networkCreateWaitError
+		if errors.As(err, &waitErr) {
+			return opts.Fail(waitErr)
+		}
+		return err
+	}
+	return cmd
+}
+
+// networkCreateResult renders either the POST response or the final GET response.
+type networkCreateResult struct {
+	object                any
+	name, id, description string
+}
+
+func (r networkCreateResult) MarshalJSON() ([]byte, error) { return json.Marshal(r.object) }
+
+func networkCreateColumns() []resource.Column[networkCreateResult] {
+	return vlanColumns(func(r *networkCreateResult) string { return r.name }, func(r *networkCreateResult) string { return r.id }, func(r *networkCreateResult) string { return r.description })
 }
