@@ -66,11 +66,11 @@ func addressList(opts *globalOptions) *cobra.Command {
 			return nil, err
 		}
 		api := sdk.V1().Ipam().Addresses()
-		fetch := api.ListPageFetcher(ipam.AddressListParams{Search: request.Search})
 		if request != (ipam.AddressFilteredParams{Search: request.Search}) {
-			fetch = api.ListFilteredPageFetcher(request)
+			return command.Walk(ctx, cmd.ErrOrStderr(), limit, command.SDKPage(api.ListFilteredPageFetcher(request)))
 		}
-		return command.Walk(ctx, cmd.ErrOrStderr(), limit, command.SDKPage(fetch))
+		// The unfiltered endpoint accepts large pages; the filtered one times out on them.
+		return command.WalkPages(ctx, cmd.ErrOrStderr(), limit, 1000, command.SDKPage(api.ListPageFetcher(ipam.AddressListParams{Search: request.Search})))
 	})
 	flags := cmd.Flags()
 	flags.StringVar(&filter.Search, "search", "", "filter by search term")
