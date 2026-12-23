@@ -8,7 +8,6 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -63,10 +62,7 @@ func TestDNSZoneHasEveryVerbIncludingTheDocumentOnes(t *testing.T) {
 	}
 }
 
-// TestDNSRecordHasNoGet pins the one verb deliberately missing: go-anxcloud
-// answers a record get with ErrOperationNotSupported, and a verb that always
-// fails is worse than a missing one.
-func TestDNSRecordHasNoGet(t *testing.T) {
+func TestDNSRecordHasGet(t *testing.T) {
 	isolate(t)
 
 	stdout, _, err := run(t, "dns", "record")
@@ -77,10 +73,7 @@ func TestDNSRecordHasNoGet(t *testing.T) {
 	require.Contains(t, stdout, "update")
 	require.Contains(t, stdout, "delete")
 
-	for _, line := range strings.Split(stdout, "\n") {
-		require.False(t, strings.HasPrefix(strings.TrimSpace(line), "get "),
-			"dns record must not offer get, the Engine has no endpoint for one")
-	}
+	require.Contains(t, stdout, "get")
 }
 
 func TestDNSZoneListTable(t *testing.T) {
@@ -294,7 +287,7 @@ func TestDNSRecordListAddressesTheZone(t *testing.T) {
 	isolate(t)
 	srv, last := server(t, http.StatusOK, twoRecords)
 
-	stdout, _, err := run(t, "dns", "record", "list", "--zone", "example.com",
+	stdout, _, err := run(t, "dns", "record", "list", "example.com",
 		"--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Equal(t, "/api/clouddns/v1/zone.json/example.com/records", last.path)
@@ -307,7 +300,7 @@ func TestDNSRecordListFilters(t *testing.T) {
 	isolate(t)
 	srv, last := server(t, http.StatusOK, twoRecords)
 
-	_, _, err := run(t, "dns", "record", "list", "--zone", "example.com",
+	_, _, err := run(t, "dns", "record", "list", "example.com",
 		"--name", "www", "--type", "A", "--rdata", "10.0.0.1",
 		"--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
@@ -328,7 +321,6 @@ func TestDNSRecordVerbsRequireAZone(t *testing.T) {
 		name string
 		args []string
 	}{
-		{name: "list", args: []string{"dns", "record", "list"}},
 		{name: "create", args: []string{"dns", "record", "create", "--name", "www", "--type", "A", "--rdata", "10.0.0.1"}},
 		{name: "update", args: []string{"dns", "record", "update", "rec-1", "--rdata", "10.0.0.2"}},
 		{name: "delete", args: []string{"dns", "record", "delete", "rec-1"}},
@@ -358,7 +350,7 @@ func TestDNSRecordListReportsAMissingZoneBeforeAMissingToken(t *testing.T) {
 	_, _, err := run(t, "dns", "record", "list")
 	require.Error(t, err)
 	require.Equal(t, errmap.ExitUsage, errmap.ExitCode(err))
-	require.Contains(t, errmap.Message(err), "--zone is required")
+	require.Contains(t, errmap.Message(err), "specify one zone name")
 }
 
 // TestDNSRecordEscapesTheZoneName pins that the zone name is escaped exactly
@@ -368,7 +360,7 @@ func TestDNSRecordEscapesTheZoneName(t *testing.T) {
 	isolate(t)
 	srv, last := server(t, http.StatusOK, twoRecords)
 
-	_, _, err := run(t, "dns", "record", "list", "--zone", "ex?ample.com",
+	_, _, err := run(t, "dns", "record", "list", "ex?ample.com",
 		"--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Equal(t, "/api/clouddns/v1/zone.json/ex?ample.com/records", last.path,
@@ -381,7 +373,7 @@ func TestDNSRecordRejectsAZoneNamingNothing(t *testing.T) {
 	var sent []request
 	srv := recordingServer(t, &sent, twoRecords)
 
-	_, _, err := run(t, "dns", "record", "list", "--zone", "..", "--token", "tok", "--api-base-url", srv)
+	_, _, err := run(t, "dns", "record", "list", "..", "--token", "tok", "--api-base-url", srv)
 	require.Error(t, err)
 	require.Equal(t, errmap.ExitUsage, errmap.ExitCode(err))
 	require.Empty(t, sent)

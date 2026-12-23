@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strconv"
+	"strings"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
@@ -16,33 +17,13 @@ import (
 	"github.com/ProbstenHias/anexia-cli/internal/resource"
 )
 
-// newDNSRecordCommand builds "dns record".
-//
-// A record is a resource rather than a sub-noun of the zone: it has its own
-// identifier and its own lifecycle, where a sub-noun is for a collection with
-// no identity of its own. So the zone it lives in is a scope flag, the way
-// "core tag delete" takes --service, and the positional argument stays the
-// thing being addressed.
-//
-// There is no get: go-anxcloud answers one with api.ErrOperationNotSupported,
-// and a verb that always fails is worse than a missing one.
 func newDNSRecordCommand(opts *globalOptions) *cobra.Command {
 	cmd := resource.Command(opts, resource.Spec[clouddnsv1.Record, *clouddnsv1.Record]{
-		Noun:   "record",
-		Short:  "Work with CloudDNS records",
-		List:   true,
-		Delete: true,
-		Identify: func(r *clouddnsv1.Record, id string) {
-			r.Identifier = id
-		},
-		Scope:         recordZoneFlag,
-		CreatePayload: recordCreateFlags,
-		Filters:       recordFilters,
-		Columns:       recordColumns(),
+		Noun: "record", Short: "Work with CloudDNS records", Delete: true,
+		Identify: func(r *clouddnsv1.Record, id string) { r.Identifier = id },
+		Scope:    recordZoneFlag, CreatePayload: recordCreateFlags, Columns: recordColumns(),
 	})
-
-	cmd.AddCommand(newDNSRecordUpdateCommand(opts))
-
+	cmd.AddCommand(newDNSRecordListCommand(opts), newDNSRecordGetCommand(opts), newDNSRecordUpdateCommand(opts))
 	return cmd
 }
 
@@ -56,51 +37,122 @@ func recordColumns() []resource.Column[clouddnsv1.Record] {
 	}
 }
 
-// recordZoneFlag declares --zone and writes it into the record, which is what
-// makes every record verb addressable at all.
-//
-// The value goes in unescaped, because go-anxcloud escapes it as one path
-// segment. Escaping it here too would address a different zone.
-func recordZoneFlag(flags *pflag.FlagSet) func(*clouddnsv1.Record) error {
-	zone := flags.String("zone", "", "name of the zone the record belongs to")
-
-	return func(r *clouddnsv1.Record) error {
-		scope, err := recordZone(*zone)
+func newDNSRecordListCommand(opts *globalOptions) *cobra.Command {
+	cmd := &cobra.Command{Use: "list <zone>", Short: "List records", ValidArgsFunction: cobra.NoFileCompletions,
+		Args: func(_ *cobra.Command, args []string) error {
+			if len(args) != 1 {
+				return errmap.Usagef("specify one zone name")
+			}
+			return nil
+		},
+	}
+	filter := clouddnsv1.Record{}
+	flags := cmd.Flags()
+	flags.StringVar(&filter.Name, "name", "", "only list records with this name")
+	flags.StringVar(&filter.Type, "type", "", "only list records of this type")
+	flags.StringVar(&filter.RData, "rdata", "", "only list records with this record data")
+	limit := flags.Int("limit", 0, "maximum results (0 means all)")
+	cmd.RunE = func(cmd *cobra.Command, args []string) error {
+		if *limit < 0 {
+			return errmap.Usagef("--limit must not be negative")
+		}
+		for name, value := range map[string]string{"name": filter.Name, "type": filter.Type, "rdata": filter.RData} {
+			if flags.Changed(name) && strings.TrimSpace(value) == "" {
+				return errmap.Usagef("--%s cannot be empty", name)
+			}
+		}
+		if err := resource.ValidateIdentifier("zone", args[0]); err != nil {
+			return err
+		}
+		w, err := opts.Writer(cmd.OutOrStdout())
 		if err != nil {
 			return err
 		}
+		a, err := opts.API(flags)
+		if err != nil {
+			return err
+		}
+		ctx, cancel := opts.Context(cmd.Context())
+		defer cancel()
+		query := filter
+		query.ZoneName = args[0]
+		records, err := listRecords(ctx, a, &query)
+		if err != nil {
+			return opts.Fail(fmt.Errorf("listing records in %q: %w", args[0], err))
+		}
+		if *limit > 0 && *limit < len(records) {
+			records = records[:*limit]
+		}
+		headers, _ := recordTable(&clouddnsv1.Record{})
+		return resource.RenderList(cmd, w, "records", records, headers, func(r *clouddnsv1.Record) []string {
+			_, row := recordTable(r)
+			return row
+		})
+	}
+	return cmd
+}
 
+func recordZoneFlag(flags *pflag.FlagSet) func(*clouddnsv1.Record) error {
+	zone := flags.String("zone", "", "name of the zone the record belongs to")
+	return func(r *clouddnsv1.Record) error {
+		scope, err := recordZone(*zone)
 		r.ZoneName = scope
-
-		return nil
+		return err
 	}
 }
 
-// recordZone validates a zone name.
 func recordZone(zone string) (string, error) {
 	if zone == "" {
 		return "", errmap.Usagef("--zone is required")
 	}
-
-	if err := resource.ValidateIdentifier("zone", zone); err != nil {
-		return "", err
-	}
-
-	return zone, nil
+	return zone, resource.ValidateIdentifier("zone", zone)
 }
 
-// recordFilters declares the three fields the Engine's record list accepts as
-// query parameters, which go-anxcloud reads off the same object's fields.
-func recordFilters(flags *pflag.FlagSet) func(*clouddnsv1.Record) {
-	name := flags.String("name", "", "only list records with this name")
-	recordType := flags.String("type", "", "only list records of this type")
-	rdata := flags.String("rdata", "", "only list records with this record data")
-
-	return func(r *clouddnsv1.Record) {
-		r.Name = *name
-		r.Type = *recordType
-		r.RData = *rdata
+func newDNSRecordGetCommand(opts *globalOptions) *cobra.Command {
+	return &cobra.Command{
+		Use: "get <zone> <record-id> | <zone> <name> <type>", Short: "Get a record",
+		Args: recordSelectorArgs, ValidArgsFunction: cobra.NoFileCompletions,
+		RunE: func(cmd *cobra.Command, args []string) error {
+			w, err := opts.Writer(cmd.OutOrStdout())
+			if err != nil {
+				return err
+			}
+			a, err := opts.API(cmd.Flags())
+			if err != nil {
+				return err
+			}
+			ctx, cancel := opts.Context(cmd.Context())
+			defer cancel()
+			r, err := findRecord(ctx, a, args[0], args[1:]...)
+			if err != nil {
+				return opts.Fail(fmt.Errorf("reading record in %q: %w", args[0], err))
+			}
+			return renderRecord(w, r)
+		},
 	}
+}
+
+func recordSelectorArgs(cmd *cobra.Command, args []string) error {
+	if err := cobra.RangeArgs(2, 3)(cmd, args); err != nil {
+		return errmap.Usage(err)
+	}
+	if err := resource.ValidateIdentifier("zone", args[0]); err != nil {
+		return err
+	}
+	if len(args) == 2 {
+		return resource.ValidateIdentifier("record", args[1])
+	}
+	if strings.TrimSpace(args[2]) == "" {
+		return errmap.Usagef("record type cannot be empty")
+	}
+	return nil
+}
+
+func recordName(name string) string {
+	if name == "" {
+		return "@"
+	}
+	return name
 }
 
 // recordFields registers the flags shared by record create and update.
@@ -231,9 +283,9 @@ func newDNSRecordUpdateCommand(opts *globalOptions) *cobra.Command {
 // to read a single record: the Engine has no endpoint for one.
 //
 // The listing is unpaginated, so a single request returns the whole zone.
-func findRecord(ctx context.Context, a api.API, scope, identifier string) (*clouddnsv1.Record, error) {
+func listRecords(ctx context.Context, a api.API, filter *clouddnsv1.Record) ([]clouddnsv1.Record, error) {
 	var info types.PageInfo
-	if err := a.List(ctx, &clouddnsv1.Record{ZoneName: scope}, api.Paged(1, resource.MaxLimit, &info)); err != nil {
+	if err := a.List(ctx, filter, api.Paged(1, resource.MaxLimit, &info)); err != nil {
 		return nil, err
 	}
 
@@ -241,32 +293,31 @@ func findRecord(ctx context.Context, a api.API, scope, identifier string) (*clou
 
 	info.Next(&records)
 
-	if err := info.Error(); err != nil {
+	return records, info.Error()
+}
+
+func findRecord(ctx context.Context, a api.API, scope string, selector ...string) (*clouddnsv1.Record, error) {
+	records, err := listRecords(ctx, a, &clouddnsv1.Record{ZoneName: scope})
+	if err != nil {
 		return nil, err
 	}
-
+	var ids []string
+	var found *clouddnsv1.Record
 	for i := range records {
-		if records[i].Identifier != identifier {
-			continue
+		r := &records[i]
+		if len(selector) == 1 && strings.EqualFold(r.Identifier, selector[0]) ||
+			len(selector) == 2 && strings.EqualFold(recordName(r.Name), recordName(selector[0])) && strings.EqualFold(r.Type, selector[1]) {
+			ids = append(ids, r.Identifier)
+			found = r
 		}
-
-		found := records[i]
-
-		// The Engine returns TXT data enclosed in quotes and expects it
-		// back without them: go-anxcloud adds a pair of its own when it
-		// looks for the record in the update's response. Passing the listed
-		// value straight through would send doubled quotes, so the record
-		// would be written with data the user never asked for and then
-		// reported as not found. Undoing the Engine's quoting here is what
-		// makes an update that only touches the TTL leave the data alone.
-		found.RData = unquoteTXT(found.Type, found.RData)
-
-		return &found, nil
 	}
-
-	// Wrapped as a not-found so a missing record exits 4 like every other
-	// missing object, rather than as an unclassified failure.
-	return nil, fmt.Errorf("%w: no record with that identifier in zone %q", api.ErrNotFound, scope)
+	if len(ids) > 1 {
+		return nil, errmap.Usagef("multiple records match in zone %q; use a record ID: %s", scope, strings.Join(ids, ", "))
+	}
+	if found == nil {
+		return nil, fmt.Errorf("%w: no matching record in zone %q", api.ErrNotFound, scope)
+	}
+	return found, nil
 }
 
 // checkTTL refuses a TTL of zero on a record write.
@@ -311,6 +362,7 @@ func unquoteTXT(recordType, rdata string) string {
 // applyRecordChanges writes the flags the user set onto the record read from
 // the Engine, leaving everything else as it came back.
 func applyRecordChanges(flags *pflag.FlagSet, fields recordFields, r *clouddnsv1.Record) error {
+	r.RData = unquoteTXT(r.Type, r.RData)
 	changed := 0
 
 	for name, apply := range map[string]func(){
@@ -346,8 +398,12 @@ func renderRecord(w *output.Writer, r *clouddnsv1.Record) error {
 		return w.Object(r)
 	}
 
-	columns := recordColumns()
+	headers, row := recordTable(r)
+	return w.Table(headers, [][]string{row})
+}
 
+func recordTable(r *clouddnsv1.Record) ([]string, []string) {
+	columns := recordColumns()
 	headers := make([]string, len(columns))
 	row := make([]string, len(columns))
 
@@ -356,5 +412,5 @@ func renderRecord(w *output.Writer, r *clouddnsv1.Record) error {
 		row[i] = c.Value(r)
 	}
 
-	return w.Table(headers, [][]string{row})
+	return headers, row
 }
