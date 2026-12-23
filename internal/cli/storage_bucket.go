@@ -147,7 +147,7 @@ type bucketWriteFlags struct {
 func (f *bucketWriteFlags) register(cmd *cobra.Command) {
 	cmd.Flags().StringVar(&f.description, "description", "", "bucket description")
 	cmd.Flags().BoolVar(&f.versioning, "versioning", false, "enable or disable versioning")
-	cmd.Flags().DurationVar(&f.lifetime, "object-lock-lifetime", 0, "object lock lifetime (maximum 168h); can only be enabled at creation and cannot be disabled once enabled")
+	cmd.Flags().DurationVar(&f.lifetime, "object-lock-lifetime", 0, "object lock lifetime in whole days, such as 24h (maximum 168h); can only be enabled at creation and cannot be disabled once enabled")
 }
 
 func (f bucketWriteFlags) body(cmd *cobra.Command) (map[string]any, error) {
@@ -160,10 +160,10 @@ func (f bucketWriteFlags) body(cmd *cobra.Command) (map[string]any, error) {
 	}
 	if cmd.Flags().Changed("object-lock-lifetime") {
 		const day = 24 * time.Hour
-		if f.lifetime < 0 || f.lifetime > 7*day {
-			return nil, errmap.Usagef("--object-lock-lifetime must be between 0 and 168h")
+		if f.lifetime < 0 || f.lifetime > 7*day || f.lifetime%day != 0 {
+			return nil, errmap.Usagef("--object-lock-lifetime must be 0 to 7 whole days, such as 24h or 168h")
 		}
-		body["object_lock_lifetime"] = float64(f.lifetime) / float64(day)
+		body["object_lock_lifetime"] = int(f.lifetime / day)
 	}
 	return body, nil
 }

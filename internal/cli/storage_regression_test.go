@@ -44,3 +44,19 @@ func TestStorageCreateRejectsFlagsBeforeRequest(t *testing.T) {
 		})
 	}
 }
+
+func TestStorageUpdateRejectsInvalidValuesBeforeRequest(t *testing.T) {
+	const id = "0123456789abcdef0123456789abcdef"
+	for _, args := range [][]string{
+		{"user", "update", id, "--full-name="},
+		{"bucket", "update", id, "--object-lock-lifetime=36h"},
+	} {
+		t.Run(args[0], func(t *testing.T) {
+			isolate(t)
+			srv, req := server(t, 200, `{}`)
+			_, _, err := run(t, append([]string{"--api-base-url", srv.URL, "--token", "test-token", "storage"}, args...)...)
+			require.Equal(t, errmap.ExitUsage, errmap.ExitCode(err), "%v", err)
+			require.Empty(t, req.method)
+		})
+	}
+}
