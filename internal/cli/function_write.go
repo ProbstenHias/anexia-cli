@@ -4,12 +4,14 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
+	"fmt"
 	"mime"
 	"net/http"
 	"net/netip"
 	"net/url"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
@@ -22,11 +24,12 @@ import (
 )
 
 type functionFields struct {
-	name, app, runtime, entrypoint               string
-	archive                                      string
-	git, s3                                      e5e.StorageBackendMeta
-	env, secrets, hosts                          []string
-	memory, cpu, timeout, concurrency, keepAlive int
+	name, app, runtime, entrypoint      string
+	archive                             string
+	git, s3                             e5e.StorageBackendMeta
+	env, secrets, hosts                 []string
+	memory, cpu, concurrency, keepAlive int
+	timeout                             time.Duration
 }
 
 func newFunctionWriteCommand(opts *globalOptions, create bool) *cobra.Command {
@@ -54,13 +57,13 @@ func (f *functionFields) register(cmd *cobra.Command) {
 	flags.StringVar(&f.app, "app", "", "application name or identifier")
 	flags.StringVar(&f.runtime, "runtime", "", "function runtime")
 	flags.StringVar(&f.entrypoint, "entrypoint", "", "function entrypoint")
-	flags.StringVar(&f.archive, "archive", "", "local source archive")
-	flags.StringVar(&f.git.URL, "git-url", "", "Git repository URL without credentials")
+	flags.StringVar(&f.archive, "archive", "", "local archive (replaces the whole source)")
+	flags.StringVar(&f.git.URL, "git-url", "", "Git repository URL without credentials (Git flags replace the whole source)")
 	flags.StringVar(&f.git.Branch, "git-branch", "", "Git branch")
 	flags.StringVar(&f.git.Username, "git-username-file", "", "Git username from a file or - for stdin")
 	flags.StringVar(&f.git.Password, "git-password-file", "", "Git password from a file or - for stdin")
 	flags.StringVar(&f.git.PrivateKey, "git-private-key-file", "", "Git private key from a file or - for stdin")
-	flags.StringVar(&f.s3.Endpoint, "s3-endpoint", "", "S3 endpoint without credentials")
+	flags.StringVar(&f.s3.Endpoint, "s3-endpoint", "", "S3 endpoint without credentials (S3 flags replace the whole source)")
 	flags.StringVar(&f.s3.BucketName, "s3-bucket", "", "S3 bucket name")
 	flags.StringVar(&f.s3.ObjectPath, "s3-object", "", "S3 object path")
 	flags.StringVar(&f.s3.AccessKey, "s3-access-key-file", "", "S3 access key from a file or - for stdin")
@@ -68,11 +71,11 @@ func (f *functionFields) register(cmd *cobra.Command) {
 	flags.StringArrayVar(&f.env, "env", nil, "environment variable KEY=VALUE (repeatable)")
 	flags.StringArrayVar(&f.secrets, "secret-env", nil, "secret environment variable KEY=FILE (repeatable; - for stdin)")
 	flags.StringArrayVar(&f.hosts, "hostname", nil, "hostname mapping host=ip (repeatable)")
-	flags.IntVar(&f.memory, "memory", 0, "memory quota (Engine units)")
-	flags.IntVar(&f.cpu, "cpu", 0, "CPU quota (Engine units)")
-	flags.IntVar(&f.timeout, "execution-timeout", 0, "timeout for one function run (Engine units)")
+	flags.IntVar(&f.memory, "memory", 0, "memory quota in MiB")
+	flags.IntVar(&f.cpu, "cpu", 0, "CPU time quota in percent")
+	flags.DurationVar(&f.timeout, "execution-timeout", 0, "timeout for one function run (positive whole seconds, e.g. 30s)")
 	flags.IntVar(&f.concurrency, "concurrency", 0, "concurrency quota")
-	flags.IntVar(&f.keepAlive, "keep-alive", 0, "keep-alive quota (Engine units)")
+	flags.IntVar(&f.keepAlive, "keep-alive", 0, "keep-alive quota (API does not document the unit)")
 }
 
 func (f *functionFields) save(ctx context.Context, cmd *cobra.Command, r e5eResource[e5e.Function, *e5e.Function], input string, create bool) (e5e.Function, error) {
@@ -140,7 +143,7 @@ func (f *functionFields) apply(ctx context.Context, cmd *cobra.Command, opts *gl
 		value int
 		dest  *int
 	}{
-		{"memory", f.memory, &item.QuotaMemory}, {"cpu", f.cpu, &item.QuotaCPU}, {"execution-timeout", f.timeout, &item.QuotaTimeout}, {"concurrency", f.concurrency, &item.QuotaConcurrency}, {"keep-alive", f.keepAlive, &item.KeepAlive},
+		{"memory", f.memory, &item.QuotaMemory}, {"cpu", f.cpu, &item.QuotaCPU}, {"concurrency", f.concurrency, &item.QuotaConcurrency}, {"keep-alive", f.keepAlive, &item.KeepAlive},
 	} {
 		if !flags.Changed(field.flag) {
 			continue
@@ -149,6 +152,12 @@ func (f *functionFields) apply(ctx context.Context, cmd *cobra.Command, opts *gl
 			return errmap.Usagef("--%s must be positive; the Engine client cannot send zero", field.flag)
 		}
 		*field.dest = field.value
+	}
+	if flags.Changed("execution-timeout") {
+		if f.timeout <= 0 || f.timeout%time.Second != 0 {
+			return errmap.Usagef("--execution-timeout must be a positive whole number of seconds")
+		}
+		item.QuotaTimeout = int(f.timeout / time.Second)
 	}
 	if flags.Changed("app") {
 		id, err := appResource(opts).resolve(ctx, cmd, f.app)
@@ -179,6 +188,15 @@ func (f *functionFields) source(cmd *cobra.Command, item *e5e.Function, read fun
 		return errmap.Usagef("choose exactly one source: Git, S3 or --archive")
 	case git:
 		meta := *f.git.StorageBackendMetaGit
+		if item.StorageBackend == e5e.StorageBackendGit && item.StorageBackendMeta != nil && item.StorageBackendMeta.StorageBackendMetaGit != nil {
+			old := item.StorageBackendMeta.StorageBackendMetaGit
+			if !flags.Changed("git-branch") {
+				meta.Branch = old.Branch
+			}
+			if err := requireSourceCredentials(cmd, map[string]string{"git-username-file": old.Username, "git-password-file": old.Password, "git-private-key-file": old.PrivateKey}); err != nil {
+				return err
+			}
+		}
 		if !sourceURL(meta.URL) {
 			return errmap.Usagef("Git requires --git-url with a URL without embedded credentials or query parameters")
 		}
@@ -192,6 +210,12 @@ func (f *functionFields) source(cmd *cobra.Command, item *e5e.Function, read fun
 		item.StorageBackendMeta = &e5e.StorageBackendMeta{StorageBackendMetaGit: &meta}
 	case s3:
 		meta := *f.s3.StorageBackendMetaS3
+		if item.StorageBackend == e5e.StorageBackendS3 && item.StorageBackendMeta != nil && item.StorageBackendMeta.StorageBackendMetaS3 != nil {
+			old := item.StorageBackendMeta.StorageBackendMetaS3
+			if err := requireSourceCredentials(cmd, map[string]string{"s3-access-key-file": old.AccessKey, "s3-secret-key-file": old.SecretKey}); err != nil {
+				return err
+			}
+		}
 		if !sourceURL(meta.Endpoint) || meta.BucketName == "" || meta.ObjectPath == "" {
 			return errmap.Usagef("S3 requires --s3-endpoint (without credentials), --s3-bucket and --s3-object")
 		}
@@ -219,6 +243,10 @@ func (f *functionFields) source(cmd *cobra.Command, item *e5e.Function, read fun
 		item.StorageBackendMeta = &e5e.StorageBackendMeta{StorageBackendMetaArchive: &e5e.StorageBackendMetaArchive{Name: filepath.Base(f.archive), Content: "data:" + contentType + ";base64," + base64.StdEncoding.EncodeToString([]byte(data))}}
 	case create:
 		return errmap.Usagef("choose exactly one source: Git, S3 or --archive")
+	case item.StorageBackend == e5e.StorageBackendArchive:
+		if item.StorageBackendMeta == nil || item.StorageBackendMeta.StorageBackendMetaArchive == nil || strings.TrimSpace(item.StorageBackendMeta.Content) == "" {
+			return errmap.Usagef("cannot preserve archive contents; supply --archive again")
+		}
 	case item.StorageBackend == e5e.StorageBackendGit || item.StorageBackend == e5e.StorageBackendS3:
 		return errmap.Usagef("cannot preserve existing source credentials; provide the Git or S3 source again with its credentials")
 	}
@@ -230,6 +258,15 @@ func sourceURL(input string) bool {
 	return err == nil && u.Scheme != "" && u.Host != "" && u.User == nil && u.RawQuery == "" && u.Fragment == ""
 }
 
+func requireSourceCredentials(cmd *cobra.Command, existing map[string]string) error {
+	for _, flag := range []string{"git-username-file", "git-password-file", "git-private-key-file", "s3-access-key-file", "s3-secret-key-file"} {
+		if existing[flag] != "" && !cmd.Flags().Changed(flag) {
+			return errmap.Usagef("source flags replace the whole source; supply the existing credential again with --%s", flag)
+		}
+	}
+	return nil
+}
+
 func readFunctionCredentials(cmd *cobra.Command, read func(string) (string, error), fields map[string]*string) error {
 	for flag, dest := range fields {
 		if !cmd.Flags().Changed(flag) {
@@ -237,10 +274,14 @@ func readFunctionCredentials(cmd *cobra.Command, read func(string) (string, erro
 		}
 		value, err := read(*dest)
 		if err != nil {
-			return err
+			return errmap.Usagef("cannot read credential input for --%s", flag)
 		}
-		if value == "" {
+		trimmed := strings.TrimRight(value, "\r\n")
+		if trimmed == "" {
 			return errmap.Usagef("--%s input must not be empty", flag)
+		}
+		if flag != "git-private-key-file" {
+			value = trimmed
 		}
 		*dest = value
 	}
@@ -250,6 +291,14 @@ func readFunctionCredentials(cmd *cobra.Command, read func(string) (string, erro
 func (f *functionFields) configuration(item *e5e.Function, read func(string) (string, error)) error {
 	vars := []e5e.EnvironmentVariable{}
 	replaced := map[string]bool{}
+	existingSecrets := map[string]bool{}
+	if item.EnvironmentVariables != nil {
+		for _, v := range *item.EnvironmentVariables {
+			if v.Secret {
+				existingSecrets[v.Name] = true
+			}
+		}
+	}
 	for _, group := range []struct {
 		values []string
 		secret bool
@@ -260,11 +309,19 @@ func (f *functionFields) configuration(item *e5e.Function, read func(string) (st
 				return errmap.Usagef("use one KEY=VALUE or KEY=FILE per environment variable")
 			}
 			if group.secret {
+				if value == "" {
+					return errmap.Usagef("--secret-env requires a file or - for variable %q", key)
+				}
 				result, err := read(value)
 				if err != nil {
-					return err
+					return errmap.Usagef("cannot read --secret-env input for variable %q", key)
 				}
-				value = result
+				value = strings.TrimRight(result, "\r\n")
+				if value == "" {
+					return errmap.Usagef("--secret-env input for variable %q must not be empty", key)
+				}
+			} else if existingSecrets[key] {
+				return errmap.Usagef("%q is an existing secret; use --secret-env to update it", key)
 			}
 			replaced[key] = true
 			vars = append(vars, e5e.EnvironmentVariable{Name: key, Value: value, Secret: group.secret})
@@ -309,8 +366,16 @@ func (f *functionFields) configuration(item *e5e.Function, read func(string) (st
 }
 
 func safeFunctionError(err error) error {
-	if err == nil {
-		return nil
+	if err == nil || errors.Is(err, command.ErrPageBackstop) {
+		return err
+	}
+	if errors.Is(err, context.Canceled) {
+		return context.Canceled
+	}
+	var status api.HTTPError
+	if errors.As(err, &status) {
+		code := status.StatusCode()
+		return fmt.Errorf("HTTP %d: %w", code, api.NewHTTPError(code, "", nil, nil))
 	}
 	switch errmap.ExitCode(err) {
 	case errmap.ExitAuth:
@@ -326,6 +391,10 @@ func safeFunctionError(err error) error {
 		}
 		return api.RateLimitError{}
 	default:
-		return errors.New("request failed; response omitted to protect secrets")
+		var transport *url.Error
+		if errors.As(err, &transport) {
+			return errors.New("connection to the Engine failed")
+		}
+		return errors.New("could not process the Engine response; details omitted to protect secrets")
 	}
 }

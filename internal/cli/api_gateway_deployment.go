@@ -48,7 +48,9 @@ func newFrontierDeployment(opts *globalOptions) *cobra.Command {
 		if err != nil {
 			return d, err
 		}
-		if err := legacy.Create(ctx, &d); err != nil {
+		requestCtx, cancel := opts.Context(cmd.Context())
+		defer cancel()
+		if err := legacy.Create(requestCtx, &d); err != nil {
 			return d, err
 		}
 		d.APIIdentifier = a.Identifier

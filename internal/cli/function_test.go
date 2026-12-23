@@ -163,3 +163,81 @@ func TestFunctionCreateArchiveResolvesAppName(t *testing.T) {
 	require.NoError(t, err)
 	require.Contains(t, out, "demo")
 }
+
+func TestFunctionUpdateSafety(t *testing.T) {
+	isolate(t)
+	const id = "0123456789abcdef0123456789abcdef"
+	for _, tt := range []struct {
+		name, current, want string
+		flags               []string
+	}{
+		{"secret downgrade", `{"environment_variables":[{"name":"TOKEN","secret":true}]}`, "--secret-env", []string{"--env", "TOKEN=value"}},
+		{"fractional timeout", `{}`, "positive whole number of seconds", []string{"--execution-timeout", "1500ms"}},
+		{"missing archive content", `{"storage_backend":"archive","storage_backend_meta":{"archive_file":{"name":"source.zip"}}}`, "--archive", []string{"--name", "demo"}},
+		{"missing S3 credentials", `{"storage_backend":"s3","storage_backend_meta":{"s3_secret_key":"redacted"}}`, "--s3-secret-key-file", []string{"--s3-endpoint", "https://s3.example.com", "--s3-bucket", "bucket", "--s3-object", "source.zip"}},
+		{"missing archive", `{"storage_backend":"archive"}`, "--archive", []string{"--name", "demo"}},
+		{"missing git password", `{"storage_backend":"git","storage_backend_meta":{"git_password":"redacted"}}`, "--git-password-file", []string{"--git-url", "https://example.com/repo"}},
+		{"secret used as filename", `{}`, "TOKEN", []string{"--secret-env", "TOKEN=fixture-do-not-print"}},
+		{"secret empty filename", `{}`, "TOKEN", []string{"--secret-env", "TOKEN="}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			srv, last := server(t, 200, tt.current)
+			out, notices, err := run(t, append([]string{"--api-base-url", srv.URL, "--token", "token", "function", "update", id}, tt.flags...)...)
+			require.ErrorContains(t, err, tt.want)
+			require.NotContains(t, out+notices+err.Error(), "fixture-do-not-print")
+			require.NotContains(t, err.Error(), "--file")
+			require.Equal(t, "GET", last.method)
+		})
+	}
+}
+
+func TestFunctionWriteUnitsAndSecretInput(t *testing.T) {
+	isolate(t)
+	const id = "0123456789abcdef0123456789abcdef"
+	srv, last := server(t, 200, `{"storage_backend":"git","storage_backend_meta":{"git_branch":"main"}}`)
+	_, _, err := runWithInput(t, "secret\r\n", "--api-base-url", srv.URL, "--token", "token", "function", "update", id, "--git-url", "https://example.com/repo", "--git-password-file", "-", "--memory", "512", "--cpu", "50", "--execution-timeout", "1m")
+	require.NoError(t, err)
+	require.Equal(t, "PUT", last.method)
+	require.JSONEq(t, `{"identifier":"`+id+`","storage_backend":"git","storage_backend_meta":{"git_url":"https://example.com/repo","git_branch":"main","git_password":"secret"},"quota_memory":512,"quota_cpu":50,"quota_timeout":60}`, last.body)
+}
+
+func TestFunctionHTTPErrorDoesNotPrintBody(t *testing.T) {
+	isolate(t)
+	srv, _ := server(t, 422, `{"message":"fixture-do-not-print"}`)
+	_, _, err := run(t, "--api-base-url", srv.URL, "--token", "token", "function", "list")
+	require.ErrorContains(t, err, "422")
+	require.NotContains(t, err.Error(), "fixture-do-not-print")
+}
+
+func TestFunctionSecretFiles(t *testing.T) {
+	isolate(t)
+	const id = "0123456789abcdef0123456789abcdef"
+	for _, tt := range []struct {
+		name, flag, input, field string
+		wantErr                  bool
+	}{
+		{"secret environment value", "--secret-env", "value\r\n", `"environment_variables":[{"name":"TOKEN","value":"value","secret":true}]`, false},
+		{"private key", "--git-private-key-file", "key\n", `"git_private_key":"key\n"`, false},
+		{"empty secret", "--secret-env", "\r\n", "", true},
+		{"empty credential", "--git-private-key-file", "\r\n", "", true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			srv, last := server(t, 200, `{}`)
+			args := []string{"--api-base-url", srv.URL, "--token", "token", "function", "update", id, tt.flag}
+			if tt.flag == "--secret-env" {
+				args = append(args, "TOKEN=-")
+			} else {
+				args = append(args, "-", "--git-url", "https://example.com/repo")
+			}
+			_, _, err := runWithInput(t, tt.input, args...)
+			if tt.wantErr {
+				require.ErrorContains(t, err, "must not be empty")
+				require.Equal(t, "GET", last.method)
+				return
+			}
+			require.NoError(t, err)
+			require.Equal(t, "PUT", last.method)
+			require.Contains(t, last.body, tt.field)
+		})
+	}
+}
