@@ -91,13 +91,22 @@ func lbRuleFlags[T any](cmd *cobra.Command, create bool, parent lbPayload[T], fi
 		names = append(names, field.flag)
 	}
 	if create {
+		required := []string{"name"}
+		if f.Lookup("criterion") != nil {
+			required = append(required, "criterion", "value")
+		} else {
+			required = append(required, "type", "action")
+		}
+		command.Required(cmd, required...)
 		for _, name := range []string{"frontend", "backend"} {
 			f.String(name, "", name+" name or identifier (choose one parent)")
 		}
 	}
 	return func(ctx context.Context, cmd *cobra.Command, o *T) error {
-		if err := command.RequireChanges(cmd, names...); err != nil {
-			return err
+		if !create {
+			if err := command.RequireChanges(cmd, names...); err != nil {
+				return err
+			}
 		}
 		position, targets := fields(o)
 		for _, field := range targets {

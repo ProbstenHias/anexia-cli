@@ -21,8 +21,8 @@ func TestLBChildPayloads(t *testing.T) {
 		{"server", "server", "backend", "ip", "192.0.2.1", []string{"--address=192.0.2.1", "--port=80"}},
 		{"frontend", "frontend", "load-balancer", "mode", "tcp", []string{"--mode=tcp"}},
 		{"bind", "bind", "frontend", "address", "192.0.2.1", []string{"--address=192.0.2.1", "--port=80", "--tls=false"}},
-		{"acl", "ACL", "backend", "criterion", "src", []string{"--criterion=src", "--index=0"}},
-		{"rule", "rule", "frontend", "action", "deny", []string{"--action=deny", "--index=0"}},
+		{"acl", "ACL", "backend", "criterion", "src", []string{"--criterion=src", "--value=192.0.2.1", "--index=0"}},
+		{"rule", "rule", "frontend", "action", "deny", []string{"--type=connection", "--action=deny", "--index=0"}},
 	} {
 		t.Run(tt.noun, func(t *testing.T) {
 			isolate(t)

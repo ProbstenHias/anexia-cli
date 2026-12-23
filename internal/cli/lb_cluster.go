@@ -1,8 +1,10 @@
 package cli
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"io"
 
 	"github.com/anexia/go-anxsdk/v1/lbaas"
 	"github.com/spf13/cobra"
@@ -117,8 +119,16 @@ func newLBClusterBalancerCommand(opts *globalOptions) *cobra.Command {
 					Frontends []lbv2.Frontend `json:"frontends"`
 					Backends  []lbv2.Backend  `json:"backends"`
 				}
-				if err := json.Unmarshal(data, &definition); err != nil {
+				dec := json.NewDecoder(bytes.NewReader(data))
+				dec.DisallowUnknownFields()
+				if err := dec.Decode(&definition); err != nil {
 					return errmap.Usagef("invalid --definition-file: %v", err)
+				}
+				if err := dec.Decode(&struct{}{}); err != io.EOF {
+					return errmap.Usagef("invalid --definition-file: expected exactly one JSON object")
+				}
+				if definition.Frontends == nil || definition.Backends == nil {
+					return errmap.Usagef("--definition-file must contain frontends and backends arrays")
 				}
 				o.Definition = &lbv2.Definition{Frontends: definition.Frontends, Backends: definition.Backends}
 			}

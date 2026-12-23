@@ -40,4 +40,6 @@ func TestLBClusterWaitFailure(t *testing.T) {
 	defer srv.Close()
 	_, _, err := run(t, "lb", "cluster", "create", "--name=office", "--implementation=haproxy", "--wait", "--api-base-url", srv.URL, "--token", "test-token")
 	require.ErrorContains(t, err, "entered error state")
+	require.ErrorContains(t, err, "created cluster")
+	require.ErrorContains(t, err, id)
 }
