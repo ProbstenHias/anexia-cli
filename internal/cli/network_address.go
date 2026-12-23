@@ -264,6 +264,10 @@ func addressCreate(opts *globalOptions) *cobra.Command {
 		if err != nil {
 			return networkCreateResult{}, &networkCreateWaitError{noun: "address", id: created.Identifier, cause: err}
 		}
+		var requestedRDNS *string
+		if body.RdnsName != "" {
+			requestedRDNS = &body.RdnsName
+		}
 		var a ipam.AddressGetResponse
 		err = command.Poll(cmd.Context(), cmd.ErrOrStderr(), "address "+created.Identifier, *timeout, time.Second, func(ctx context.Context) (bool, error) {
 			requestCtx, cancel := opts.Context(ctx)
@@ -275,7 +279,7 @@ func addressCreate(opts *globalOptions) *cobra.Command {
 		if err != nil {
 			return networkCreateResult{}, &networkCreateWaitError{noun: "address", id: created.Identifier, cause: err}
 		}
-		return networkCreateResult{object: a, name: a.Name, id: a.Identifier, description: a.DescriptionCustomer}, warnAddressRDNS(cmd.ErrOrStderr(), "created", a.Identifier, body.RdnsName, a.RdnsName)
+		return networkCreateResult{object: a, name: a.Name, id: a.Identifier, description: a.DescriptionCustomer}, warnAddressRDNS(cmd.ErrOrStderr(), "created", a.Identifier, requestedRDNS, a.RdnsName)
 	})
 	flags := cmd.Flags()
 	flags.StringVar(&request.Prefix, "prefix", "", "prefix CIDR or identifier")
@@ -326,7 +330,7 @@ func addressUpdate(opts *globalOptions) *cobra.Command {
 		if err != nil {
 			return ipam.AddressGetResponse{}, fmt.Errorf("update was applied, but reading the address back failed: %w", err)
 		}
-		return address, warnAddressRDNS(cmd.ErrOrStderr(), "updated", address.Identifier, rdns, address.RdnsName)
+		return address, warnAddressRDNS(cmd.ErrOrStderr(), "updated", address.Identifier, body.RdnsName, address.RdnsName)
 	})
 	cmd.Flags().StringVar(&description, "description", "", "customer description; empty clears it")
 	cmd.Flags().StringVar(&rdns, "rdns", "", "reverse DNS name; empty clears it")
@@ -334,11 +338,18 @@ func addressUpdate(opts *globalOptions) *cobra.Command {
 	return cmd
 }
 
-func warnAddressRDNS(notices io.Writer, action, id, requested string, actual *string) error {
-	if requested == "" || actual != nil && strings.EqualFold(strings.TrimSuffix(requested, "."), strings.TrimSuffix(*actual, ".")) {
+func warnAddressRDNS(notices io.Writer, action, id string, requested, actual *string) error {
+	if requested == nil {
 		return nil
 	}
-	_, err := fmt.Fprintf(notices, "warning: address %s was %s, but the Engine did not set the reverse DNS name to %q\n", id, action, requested)
+	var current string
+	if actual != nil {
+		current = *actual
+	}
+	if strings.EqualFold(strings.TrimSuffix(*requested, "."), strings.TrimSuffix(current, ".")) {
+		return nil
+	}
+	_, err := fmt.Fprintf(notices, "warning: address %s was %s, but its reverse DNS name is %q instead of %q\n", id, action, current, *requested)
 	return err
 }
 
