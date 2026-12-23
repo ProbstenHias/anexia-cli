@@ -174,7 +174,6 @@ func NewRootCommand(d Deps) *cobra.Command {
 	root := &cobra.Command{
 		Use:   "anexia",
 		Short: "Command-line interface for the Anexia Engine API",
-		Long:  "anexia talks to the Anexia Engine API using the official go-anxcloud client.",
 		// Errors are reported by main, so cobra must not add usage noise.
 		SilenceUsage:  true,
 		SilenceErrors: true,
@@ -209,24 +208,25 @@ func NewRootCommand(d Deps) *cobra.Command {
 	flags.BoolVarP(&opts.assumeYes, "yes", "y", false, "skip confirmation prompts")
 	flags.DurationVar(&opts.timeout, "timeout", 30*time.Second, "timeout for API requests")
 
-	root.AddCommand(
-		newCoreCommand(opts),
-		newNetworkCommand(opts),
-		newDNSCommand(opts),
-		newKubernetesCommand(opts),
-		newVSphereCommand(opts),
-		newConfigCommand(opts),
-		newVersionCommand(),
-		newMovedCommand("location", "anexia core location list"),
-		newCompletionCommand(root),
-	)
 	help := newHelpCommand(root)
 	root.SetHelpCommand(help)
-	root.AddCommand(help)
+	addGroup(root, "compute", "Compute:", newLocationCommand(opts), newVMCommand(opts), newK8sCommand(opts), newFunctionCommand(opts))
+	addGroup(root, "network", "Networking:", append(newNetworkCommands(opts), newDNSCommand(opts), newLBCommand(opts), newAPIGatewayCommand(opts))...)
+	addGroup(root, "inventory", "Inventory and accounts:", append(newInventoryCommands(opts), newAccountCommands(opts)...)...)
+	addGroup(root, "storage", "Storage:", newStorageCommand(opts))
+	addGroup(root, "local", "Local setup:", newConfigCommand(opts), newVersionCommand(), newCompletionCommand(root), help)
 
 	markUsageErrors(root)
 
 	return root
+}
+
+func addGroup(root *cobra.Command, id, title string, commands ...*cobra.Command) {
+	root.AddGroup(&cobra.Group{ID: id, Title: title})
+	for _, cmd := range commands {
+		cmd.GroupID = id
+	}
+	root.AddCommand(commands...)
 }
 
 func newCompletionCommand(root *cobra.Command) *cobra.Command {
@@ -350,24 +350,6 @@ func newHelpCommand(root *cobra.Command) *cobra.Command {
 			target, _, _ := root.Find(args)
 
 			return target.Help()
-		},
-	}
-}
-
-// newMovedCommand points a command that used to exist at its replacement.
-// Cobra's suggestions cannot help here, because the old name is not a near
-// miss of any current one, so without this the user only sees "unknown
-// command" and has to find the migration note in the README.
-//
-// It is hidden, so it does not appear in help or completion as if it worked.
-func newMovedCommand(name, replacement string) *cobra.Command {
-	return &cobra.Command{
-		Use:                name,
-		Short:              "Moved to " + replacement,
-		Hidden:             true,
-		DisableFlagParsing: true,
-		RunE: func(_ *cobra.Command, _ []string) error {
-			return errmap.Usagef("%q has moved, use %q instead", name, replacement)
 		},
 	}
 }

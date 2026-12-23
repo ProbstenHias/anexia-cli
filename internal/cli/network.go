@@ -10,15 +10,12 @@ import (
 	"github.com/ProbstenHias/anexia-cli/internal/resource"
 )
 
-// newNetworkCommand builds the "network" group, covering the Engine's IP
-// address management: the VLANs things are deployed into and the prefixes and
-// addresses that live inside them.
-func newNetworkCommand(opts *globalOptions) *cobra.Command {
-	return resource.Group("network", "VLANs, prefixes, and IP addresses",
+func newNetworkCommands(opts *globalOptions) []*cobra.Command {
+	return []*cobra.Command{
 		newNetworkVlanCommand(opts),
 		newNetworkPrefixCommand(opts),
 		newNetworkAddressCommand(opts),
-	)
+	}
 }
 
 // newNetworkVlanCommand builds "network vlan". VLANs are the one object in
