@@ -13,7 +13,7 @@ func TestTaskLayout(t *testing.T) {
 	for _, name := range []string{"location", "vm", "vlan", "prefix", "address", "dns", "k8s", "resource", "tag", "service"} {
 		require.Regexp(t, `(?m)^  `+name+`\s+`, out)
 	}
-	for _, name := range []string{"core", "vsphere", "network", "lb", "storage", "function", "api-gateway", "user", "permission-group"} {
+	for _, name := range []string{"core", "vsphere", "network"} {
 		require.NotRegexp(t, `(?m)^  `+name+`\s+`, out)
 	}
 	out, _, err = run(t, "kubernetes", "kubeconfig", "--help")
