@@ -13,18 +13,25 @@ import (
 	"github.com/ProbstenHias/anexia-cli/internal/resource"
 )
 
+type accountUserDetails struct {
+	core.UserGetResponse
+	APIAccess core.UserCreateAPIAccess `json:"api_access"`
+}
+
 func newAccountUserCommand(opts *globalOptions) *cobra.Command {
-	columns := []resource.Column[core.UserGetResponse]{
-		{Name: "name", Value: func(u *core.UserGetResponse) string { return accountUserName(u.FirstName, u.LastName, u.Email) }},
-		{Name: "email", Value: func(u *core.UserGetResponse) string { return u.Email }},
-		{Name: "active", Value: func(u *core.UserGetResponse) string { return strconv.FormatBool(u.Active) }},
-		{Name: "identifier", Value: func(u *core.UserGetResponse) string { return u.Identifier }},
+	columns := []resource.Column[accountUserDetails]{
+		{Name: "name", Value: func(u *accountUserDetails) string { return accountUserName(u.FirstName, u.LastName, u.Email) }},
+		{Name: "email", Value: func(u *accountUserDetails) string { return u.Email }},
+		{Name: "active", Value: func(u *accountUserDetails) string { return strconv.FormatBool(u.Active) }},
+		{Name: "identifier", Value: func(u *accountUserDetails) string { return u.Identifier }},
+		{Name: "token access", Value: func(u *accountUserDetails) string { return strconv.FormatBool(u.APIAccess.Token) }},
+		{Name: "signature access", Value: func(u *accountUserDetails) string { return strconv.FormatBool(u.APIAccess.Signature) }},
 	}
-	get := command.Get(opts, "user", columns, func(ctx context.Context, cmd *cobra.Command, input string) (core.UserGetResponse, error) {
+	get := command.Get(opts, "user", columns, func(ctx context.Context, cmd *cobra.Command, input string) (accountUserDetails, error) {
 		item, err := readAccountUser(ctx, cmd, opts, input)
-		item.APIAccess.Token = ""
-		item.APIAccess.Signature = nil
-		return item, err
+		access := core.UserCreateAPIAccess{Basic: item.APIAccess.Basic, Token: item.APIAccess.Token != "", Signature: item.APIAccess.Signature != nil && *item.APIAccess.Signature != ""}
+		item.APIAccess = core.UserAPIAccess{}
+		return accountUserDetails{UserGetResponse: item, APIAccess: access}, err
 	})
 	remove := command.Delete(opts, "user", false, func(ctx context.Context, cmd *cobra.Command, input string) (command.Identity, error) {
 		item, err := readAccountUser(ctx, cmd, opts, input)
