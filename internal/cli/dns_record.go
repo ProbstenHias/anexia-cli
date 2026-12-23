@@ -59,11 +59,8 @@ func recordColumns() []resource.Column[clouddnsv1.Record] {
 // recordZoneFlag declares --zone and writes it into the record, which is what
 // makes every record verb addressable at all.
 //
-// The value is escaped because go-anxcloud interpolates it into a path string
-// it then parses, so an unescaped question mark ends the path and turns the
-// rest into query parameters, addressing a different collection than the user
-// named. That is the same hazard the legacy clients have, in an object the
-// generic client otherwise escapes for itself.
+// The value goes in unescaped, because go-anxcloud escapes it as one path
+// segment. Escaping it here too would address a different zone.
 func recordZoneFlag(flags *pflag.FlagSet) func(*clouddnsv1.Record) error {
 	zone := flags.String("zone", "", "name of the zone the record belongs to")
 
@@ -79,7 +76,7 @@ func recordZoneFlag(flags *pflag.FlagSet) func(*clouddnsv1.Record) error {
 	}
 }
 
-// recordZone validates a zone name and escapes it for its own path segment.
+// recordZone validates a zone name.
 func recordZone(zone string) (string, error) {
 	if zone == "" {
 		return "", errmap.Usagef("--zone is required")
@@ -89,7 +86,7 @@ func recordZone(zone string) (string, error) {
 		return "", err
 	}
 
-	return pathValue(zone), nil
+	return zone, nil
 }
 
 // recordFilters declares the three fields the Engine's record list accepts as
@@ -254,12 +251,6 @@ func findRecord(ctx context.Context, a api.API, scope, identifier string) (*clou
 		}
 
 		found := records[i]
-
-		// Decoding a list response overwrites ZoneName with the value read
-		// back out of the request URL, which arrives unescaped. Handing
-		// that to the update would rebuild a different path than the one
-		// the user named, so the validated scope goes back on.
-		found.ZoneName = scope
 
 		// The Engine returns TXT data enclosed in quotes and expects it
 		// back without them: go-anxcloud adds a pair of its own when it
