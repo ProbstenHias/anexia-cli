@@ -865,7 +865,21 @@ func TestIdentifiersThatAddressNoObjectAreRejected(t *testing.T) {
 			t.Run(name, func(t *testing.T) {
 				isolate(t)
 
-				srv, last := server(t, http.StatusOK, `{"data":[]}`)
+				body := `{"data":[]}`
+				if strings.TrimSpace(id) != "" && (cmd[0] == "tag" || cmd[0] == "resource") {
+					body = fmt.Sprintf(`{"data":[{"identifier":%q,"name":"unsafe"}]}`, id)
+				}
+				var paths []string
+				srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					paths = append(paths, r.URL.Path)
+					w.Header().Set("Content-Type", "application/json")
+					if r.URL.Query().Get("page") == "1" {
+						_, _ = fmt.Fprint(w, body)
+						return
+					}
+					_, _ = fmt.Fprint(w, `{"data":[]}`)
+				}))
+				t.Cleanup(srv.Close)
 
 				args := append(slices.Clone(cmd), id,
 					"--token", "tok", "--api-base-url", srv.URL)
@@ -874,7 +888,13 @@ func TestIdentifiersThatAddressNoObjectAreRejected(t *testing.T) {
 
 				require.Error(t, err, "an identifier naming no object must be refused")
 				require.Equal(t, errmap.ExitUsage, errmap.ExitCode(err))
-				require.Empty(t, last.path, "nothing may reach the Engine")
+				for _, path := range paths {
+					collection := cmd[0]
+					if collection == "tag" {
+						collection = "tags"
+					}
+					require.Equal(t, "/api/core/v1/"+collection+".json", path, "only collection lookup may reach the Engine")
+				}
 			})
 		}
 	}

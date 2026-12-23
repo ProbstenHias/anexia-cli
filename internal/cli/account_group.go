@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -76,9 +77,6 @@ func accountGroupAPI(opts *globalOptions, cmd *cobra.Command) (core.PermissionGr
 }
 
 func accountGroupPath(ctx context.Context, cmd *cobra.Command, opts *globalOptions, input string) (core.PermissionGroupAPI, string, error) {
-	if _, err := command.PathID("permission group", input); err != nil {
-		return nil, "", err
-	}
 	a, err := accountGroupAPI(opts, cmd)
 	if err != nil {
 		return nil, "", err
@@ -155,7 +153,7 @@ func newAccountGroupUpdate(opts *globalOptions, columns []resource.Column[core.P
 			if err != nil {
 				return core.PermissionGroup{}, err
 			}
-			ids, err := editAccountPermissions(group.Permissions, accountPermissionResolver(ctx, a, group.OrganizationIdentifier), add, remove)
+			ids, err := editAccountPermissions(ctx, group.Permissions, accountPermissionResolver(ctx, a, group.OrganizationIdentifier), add, remove)
 			if err != nil {
 				return core.PermissionGroup{}, err
 			}
@@ -167,7 +165,11 @@ func newAccountGroupUpdate(opts *globalOptions, columns []resource.Column[core.P
 		if _, err := a.Update(ctx, path, req); err != nil {
 			return core.PermissionGroup{}, err
 		}
-		return a.Get(ctx, path)
+		group, err := a.Get(ctx, path)
+		if err != nil {
+			return core.PermissionGroup{}, fmt.Errorf("update succeeded but reading back the permission group failed: %w", err)
+		}
+		return group, nil
 	})
 	flags := update.Flags()
 	flags.StringVar(&name, "name", "", "new permission group name")
@@ -178,7 +180,7 @@ func newAccountGroupUpdate(opts *globalOptions, columns []resource.Column[core.P
 	return update
 }
 
-func editAccountPermissions(existing []common.Resource, resolve func(string) (common.Resource, error), add, remove []string) ([]string, error) {
+func editAccountPermissions(ctx context.Context, existing []common.Resource, resolve func(string) (common.Resource, error), add, remove []string) ([]string, error) {
 	ids := make([]string, 0, len(existing)+len(add))
 	for _, p := range existing {
 		ids = append(ids, p.Identifier)
@@ -193,11 +195,20 @@ func editAccountPermissions(existing []common.Resource, resolve func(string) (co
 		}
 	}
 	for _, input := range remove {
-		p, err := resolve(input)
+		id, err := command.Resolve(ctx, "assigned permission", input, func(context.Context) ([]command.Identity, error) {
+			items := make([]command.Identity, 0, len(existing))
+			for _, p := range existing {
+				items = append(items, command.Identity{ID: p.Identifier, Name: p.Name})
+			}
+			return items, nil
+		})
 		if err != nil {
 			return nil, err
 		}
-		ids = slices.DeleteFunc(ids, func(id string) bool { return strings.EqualFold(id, p.Identifier) })
+		if !slices.ContainsFunc(existing, func(p common.Resource) bool { return strings.EqualFold(p.Identifier, id) }) {
+			return nil, errmap.Usagef("permission %q is not assigned to the group", input)
+		}
+		ids = slices.DeleteFunc(ids, func(current string) bool { return strings.EqualFold(current, id) })
 	}
 	return ids, nil
 }

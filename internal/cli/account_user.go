@@ -83,9 +83,6 @@ func newAccountUserList(opts *globalOptions) *cobra.Command {
 }
 
 func readAccountUser(ctx context.Context, cmd *cobra.Command, opts *globalOptions, input string) (core.UserGetResponse, error) {
-	if _, err := command.PathID("user", input); err != nil {
-		return core.UserGetResponse{}, err
-	}
 	sdk, err := opts.SDK(cmd.Flags())
 	if err != nil {
 		return core.UserGetResponse{}, err
