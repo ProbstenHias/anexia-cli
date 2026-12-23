@@ -95,7 +95,8 @@ func vmPath(ctx context.Context, cmd *cobra.Command, opts *globalOptions, input 
 	id, err := command.Resolve(ctx, "VM", input, func(ctx context.Context) ([]command.Identity, error) {
 		items, err := listVMs(ctx, cmd, opts, input, "", 0)
 		matches := make([]command.Identity, 0, len(items))
-		for _, item := range items {
+		for i := range items {
+			item := &items[i]
 			matches = append(matches, command.Identity{ID: item.Identifier, Name: item.Name})
 		}
 		return matches, err
