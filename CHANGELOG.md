@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.9.0](https://github.com/ProbstenHias/anexia-cli/compare/v0.8.0...v0.9.0) (2026-12-23)
+
+
+### Features
+
+* **vsphere:** add vm list and vm delete ([#35](https://github.com/ProbstenHias/anexia-cli/issues/35)) ([3ca5ad0](https://github.com/ProbstenHias/anexia-cli/commit/3ca5ad0d01d4a70d5ba03f6c2e7a30642a972a03))
+
 ## [0.8.0](https://github.com/ProbstenHias/anexia-cli/compare/v0.7.0...v0.8.0) (2026-12-23)
 
 
