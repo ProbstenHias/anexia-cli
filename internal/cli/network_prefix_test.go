@@ -108,3 +108,35 @@ func TestPrefixIDOperations(t *testing.T) {
 		})
 	}
 }
+
+func TestNetworkCreateWaitFailureReportsCreatedResource(t *testing.T) {
+	for _, tt := range []struct {
+		noun  string
+		flags []string
+	}{
+		{"prefix", []string{"--location", addressID, "--size", "29", "--ip-version", "4", "--type", "public", "--new-vlan"}},
+		{"address", []string{"--prefix", addressID, "--address", "10.0.0.4"}},
+	} {
+		t.Run(tt.noun, func(t *testing.T) {
+			isolate(t)
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				if r.Method == http.MethodPost {
+					_, _ = io.WriteString(w, addressObject)
+					return
+				}
+				assert.Equal(t, http.MethodGet, r.Method)
+				assert.Equal(t, "/api/ipam/v1/"+tt.noun+".json/"+addressID, r.URL.Path)
+				w.WriteHeader(http.StatusForbidden)
+				_, _ = io.WriteString(w, `{"error":{"code":403}}`)
+			}))
+			defer srv.Close()
+			args := append([]string{tt.noun, "create", "--wait", "--token", "tok", "--api-base-url", srv.URL}, tt.flags...)
+			_, _, err := run(t, args...)
+			require.Equal(t, errmap.ExitAuth, errmap.ExitCode(err))
+			require.ErrorContains(t, err, tt.noun+" "+addressID+" was created")
+			require.ErrorContains(t, err, "get "+addressID)
+			require.NotContains(t, err.Error(), "creating "+tt.noun+":")
+		})
+	}
+}

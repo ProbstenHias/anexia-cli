@@ -241,7 +241,7 @@ func newNetworkPrefixCreateCommand(opts *globalOptions) *cobra.Command {
 		}
 		path, err := command.PathID("prefix", created.ID)
 		if err != nil {
-			return prefix.Summary{}, err
+			return created, &networkCreateWaitError{noun: "prefix", id: created.ID, cause: err}
 		}
 		err = command.Poll(cmd.Context(), cmd.ErrOrStderr(), "prefix "+created.ID, *timeout, time.Second, func(ctx context.Context) (bool, error) {
 			requestCtx, cancel := opts.Context(ctx)
@@ -249,12 +249,15 @@ func newNetworkPrefixCreateCommand(opts *globalOptions) *cobra.Command {
 			info, err := api.Get(requestCtx, path)
 			return info.Status == "Active", err
 		})
-		return created, err
+		if err != nil {
+			return created, &networkCreateWaitError{noun: "prefix", id: created.ID, cause: err}
+		}
+		return created, nil
 	})
 	f.register(cmd.Flags())
 	command.Required(cmd, "location", "ip-version", "size", "type")
 	wait, timeout = command.WaitFlags(cmd)
-	return cmd
+	return reportNetworkCreateWaitError(cmd, opts)
 }
 
 func resolvePrefixCreateReferences(ctx context.Context, cmd *cobra.Command, opts *globalOptions, body *prefix.Create) error {
