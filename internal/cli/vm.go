@@ -15,13 +15,12 @@ import (
 )
 
 func newVMCommand(opts *globalOptions) *cobra.Command {
-	cmd := newVSphereVMCommand(opts)
-	cmd.AddCommand(
+	return resource.Noun("vm", "vms", "Work with virtual machines",
+		newVMList(opts), newVMGet(opts), newVMDelete(opts),
 		newVSphereTemplateCommand(opts),
 		newVSphereDiskTypeCommand(opts),
 		newVSphereAvailabilityZoneCommand(opts),
 	)
-	return cmd
 }
 
 func newVSphereTemplateCommand(opts *globalOptions) *cobra.Command {
