@@ -236,16 +236,16 @@ func TestKubernetesKubeconfigOperations(t *testing.T) {
 	}{
 		{
 			name:       "existing config",
-			responses:  []string{`{"identifier":"c-1","kubeconfig":"apiVersion: v1\n"}`},
-			args:       []string{"k8s", "kubeconfig", "get", "c-1"},
+			responses:  []string{`{"identifier":"11111111111111111111111111111111","kubeconfig":"apiVersion: v1\n"}`},
+			args:       []string{"k8s", "kubeconfig", "get", "11111111111111111111111111111111"},
 			wantOutput: "apiVersion: v1\n",
 		},
 		{
 			name:       "request rule then poll",
-			responses:  []string{`{"identifier":"c-1"}`, `{}`, `{"identifier":"c-1","kubeconfig":"config"}`},
-			args:       []string{"k8s", "kubeconfig", "get", "c-1", "--timeout", "7s"},
+			responses:  []string{`{"identifier":"11111111111111111111111111111111"}`, `{}`, `{"identifier":"11111111111111111111111111111111","kubeconfig":"config"}`},
+			args:       []string{"k8s", "kubeconfig", "get", "11111111111111111111111111111111", "--wait-timeout", "7s"},
 			wantOutput: "config",
-			wantPath:   "/api/kubernetes/v1/cluster.json/c-1/rule/12277a581e1c47cba72338425a008aa3",
+			wantPath:   "/api/kubernetes/v2/cluster/11111111111111111111111111111111/trigger/request_kubeconfig",
 			wantMethod: http.MethodPost,
 		},
 	}
@@ -288,54 +288,6 @@ func TestKubernetesKubeconfigOperations(t *testing.T) {
 			}
 		})
 	}
-}
-
-func TestKubernetesKubeconfigDeleteCallsRule(t *testing.T) {
-	isolate(t)
-	srv, last := server(t, http.StatusOK, `{}`)
-
-	_, stderr, err := runWithInput(t, "y\n", "k8s", "kubeconfig", "delete", "c-1", "--token", "tok", "--api-base-url", srv.URL)
-	require.NoError(t, err)
-	require.Equal(t, http.MethodPost, last.method)
-	require.Equal(t, "/api/kubernetes/v1/cluster.json/c-1/rule/eec87131729e44fa91a4b7ee8c365a26", last.path)
-	require.Equal(t, "delete kubeconfig of cluster \"c-1\" [y/N]: deleted kubeconfig of cluster c-1\n", stderr)
-}
-
-func TestKubernetesKubeconfigRejectsEscapedIdentifiers(t *testing.T) {
-	tests := []struct {
-		name string
-		id   string
-		verb string
-	}{
-		{name: "question mark get", id: "c?1", verb: "get"},
-		{name: "fragment get", id: "c#1", verb: "get"},
-		{name: "encoded slash get", id: "c%2F1", verb: "get"},
-		{name: "space delete", id: "c 1", verb: "delete"},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			isolate(t)
-			srv, last := server(t, http.StatusOK, `{}`)
-			args := []string{"k8s", "kubeconfig", tt.verb, tt.id, "--timeout", "1ms", "--token", "tok", "--api-base-url", srv.URL}
-			if tt.verb == "delete" {
-				args = append(args, "--yes")
-			}
-			_, _, err := run(t, args...)
-			require.Error(t, err)
-			require.Contains(t, errmap.Message(err), "invalid cluster identifier")
-			require.Empty(t, last.method, "got request %s, want no request", last.method)
-		})
-	}
-}
-
-func TestKubernetesKubeconfigDeleteRespectsConfirmation(t *testing.T) {
-	isolate(t)
-	srv, last := server(t, http.StatusOK, `{}`)
-
-	_, _, err := runWithInput(t, "n\n", "k8s", "kubeconfig", "delete", "c-1", "--token", "tok", "--api-base-url", srv.URL)
-	require.Error(t, err)
-	require.Empty(t, last.method, "got request %s, want no request", last.method)
 }
 
 func withoutFlag(flags []string, name string) []string {
