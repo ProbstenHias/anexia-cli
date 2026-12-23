@@ -24,7 +24,7 @@ func TestVMUpdate(t *testing.T) {
 		{name: "changes only CPU", flags: []string{"--cpus", "4"}, expected: `{"cpus":4}`},
 		{name: "allows reboot with confirmation", flags: []string{"--memory", "2.5", "--allow-reboot", "--yes"}, expected: `{"memory_mb":2560,"force_restart_if_needed":true}`},
 		{name: "does not allow reboot without confirmation", flags: []string{"--memory", "2.5", "--allow-reboot"}, exit: errmap.ExitCanceled},
-		{name: "adds NIC without removing existing NICs", flags: []string{"--add-vlan", vlan, "--ip", "192.0.2.50"}, expected: `{"network_to_add":[{"vlan":"` + vlan + `","ips":["192.0.2.50"]}]}`},
+		{name: "adds NIC without removing existing NICs", flags: []string{"--add-vlan", vlan, "--ip", "192.0.2.50"}, expected: `{"network_to_add":[{"nic_type":"vmxnet3","vlan":"` + vlan + `","ips":["192.0.2.50"]}]}`},
 		{name: "changes one disk without removing other disks", flags: []string{"--change-disk", "2:25"}, expected: `{"disk_to_change":[{"disk_id":2,"disk_type":"STD1","disk_gb":25}]}`},
 		{name: "adds disk", flags: []string{"--add-disk", "30:std1"}, expected: `{"disk_to_add":[{"disk_type":"STD1","disk_gb":30}]}`},
 		{name: "explicitly removes a disk", flags: []string{"--delete-disk", "2", "--yes"}, expected: `{"disk_to_delete":[2],"critical_operation_confirmed":true}`},

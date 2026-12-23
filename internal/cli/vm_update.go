@@ -43,7 +43,7 @@ func newVMUpdate(opts *globalOptions) *cobra.Command {
 	flags.StringArrayVar(&in.remove, "delete-disk", nil, "delete a disk by its ID (repeatable, confirmation required)")
 	flags.StringVar(&in.vlan, "add-vlan", "", "add a NIC to this VLAN name or ID")
 	flags.StringArrayVar(&in.ips, "ip", nil, "IP address or ID for the new NIC (repeatable)")
-	flags.StringVar(&in.nic, "nic-type", "", "type for the new NIC")
+	flags.StringVar(&in.nic, "nic-type", defaultVMNICType, "type for the new NIC")
 	flags.BoolVar(&in.reboot, "allow-reboot", false, "allow the Engine to reboot if necessary (confirmation required)")
 	return cmd
 }
@@ -102,7 +102,7 @@ func vmUpdateChange(cmd *cobra.Command, in *vmUpdateFlags) (vm.Change, error) {
 			return vm.Change{}, errmap.Usagef("--%s must not be empty", item.flag)
 		}
 	}
-	if in.vlan == "" && (len(in.ips) > 0 || in.nic != "") {
+	if in.vlan == "" && (len(in.ips) > 0 || cmd.Flags().Changed("nic-type")) {
 		return vm.Change{}, errmap.Usagef("--ip and --nic-type require --add-vlan")
 	}
 	if err := validateVMIPs(in.ips); err != nil {
