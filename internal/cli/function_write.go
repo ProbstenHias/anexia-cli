@@ -49,6 +49,10 @@ func newFunctionWriteCommand(opts *globalOptions, create bool) *cobra.Command {
 	fields.register(cmd)
 	if create {
 		command.Required(cmd, "name", "app", "runtime", "entrypoint")
+	} else {
+		for _, name := range []string{"git-username-file", "git-password-file", "git-private-key-file", "s3-access-key-file", "s3-secret-key-file"} {
+			cmd.Flags().Lookup(name).Usage += " (pass an empty flag value to clear)"
+		}
 	}
 	return cmd
 }
@@ -62,14 +66,14 @@ func (f *functionFields) register(cmd *cobra.Command) {
 	flags.StringVar(&f.archive, "archive", "", "local archive (replaces the whole source)")
 	flags.StringVar(&f.git.URL, "git-url", "", "Git repository URL without credentials (Git flags replace the whole source)")
 	flags.StringVar(&f.git.Branch, "git-branch", "", "Git branch")
-	flags.StringVar(&f.git.Username, "git-username-file", "", "Git username from a file or - for stdin (pass an empty flag value to clear)")
-	flags.StringVar(&f.git.Password, "git-password-file", "", "Git password from a file or - for stdin (pass an empty flag value to clear)")
-	flags.StringVar(&f.git.PrivateKey, "git-private-key-file", "", "Git private key from a file or - for stdin (pass an empty flag value to clear)")
+	flags.StringVar(&f.git.Username, "git-username-file", "", "Git username from a file or - for stdin")
+	flags.StringVar(&f.git.Password, "git-password-file", "", "Git password from a file or - for stdin")
+	flags.StringVar(&f.git.PrivateKey, "git-private-key-file", "", "Git private key from a file or - for stdin")
 	flags.StringVar(&f.s3.Endpoint, "s3-endpoint", "", "S3 endpoint without credentials (S3 flags replace the whole source)")
 	flags.StringVar(&f.s3.BucketName, "s3-bucket", "", "S3 bucket name")
 	flags.StringVar(&f.s3.ObjectPath, "s3-object", "", "S3 object path")
-	flags.StringVar(&f.s3.AccessKey, "s3-access-key-file", "", "S3 access key from a file or - for stdin (pass an empty flag value to clear)")
-	flags.StringVar(&f.s3.SecretKey, "s3-secret-key-file", "", "S3 secret key from a file or - for stdin (pass an empty flag value to clear)")
+	flags.StringVar(&f.s3.AccessKey, "s3-access-key-file", "", "S3 access key from a file or - for stdin")
+	flags.StringVar(&f.s3.SecretKey, "s3-secret-key-file", "", "S3 secret key from a file or - for stdin")
 	flags.StringArrayVar(&f.env, "env", nil, "environment variable KEY=VALUE (repeatable)")
 	flags.StringArrayVar(&f.secrets, "secret-env", nil, "secret environment variable KEY=FILE (repeatable; - for stdin)")
 	flags.StringArrayVar(&f.hosts, "hostname", nil, "hostname mapping host=ip (repeatable)")
@@ -205,7 +209,7 @@ func (f *functionFields) source(cmd *cobra.Command, item *e5e.Function, read fun
 		if flags.Changed("git-branch") && meta.Branch == "" {
 			return errmap.Usagef("--git-branch must not be empty")
 		}
-		if err := readFunctionCredentials(cmd, read, map[string]*string{"git-username-file": &meta.Username, "git-password-file": &meta.Password, "git-private-key-file": &meta.PrivateKey}); err != nil {
+		if err := readFunctionCredentials(cmd, read, create, map[string]*string{"git-username-file": &meta.Username, "git-password-file": &meta.Password, "git-private-key-file": &meta.PrivateKey}); err != nil {
 			return err
 		}
 		item.StorageBackend = e5e.StorageBackendGit
@@ -224,7 +228,7 @@ func (f *functionFields) source(cmd *cobra.Command, item *e5e.Function, read fun
 		if (meta.AccessKey == "") != (meta.SecretKey == "") {
 			return errmap.Usagef("supply both S3 credential files or clear both")
 		}
-		if err := readFunctionCredentials(cmd, read, map[string]*string{"s3-access-key-file": &meta.AccessKey, "s3-secret-key-file": &meta.SecretKey}); err != nil {
+		if err := readFunctionCredentials(cmd, read, create, map[string]*string{"s3-access-key-file": &meta.AccessKey, "s3-secret-key-file": &meta.SecretKey}); err != nil {
 			return err
 		}
 		item.StorageBackend = e5e.StorageBackendS3
@@ -324,9 +328,15 @@ func requireSourceCredentials(cmd *cobra.Command, existing map[string]string) er
 	return nil
 }
 
-func readFunctionCredentials(cmd *cobra.Command, read func(string) (string, error), fields map[string]*string) error {
+func readFunctionCredentials(cmd *cobra.Command, read func(string) (string, error), create bool, fields map[string]*string) error {
 	for flag, dest := range fields {
-		if !cmd.Flags().Changed(flag) || *dest == "" {
+		if !cmd.Flags().Changed(flag) {
+			continue
+		}
+		if *dest == "" {
+			if create {
+				return errmap.Usagef("--%s requires a file, or - for stdin", flag)
+			}
 			continue
 		}
 		value, err := read(*dest)

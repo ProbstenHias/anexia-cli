@@ -10,6 +10,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/ProbstenHias/anexia-cli/internal/errmap"
 )
 
 func TestServerlessCommands(t *testing.T) {
@@ -272,4 +274,13 @@ func TestFunctionClearGitCredential(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "PUT", last.method)
 	require.JSONEq(t, `{"identifier":"`+id+`","storage_backend":"git","storage_backend_meta":{"git_url":"https://example.com/repo","git_password":"","git_private_key":"new-key\n"}}`, last.body)
+}
+
+func TestFunctionCreateRejectsEmptyCredentialFlag(t *testing.T) {
+	isolate(t)
+	srv, last := server(t, 200, `{}`)
+	_, _, err := run(t, "--api-base-url", srv.URL, "--token", "token", "function", "create", "--name", "f", "--app", "0123456789abcdef0123456789abcdef", "--runtime", "python", "--entrypoint", "main", "--git-url", "https://example.com/repo", "--git-password-file=")
+	require.Equal(t, errmap.ExitUsage, errmap.ExitCode(err))
+	require.ErrorContains(t, err, "--git-password-file")
+	require.NotEqual(t, "POST", last.method)
 }
