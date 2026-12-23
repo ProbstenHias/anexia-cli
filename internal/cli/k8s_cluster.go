@@ -119,14 +119,7 @@ func newKubernetesClusterCommand(opts *globalOptions) *cobra.Command {
 }
 
 func k8sReadCluster(ctx context.Context, cmd *cobra.Command, a api.API, input string) (k8sv1.Cluster, error) {
-	id, err := command.Resolve(ctx, "cluster", input, func(ctx context.Context) ([]command.Identity, error) {
-		items, err := command.Walk(ctx, cmd.ErrOrStderr(), 0, command.LegacyPage[k8sv1.Cluster](a, &k8sv1.Cluster{}))
-		identities := make([]command.Identity, 0, len(items))
-		for _, c := range items {
-			identities = append(identities, command.Identity{ID: c.Identifier, Name: c.Name})
-		}
-		return identities, err
-	})
+	id, err := k8sClusterID(ctx, cmd, a, input)
 	if err != nil {
 		return k8sv1.Cluster{}, err
 	}
@@ -136,6 +129,17 @@ func k8sReadCluster(ctx context.Context, cmd *cobra.Command, a api.API, input st
 	c := k8sv1.Cluster{Identifier: id}
 	err = a.Get(ctx, &c)
 	return c, err
+}
+
+func k8sClusterID(ctx context.Context, cmd *cobra.Command, a api.API, input string) (string, error) {
+	return command.Resolve(ctx, "cluster", input, func(ctx context.Context) ([]command.Identity, error) {
+		items, err := command.Walk(ctx, cmd.ErrOrStderr(), 0, command.LegacyPage[k8sv1.Cluster](a, &k8sv1.Cluster{}))
+		identities := make([]command.Identity, 0, len(items))
+		for _, c := range items {
+			identities = append(identities, command.Identity{ID: c.Identifier, Name: c.Name})
+		}
+		return identities, err
+	})
 }
 
 func k8sValidateWait(cmd *cobra.Command) error {
