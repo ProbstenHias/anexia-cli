@@ -31,6 +31,14 @@ updates:
     commit-message:
       prefix: ci
       include: scope
+    # Gives a compromised release time to be noticed before it is merged unreviewed.
+    cooldown:
+      default-days: 7
     groups:
-      actions:
-        patterns: ["*"]
+      # dependabot-auto-merge.yml merges this group without review. Major updates and
+      # the release actions, which no pull request check runs, get their own pull request.
+      auto-merge:
+        update-types: [minor, patch]
+        exclude-patterns:
+          - goreleaser/goreleaser-action
+          - googleapis/release-please-action
