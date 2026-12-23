@@ -51,19 +51,19 @@ func TestKubernetesClusterCreateFlags(t *testing.T) {
 		wantFields  map[string]any
 		absentField string
 	}{
-		{name: "missing name", flags: []string{"--location", "l-1"}, wantError: "--name is required"},
-		{name: "missing location", flags: []string{"--name", "demo"}, wantError: "--location is required"},
+		{name: "missing name", flags: []string{"--location", "11111111111111111111111111111111"}, wantError: `required flag(s) "name"`},
+		{name: "missing location", flags: []string{"--name", "demo"}, wantError: `required flag(s) "location"`},
 		{
 			name: "payload",
 			flags: []string{
-				"--name", "demo", "--location", "l-1", "--version", "1.29",
+				"--name", "demo", "--location", "11111111111111111111111111111111", "--version", "1.29",
 				"--needs-service-vms=false", "--enable-nat-gateways", "--enable-lbaas=false", "--enable-autoscaling",
 				"--internal-ipv4-prefix", "p-in", "--external-ipv4-prefix", "p-out", "--external-ipv6-prefix", "p-v6",
 				"--api-server-allowlist", "10.0.0.0/8 192.0.2.0/24",
 			},
 			wantFields: map[string]any{
 				"name":                        "demo",
-				"location":                    "l-1",
+				"location":                    "11111111111111111111111111111111",
 				"version":                     "1.29",
 				"needs_service_vms":           false,
 				"enable_nat_gateways":         true,
@@ -80,7 +80,7 @@ func TestKubernetesClusterCreateFlags(t *testing.T) {
 		},
 		{
 			name:        "engine defaults for omitted booleans",
-			flags:       []string{"--name", "demo", "--location", "l-1"},
+			flags:       []string{"--name", "demo", "--location", "11111111111111111111111111111111"},
 			absentField: "needs_service_vms",
 		},
 	}
@@ -190,9 +190,9 @@ func TestKubernetesListColumns(t *testing.T) {
 	}{
 		{
 			name: "cluster partial objects",
-			args: []string{"k8s", "cluster", "list"},
+			args: []string{"k8s", "cluster", "list", "--limit", "2"},
 			body: `{"data":{"data":[{"identifier":"c-1","name":"demo"},{"identifier":"c-2","name":"other"}]}}`,
-			want: "c-1\tdemo\nc-2\tother\n",
+			want: "demo\tc-1\nother\tc-2\n",
 		},
 		{
 			name: "node pool partial objects",

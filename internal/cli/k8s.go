@@ -28,28 +28,6 @@ func newK8sCommand(opts *globalOptions) *cobra.Command {
 	return cmd
 }
 
-// newKubernetesClusterCommand exposes the lifecycle supported by the library.
-// Update is hand-written, because go-anxcloud does not model the v2 endpoint.
-func newKubernetesClusterCommand(opts *globalOptions) *cobra.Command {
-	cmd := resource.Command(opts, resource.Spec[kubernetesv1.Cluster, *kubernetesv1.Cluster]{
-		Noun:   "cluster",
-		Short:  "Work with Kubernetes clusters",
-		List:   true,
-		Get:    true,
-		Delete: true,
-		Identify: func(cluster *kubernetesv1.Cluster, identifier string) {
-			cluster.Identifier = identifier
-		},
-		CreatePayload: clusterCreateFlags,
-		Columns: []resource.Column[kubernetesv1.Cluster]{
-			{Name: "identifier", Value: func(cluster *kubernetesv1.Cluster) string { return cluster.Identifier }},
-			{Name: "name", Value: func(cluster *kubernetesv1.Cluster) string { return cluster.Name }},
-		},
-	})
-	cmd.AddCommand(newKubernetesClusterUpdateCommand(opts))
-	return cmd
-}
-
 // clusterCreateFlags builds the cluster payload and leaves omitted boolean
 // settings unset so the Engine can apply its own defaults.
 func clusterCreateFlags(flags *pflag.FlagSet) func(*kubernetesv1.Cluster) error {
