@@ -87,6 +87,8 @@ anexia vsphere location list --code ANX04
 anexia vsphere template list --location <location-id> --type templates
 anexia vsphere disk-type list --location <location-id>
 anexia vsphere availability-zone list --location ANX82
+anexia vsphere vm list --name web
+anexia vsphere vm delete <vm-id>
 ```
 
 Boolean payload flags such as `--vm-provisioning` are switched off on `update` with an explicit
@@ -220,7 +222,7 @@ implemented one. The distinction matters to whoever picks the work up, so the ta
 when the library says which, but a `-` is never evidence about the Engine on its own.
 
 The `core`, `network`, `dns` and `kubernetes` groups below are implemented. `vsphere` is partially
-implemented with location, template, disk-type and availability-zone reads. Within `network`, `vlan` has every verb because
+implemented with location, template, disk-type and availability-zone reads and a VM search. Within `network`, `vlan` has every verb because
 go-anxcloud models it generically; `prefix` and `address` have every verb hand-written against the older client.
 The remaining groups, starting with `lbaas`, are roadmap items read off go-anxcloud v0.14.5 and not verified
 against the Engine.
@@ -244,9 +246,12 @@ against the Engine.
 
 ### vsphere
 
+`anexia vsphere vm delete <vm-id>` asks for confirmation unless you pass `--yes`.
+It starts deletion without the Engine's 24-hour delay and does not wait for it to finish.
+
 | Resource | list | get | create | update | delete | extra |
 | --- | :-: | :-: | :-: | :-: | :-: | --- |
-| `vsphere vm` | [ ] | [ ] | [ ] | [ ] | [ ] | `power get`/`set` [ ] |
+| `vsphere vm` | [x] | [ ] | [ ] | [ ] | [x] | `--name` matches part of a name [x]; `power get`/`set` [ ] |
 | `vsphere template` | [x] | [x] | - | - | - | |
 | `vsphere location` | [x] | - | - | - | - | |
 | `vsphere disk-type` | [x] | - | - | - | - | |
