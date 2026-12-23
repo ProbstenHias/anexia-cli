@@ -48,8 +48,8 @@ make build   # ./bin/anexia
 ## Quickstart
 
 ```sh
-anexia config set token <token>
-anexia core location list
+anexia login
+anexia location list
 ```
 
 ## Usage
@@ -191,7 +191,7 @@ api_base_url: https://engine.anexia-it.com
 | Command | Description |
 | --- | --- |
 | `anexia config path` | Print the resolved config file path. |
-| `anexia config init [--force]` | Write an empty config file. Fails if one exists unless `--force`. |
+| `anexia login` | Verify and save an API token. The terminal prompt hides the token; piped input is read from stdin. |
 | `anexia config set <key> <value>` | Set `token` or `api_base_url` and save. |
 | `anexia config get <key>` | Print one value from the config file. |
 | `anexia config view` | Print the whole stored config in any output format. |
@@ -199,20 +199,6 @@ api_base_url: https://engine.anexia-it.com
 The token is masked in both `config get token` and `config view`: all but the last four
 characters are replaced with `*`; values four characters or shorter become `****`. `get` and
 `view` read the config file only, they do not layer in the environment or flags.
-
-## Upgrading from 0.1
-
-`anexia location list` is now `anexia core location list`. The old command is gone and the new one
-is not a rename: it reads the Engine's core location endpoint instead of the vSphere provisioning
-one, so the columns differ and the `--location-code` and `--organization` filters do not exist.
-Filter client-side for now:
-
-```sh
-anexia core location list -o tsv --no-headers | grep ANX04
-```
-
-The vSphere-specific location list is `anexia vsphere location list`. It has a human-readable
-country name and server-side `--code` and `--organization` filters.
 
 ## Feature coverage
 
