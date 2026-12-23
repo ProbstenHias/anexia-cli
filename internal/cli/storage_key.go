@@ -82,9 +82,8 @@ func storageKeyCreate(opts *globalOptions, columns []resource.Column[storage.Key
 			return storage.Key{}, err
 		}
 		if k.SecretURL != "" {
-			if _, err := fmt.Fprintln(cmd.ErrOrStderr(), "Store the secret URL now. This CLI only displays it on create."); err != nil {
-				return storage.Key{}, err
-			}
+			// A failed notice must not hide the created key.
+			_, _ = fmt.Fprintln(cmd.ErrOrStderr(), "Store the secret URL now. This CLI only displays it on create.")
 		}
 		return k, nil
 	})
