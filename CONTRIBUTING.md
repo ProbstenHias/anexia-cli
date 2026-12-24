@@ -14,7 +14,7 @@ Install Go 1.27, Git, and Make. Run `make help` from the checkout. Make runs the
 | `make tidy` | Update module metadata after dependency changes. |
 | `make ci` | Run the lint and coverage checks used by CI. |
 | `make clean` | Remove local build, coverage, and release output. |
-| `make release-snapshot` | Build local release archives without publishing. |
+| `make release-snapshot` | Build local release archives and Linux packages without publishing. |
 
 Run `make ci` before opening a PR. Tests exercise the command tree against local HTTP test servers. Do not run live integration tests locally. See [AGENTS.md](AGENTS.md) for the command implementation pattern and API safety rules.
 
@@ -28,4 +28,4 @@ Use a [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) tit
 
 ## Releases
 
-release-please opens a release PR that updates `CHANGELOG.md` and `.release-please-manifest.json`. It reads the squash commit subjects: `feat:` bumps the minor version and `fix:` bumps the patch version. Merging the release PR creates the tag and GitHub release. GoReleaser builds and uploads archives and updates the Homebrew cask in the same workflow. Do not tag releases by hand. Use `make release-snapshot` to build the archives locally.
+release-please opens a release PR that updates `CHANGELOG.md` and `.release-please-manifest.json`. It reads the squash commit subjects: `feat:` bumps the minor version and `fix:` bumps the patch version. Merging the release PR creates the tag and GitHub release. GoReleaser builds and uploads archives and Linux packages, and updates the Homebrew cask and the [Scoop manifest](https://github.com/ProbstenHias/scoop-bucket) in the same workflow. Do not tag releases by hand. Use `make release-snapshot` to build the archives locally.
