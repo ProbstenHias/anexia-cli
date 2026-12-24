@@ -64,10 +64,10 @@ anexia dns record create example.com www A 192.0.2.10 --ttl 3600
 In a POSIX shell, save the kubeconfig to a new file with restricted permissions:
 
 ```sh
-(umask 077; set -C; anexia k8s kubeconfig get "<cluster-id>" > demo.kubeconfig)
+(umask 077; set -C; anexia k8s kubeconfig get demo > demo.kubeconfig)
 ```
 
-Find the cluster ID with `anexia k8s cluster list`. The command waits for the document if it is not ready. Treat the file as a credential.
+The command waits for the document if it is not ready. Treat the file as a credential.
 
 ### Create an object storage bucket
 
