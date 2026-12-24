@@ -1,6 +1,6 @@
 ---
 name: anexia-cli
-description: Use when operating Anexia or Anexia Engine through the anexia command to manage locations, VMs, IP addresses, VLANs, prefixes, DNS, Kubernetes, object storage, functions, API gateways, inventory, or accounts.
+description: Use when operating Anexia or Anexia Engine through the anexia command to manage locations, VMs, IP addresses, VLANs, prefixes, DNS, Kubernetes, load balancers, object storage, functions, API gateways, inventory, or accounts.
 ---
 
 # Anexia CLI
