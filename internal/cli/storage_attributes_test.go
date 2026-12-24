@@ -34,7 +34,7 @@ func TestStorageListAcceptedAttributes(t *testing.T) {
 				if attributes == "" && (r.URL.Path == path || tc.noun == "bucket") {
 					t.Error("missing attributes")
 				}
-				for _, attr := range strings.Split(attributes, ",") {
+				for attr := range strings.SplitSeq(attributes, ",") {
 					if attr != "" && !strings.Contains(accepted, " "+attr+" ") {
 						http.Error(w, "unknown attribute: "+attr, 400)
 						return

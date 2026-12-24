@@ -4,7 +4,6 @@ import (
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 	kubernetesv1 "go.anx.io/go-anxcloud/pkg/apis/kubernetes/v1"
-	"go.anx.io/go-anxcloud/pkg/utils/pointer"
 
 	"github.com/ProbstenHias/anexia-cli/internal/errmap"
 	"github.com/ProbstenHias/anexia-cli/internal/resource"
@@ -81,7 +80,7 @@ func nodePoolCreateFlags(flags *pflag.FlagSet) func(*kubernetesv1.NodePool) erro
 		nodePool.Memory = *memory * gibibyte
 		nodePool.DiskSize = *disk * gibibyte
 		if flags.Changed("replicas") {
-			nodePool.Replicas = pointer.Int(*replicas)
+			nodePool.Replicas = new(*replicas)
 		}
 		return nil
 	}
