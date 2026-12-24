@@ -61,6 +61,28 @@ homebrew_casks:
             system_command "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "#{staged_path}/anexia"]
           end
 
+scoops:
+  - name: anexia
+    repository:
+      owner: ProbstenHias
+      name: scoop-bucket
+      branch: main
+      # Same approach as the Homebrew tap: a deploy key scoped to the bucket.
+      git:
+        url: git@github.com:ProbstenHias/scoop-bucket.git
+        private_key: '{{ .Env.SCOOP_BUCKET_DEPLOY_KEY }}'
+    homepage: https://github.com/ProbstenHias/anexia-cli
+    description: Command-line interface for the Anexia Engine API
+    license: MIT
+
+nfpms:
+  - package_name: anexia
+    formats: [deb, rpm, apk]
+    maintainer: Matthias Weilinger <19551301+ProbstenHias@users.noreply.github.com>
+    homepage: https://github.com/ProbstenHias/anexia-cli
+    description: Command-line interface for the Anexia Engine API
+    license: MIT
+
 # release-please owns the changelog. It writes CHANGELOG.md and the release notes
 # before goreleaser runs, so letting goreleaser generate its own notes would only
 # duplicate them. The release itself already exists by then and `release.mode`

@@ -10,6 +10,33 @@
 brew install --cask ProbstenHias/tap/anexia
 ```
 
+### Scoop
+
+```powershell
+scoop bucket add probstenhias https://github.com/ProbstenHias/scoop-bucket
+scoop install probstenhias/anexia
+```
+
+### Linux packages
+
+Download the `.deb`, `.rpm`, or `.apk` for your architecture from the [latest release](https://github.com/ProbstenHias/anexia-cli/releases/latest). Run the matching command as root in the download directory:
+
+```sh
+apt install ./anexia_*.deb                      # Debian, Ubuntu
+dnf install ./anexia_*.rpm                      # Fedora, RHEL
+apk add --allow-untrusted ./anexia_*.apk        # Alpine
+```
+
+The packages are not signed and do not update themselves. Install the newer file to upgrade.
+
+### mise
+
+```sh
+mise use -g github:ProbstenHias/anexia-cli
+```
+
+mise skips very recent releases by default, so a new version can take a while to appear.
+
 ### Prebuilt archives
 
 Download a [release archive](https://github.com/ProbstenHias/anexia-cli/releases) for macOS, Linux, or Windows on amd64 or arm64. Extract the `.tar.gz` or Windows `.zip` and put `anexia` (`anexia.exe` on Windows) on your `PATH`.
