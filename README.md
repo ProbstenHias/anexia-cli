@@ -41,6 +41,16 @@ mise skips very recent releases by default, so a new version can take a while to
 
 Download a [release archive](https://github.com/ProbstenHias/anexia-cli/releases) for macOS, Linux, or Windows on amd64 or arm64. Extract the `.tar.gz` or Windows `.zip` and put `anexia` (`anexia.exe` on Windows) on your `PATH`.
 
+### Go
+
+With Go 1.27 or newer, run:
+
+```sh
+go install github.com/ProbstenHias/anexia-cli/cmd/anexia@latest
+```
+
+This puts `anexia` in `GOBIN`, or in `$(go env GOPATH)/bin` if `GOBIN` is not set. Make sure that directory is on your `PATH`.
+
 ### From source
 
 Install Go 1.27 and Make. In a checkout of this repository, run:

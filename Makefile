@@ -27,9 +27,8 @@ help:
 	  'release-snapshot  Build local release archives without publishing'
 
 build:
-	go build -trimpath -ldflags '$(LDFLAGS)' -o bin/$(BINARY) .
+	go build -trimpath -ldflags '$(LDFLAGS)' -o bin/$(BINARY) ./cmd/$(BINARY)
 
-# go install names the binary after the module, so build and copy instead.
 install: build
 	mkdir -p "$(INSTALL_DIR)"
 	install -m 0755 bin/$(BINARY) "$(INSTALL_DIR)/$(BINARY)"

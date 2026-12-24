@@ -10,7 +10,7 @@ before:
     - go mod tidy
 
 builds:
-  - main: .
+  - main: ./cmd/anexia
     binary: anexia
     env:
       - CGO_ENABLED=0

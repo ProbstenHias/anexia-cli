@@ -4,7 +4,7 @@
 
 ## Layout
 
-- `main.go` starts the CLI. Keep commands in `internal/cli`, one file per area, with tests beside them.
+- `cmd/anexia/main.go` starts the CLI. Keep commands in `internal/cli`, one file per area, with tests beside them.
 - `internal/command` holds the shared command helpers. `internal/resource` is the old registry being phased out.
 - `internal/anx` and `internal/config` handle API access and settings.
 - `internal/output`, `internal/confirm`, and `internal/errmap` handle output, confirmation, and exit codes.
