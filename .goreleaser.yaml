@@ -50,15 +50,13 @@ homebrew_casks:
         private_key: '{{ .Env.HOMEBREW_TAP_DEPLOY_KEY }}'
     homepage: https://github.com/ProbstenHias/anexia-cli
     description: Command-line interface for the Anexia Engine API
-    url:
-      verified: github.com/ProbstenHias/anexia-cli/
     # The binary is neither signed nor notarized, so macOS quarantines it and
     # reports "anexia is damaged". Strip the quarantine bit on install instead.
     hooks:
       post:
-        install: |
-          if OS.mac?
-            system_command "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "#{staged_path}/anexia"]
+        install_steps: |
+          on_macos do
+            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/anexia"]
           end
 
 scoops:
