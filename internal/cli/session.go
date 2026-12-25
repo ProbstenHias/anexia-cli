@@ -57,15 +57,15 @@ func newLogoutCommand(opts *globalOptions) *cobra.Command {
 			message := fmt.Sprintf("no saved API token for account %q", name)
 			if a.Token != "" || a.TokenKeychain != "" {
 				message = fmt.Sprintf("removed saved API token for account %q", name)
-				previous := a.TokenKeychain
+				if err := opts.deleteKeychain(name, a.TokenKeychain); err != nil {
+					return err
+				}
 				a.Token, a.TokenKeychain = "", ""
 				cfg.PutAccount(name, a)
 				if err := config.Save(opts.configPath, cfg); err != nil {
 					return err
 				}
-				if err := opts.deleteKeychain(opts.configPath, name, previous); err != nil {
-					return err
-				}
+
 			}
 			if os.Getenv("ANEXIA_TOKEN") != "" {
 				message += "; ANEXIA_TOKEN is still set"

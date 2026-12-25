@@ -84,9 +84,7 @@ func newConfigSetCommand(opts *globalOptions) *cobra.Command {
 				return err
 			}
 
-			if err := opts.deleteKeychain(path, name, previous); err != nil {
-				return err
-			}
+			opts.warnKeychainCleanup(name, previous)
 			_, err = fmt.Fprintf(cmd.OutOrStdout(), "set %s in %s\n", args[0], path)
 
 			return err

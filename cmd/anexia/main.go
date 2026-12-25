@@ -12,11 +12,14 @@ import (
 func main() {
 	if len(os.Args) == 4 && os.Args[1] == keychainHelper {
 		if err := runKeychainHelper(os.Args[2], os.Args[3], os.Stdin, os.Stdout); err != nil {
+			if keychainUnavailable(err) {
+				os.Exit(keychainUnavailableExit)
+			}
 			os.Exit(1)
 		}
 		return
 	}
-	err := cli.Execute(cli.Deps{Stdout: os.Stdout, Stderr: os.Stderr, Keychain: systemKeychain{}})
+	err := cli.Execute(cli.Deps{Stdout: os.Stdout, Stderr: os.Stderr, Keychain: systemKeychain{notices: os.Stderr}})
 	if err == nil {
 		return
 	}

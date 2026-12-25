@@ -29,6 +29,7 @@ type Keychain interface {
 	Get(key string) (string, error)
 	Set(key, token string) error
 	Delete(key string) error
+	Cleanup(key string) error
 }
 
 // Deps holds the output streams and token storage used by the command tree.
@@ -57,18 +58,19 @@ func (d Deps) stderr() io.Writer {
 // globalOptions holds the values of the persistent flags and implements the
 // resource.Env interface the generated commands run against.
 type globalOptions struct {
-	keychain     Keychain
-	debug        bool
-	version      string
-	notices      io.Writer
-	configPath   string
-	outputFormat string
-	noHeaders    bool
-	query        string
-	columns      string
-	selection    output.Selection
-	assumeYes    bool
-	timeout      time.Duration
+	keychainTokens map[string]string
+	keychain       Keychain
+	debug          bool
+	version        string
+	notices        io.Writer
+	configPath     string
+	outputFormat   string
+	noHeaders      bool
+	query          string
+	columns        string
+	selection      output.Selection
+	assumeYes      bool
+	timeout        time.Duration
 }
 
 const requestTimeoutAnnotation = "anexia.request-timeout"
@@ -235,6 +237,7 @@ func NewRootCommand(d Deps) *cobra.Command {
 		// Only root defines this, so cobra runs it for every command in the
 		// tree and global flag values are checked exactly once.
 		PersistentPreRunE: func(cmd *cobra.Command, _ []string) error {
+			opts.keychainTokens = nil
 			if cmd.Name() != "login" && cmd.Flags().Changed("token") && cmd.Flags().Changed("account") {
 				return errmap.Usagef("--token and --account cannot be used together except with login")
 			}

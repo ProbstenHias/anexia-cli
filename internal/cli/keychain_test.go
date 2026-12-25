@@ -68,6 +68,8 @@ func (f *fakeKeychain) Set(key, value string) error {
 	return nil
 }
 
+func (f *fakeKeychain) Cleanup(key string) error { return f.Delete(key) }
+
 func (f *fakeKeychain) Delete(key string) error {
 	f.deletes++
 	if f.deleteErr != nil {
@@ -138,7 +140,7 @@ func TestKeychainAccountsAndFiles(t *testing.T) {
 	k.readErr = errFakeKeychain
 	_, _, err := runKeychain(t, k, "api", "GET", "/probe")
 	require.ErrorIs(t, err, errmap.ErrAuth)
-	require.ErrorContains(t, err, "moved")
+	require.ErrorContains(t, err, "login")
 	k.readErr = nil
 	_, _, err = runKeychain(t, k, "config", "set", "token", "file-value")
 	require.NoError(t, err)
@@ -153,7 +155,7 @@ func TestKeychainAccountsAndFiles(t *testing.T) {
 func TestKeychainFallbackAndSaveFailure(t *testing.T) {
 	path := isolate(t)
 	srv, _ := server(t, http.StatusOK, `{"data":{"data":[]}}`)
-	k := &fakeKeychain{entries: map[string]string{}, writeErr: errFakeKeychain}
+	k := &fakeKeychain{entries: map[string]string{}, writeErr: cli.ErrKeychainUnavailable}
 	args := []string{"login", "--token", "test-keychain-secret", "--api-base-url", srv.URL}
 	_, notes, err := runKeychain(t, k, args...)
 	require.NoError(t, err)
@@ -198,5 +200,86 @@ func TestKeychainRotationKeepsPreviousTokenOnSaveFailure(t *testing.T) {
 	require.NoError(t, os.Rename(path+".old", path))
 	k.deleteErr = errFakeKeychain
 	_, _, err = runKeychain(t, k, "logout")
-	require.ErrorContains(t, err, "could not delete")
+	require.ErrorContains(t, err, "still in the keychain")
+	raw, err := os.ReadFile(path)
+	require.NoError(t, err)
+	require.Contains(t, string(raw), "token_keychain:")
+}
+
+func TestKeychainSetTimeoutDoesNotFallBack(t *testing.T) {
+	path := isolate(t)
+	require.NoError(t, os.WriteFile(path, []byte("token: original\n"), 0o600))
+	srv, _ := server(t, http.StatusOK, `{"data":{"data":[]}}`)
+	k := &fakeKeychain{entries: map[string]string{}, writeErr: cli.ErrKeychainTimeout}
+	_, _, err := runKeychain(t, k, "login", "--token", "test-keychain-secret", "--api-base-url", srv.URL)
+	require.Error(t, err)
+	require.Equal(t, 1, k.deletes)
+	raw, err := os.ReadFile(path)
+	require.NoError(t, err)
+	require.Equal(t, "token: original\n", string(raw))
+}
+
+func TestKeychainCopiedConfigAndReplacementWarning(t *testing.T) {
+	for _, operation := range []string{"login", "config set"} {
+		t.Run(operation, func(t *testing.T) {
+			path := isolate(t)
+			srv, _ := server(t, http.StatusOK, `{"data":{"data":[]}}`)
+			k := &fakeKeychain{entries: map[string]string{}}
+			_, _, err := runKeychain(t, k, "login", "--token", "old-token", "--api-base-url", srv.URL)
+			require.NoError(t, err)
+			raw, err := os.ReadFile(path)
+			require.NoError(t, err)
+			copyPath := filepath.Join(t.TempDir(), "copy.yaml")
+			require.NoError(t, os.WriteFile(copyPath, raw, 0o600)) //nolint:gosec // Both paths are test-owned.
+			_, _, err = runKeychain(t, k, "api", "GET", "/probe", "--config", copyPath)
+			require.NoError(t, err)
+			k.deleteErr = errFakeKeychain
+			args := []string{"config", "set", "token", "new-token"}
+			if operation == "login" {
+				args = []string{"login", "--token", "new-token", "--api-base-url", srv.URL}
+			}
+			out, notes, err := runKeychain(t, k, args...)
+			require.NoError(t, err)
+			require.Contains(t, notes, "warning")
+			require.NotEmpty(t, out+notes)
+		})
+	}
+}
+
+func TestKeychainReadOnceForClusterCreate(t *testing.T) {
+	isolate(t)
+	k := &fakeKeychain{entries: map[string]string{}}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.Method == http.MethodGet {
+			_, _ = io.WriteString(w, `{"data":{"data":[]}}`)
+			return
+		}
+		_, _ = io.WriteString(w, `{"identifier":"cluster-id"}`)
+	}))
+	defer srv.Close()
+	_, _, err := runKeychain(t, k, "login", "--token", "test-keychain-secret", "--api-base-url", srv.URL)
+	require.NoError(t, err)
+	_, _, err = runKeychain(t, k, "k8s", "cluster", "create", "--name", "demo", "--location", "0123456789abcdef0123456789abcdef")
+	require.NoError(t, err)
+	require.Equal(t, 1, k.reads)
+}
+
+func TestKeychainRemoveRetriesDelete(t *testing.T) {
+	path := isolate(t)
+	srv, _ := server(t, http.StatusOK, `{"data":{"data":[]}}`)
+	k := &fakeKeychain{entries: map[string]string{}}
+	_, _, err := runKeychain(t, k, "login", "--account", "work", "--token", "test-keychain-secret", "--api-base-url", srv.URL)
+	require.NoError(t, err)
+	before, err := os.ReadFile(path)
+	require.NoError(t, err)
+	k.deleteErr = errFakeKeychain
+	_, _, err = runKeychain(t, k, "account", "remove", "work", "--yes")
+	require.ErrorContains(t, err, "still in the keychain")
+	after, err := os.ReadFile(path)
+	require.NoError(t, err)
+	require.Equal(t, before, after)
+	k.deleteErr = cli.ErrKeychainMissing
+	_, _, err = runKeychain(t, k, "account", "remove", "work", "--yes")
+	require.NoError(t, err)
 }

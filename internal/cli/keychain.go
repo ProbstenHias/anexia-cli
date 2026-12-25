@@ -5,49 +5,59 @@ import (
 	"crypto/sha256"
 	"errors"
 	"fmt"
-	"path/filepath"
 
 	"github.com/ProbstenHias/anexia-cli/internal/config"
 	"github.com/ProbstenHias/anexia-cli/internal/errmap"
 )
 
-func keychainKey(path, account, marker string) (string, error) {
-	path, err := config.Path(path)
-	if err != nil {
-		return "", err
-	}
-	absolute, err := filepath.Abs(path)
-	if err != nil {
-		return "", fmt.Errorf("resolving absolute config path: %w", err)
-	}
-	return fmt.Sprintf("%x", sha256.Sum256([]byte(absolute+"\x00"+account+"\x00"+marker))), nil
+var (
+	ErrKeychainTimeout     = errors.New("timed out waiting for the system keychain")
+	ErrKeychainUnavailable = errors.New("system keychain is unavailable")
+	ErrKeychainMissing     = errors.New("keychain entry not found")
+)
+
+func keychainKey(account, marker string) string {
+	return fmt.Sprintf("%x", sha256.Sum256([]byte(account+"\x00"+marker)))
 }
 
 func (g *globalOptions) readKeychain(account, marker string) (string, error) {
-	key, err := keychainKey(g.configPath, account, marker)
-	if err != nil {
-		return "", err
+	key := keychainKey(account, marker)
+	if token, ok := g.keychainTokens[key]; ok {
+		return token, nil
 	}
 	if g.keychain != nil {
-		if token, err := g.keychain.Get(key); err == nil && token != "" {
+		token, err := g.keychain.Get(key)
+		if err == nil && token != "" {
+			if g.keychainTokens == nil {
+				g.keychainTokens = make(map[string]string)
+			}
+			g.keychainTokens[key] = token
 			return token, nil
 		}
+		if errors.Is(err, ErrKeychainTimeout) {
+			return "", fmt.Errorf("%w: %w", errmap.ErrAuth, ErrKeychainTimeout)
+		}
 	}
-	return "", fmt.Errorf("%w: cannot read the keychain token for account %q; unlock the keychain or run 'anexia login --account %s' again if the entry is missing or the config file moved", errmap.ErrAuth, account, account)
+	return "", fmt.Errorf("%w: cannot read the keychain token for account %q; unlock the keychain or run 'anexia login --account %s' again if the entry is missing", errmap.ErrAuth, account, account)
 }
 
-func (g *globalOptions) deleteKeychain(path, account, marker string) error {
+func (g *globalOptions) deleteKeychain(account, marker string) error {
 	if marker == "" {
 		return nil
 	}
-	key, err := keychainKey(path, account, marker)
-	if err != nil {
-		return err
+	if g.keychain != nil {
+		err := g.keychain.Delete(keychainKey(account, marker))
+		if err == nil || errors.Is(err, ErrKeychainMissing) {
+			return nil
+		}
 	}
-	if g.keychain == nil || g.keychain.Delete(key) != nil {
-		return fmt.Errorf("could not delete the keychain token for account %q", account)
+	return fmt.Errorf("could not delete the token for account %q; token is still in the keychain", account)
+}
+
+func (g *globalOptions) warnKeychainCleanup(account, marker string) {
+	if err := g.deleteKeychain(account, marker); err != nil {
+		_, _ = fmt.Fprintf(g.notices, "warning: previous token cleanup failed: %s\n", err)
 	}
-	return nil
 }
 
 func (g *globalOptions) saveLogin(path, name string, cfg config.Config, a config.Account, token string) (string, error) {
@@ -57,21 +67,28 @@ func (g *globalOptions) saveLogin(path, name string, cfg config.Config, a config
 	if g.keychain != nil {
 		// A fresh entry keeps the previous token and endpoint paired if saving fails.
 		marker := rand.Text()
-		key, err := keychainKey(path, name, marker)
-		if err != nil {
-			return "", err
-		}
-		if g.keychain.Set(key, token) == nil {
+		key := keychainKey(name, marker)
+		if err := g.keychain.Set(key, token); err == nil {
 			a.Token, a.TokenKeychain = "", marker
 			where = "the keychain"
+		} else {
+			_ = g.keychain.Cleanup(key)
+			switch {
+			case errors.Is(err, ErrKeychainUnavailable):
+			case errors.Is(err, ErrKeychainTimeout):
+				return "", ErrKeychainTimeout
+			default:
+				return "", errors.New("could not save the token in the system keychain; previous config was not changed")
+			}
 		}
 	}
 	cfg.PutAccount(name, a)
 	if err := config.Save(path, cfg); err != nil {
-		return "", errors.Join(err, g.deleteKeychain(path, name, a.TokenKeychain))
+		if a.TokenKeychain != "" {
+			_ = g.keychain.Cleanup(keychainKey(name, a.TokenKeychain))
+		}
+		return "", err
 	}
-	if err := g.deleteKeychain(path, name, previous); err != nil {
-		return where, err
-	}
+	g.warnKeychainCleanup(name, previous)
 	return where, nil
 }

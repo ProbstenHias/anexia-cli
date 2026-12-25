@@ -127,11 +127,11 @@ location. Pass an empty value to clear it. Placement requires a location from
 `--location`, `ANEXIA_LOCATION`, or the selected account, in that order. The
 command reports a default it uses on stderr. List flags are not defaulted.
 
-
 Login uses the OS keychain when available. A `token_keychain` marker replaces
-`token` for that account. It refers to an entry scoped to the absolute config
-path and account name. After moving the file, run `login` again. Existing
-plaintext tokens stay in the file until the next login. If keychain storage
-fails, login reports that it saved the token in the config file instead.
+`token` for that account. It identifies an entry by account name and a random marker.
+A copied config shares that keychain entry, so logout in either copy removes it for both.
+Older CLI versions reject configs containing `token_keychain`. Existing
+plaintext tokens stay in the file until the next login. If the keychain is unavailable, login reports that it saved the token in the config file instead.
+A timeout or other write failure leaves the previous config unchanged.
 `config set token` always writes to the file. Local config inspection shows
 `keychain` for a stored keychain token without reading it.
