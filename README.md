@@ -117,11 +117,13 @@ Use the bucket name in the response. The Engine appends a suffix to the `--name`
 ## Output and scripts
 
 ```sh
-anexia location list -o json
-anexia location list -o tsv --no-headers
+anexia location list -o json --query 'map(.code)'
+anexia location list -o tsv --columns code,name --no-headers
 ```
 
 Output formats are `table` (default), `tsv`, `json`, and `yaml`. Use JSON for parsing. Data goes to stdout; prompts, progress, and errors go to stderr. `--no-headers` applies to tables and TSV.
+
+Use `--query` with JSON or YAML to select API fields with [jq syntax](https://jqlang.org/manual/). Use `--columns` with tables or TSV to choose column names in order. Quote names that contain spaces, for example `--columns 'name,power state'`.
 
 Check the exit code before using the output or starting the next step:
 

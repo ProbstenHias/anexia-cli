@@ -13,6 +13,7 @@ import (
 
 	"github.com/ProbstenHias/anexia-cli/internal/confirm"
 	"github.com/ProbstenHias/anexia-cli/internal/errmap"
+	"github.com/ProbstenHias/anexia-cli/internal/output"
 )
 
 // newListCommand builds "<noun> list", the paged read of many objects.
@@ -94,7 +95,7 @@ func newListCommand[O any, PO Pointer[O]](env Env, spec Spec[O, PO]) *cobra.Comm
 		return render(cmd, w, spec, items)
 	}
 
-	return cmd
+	return output.Selectable(cmd, false, columnNames(spec.Columns)...)
 }
 
 // maxPages bounds an --all walk. Nothing in the Engine's contract forces a
@@ -284,7 +285,7 @@ func newGetCommand[O any, PO Pointer[O]](env Env, spec Spec[O, PO]) *cobra.Comma
 		return renderOne(w, spec, (*O)(obj))
 	}
 
-	return cmd
+	return output.Selectable(cmd, false, columnNames(spec.Columns)...)
 }
 
 // registerScope declares the resource's scope flags on a verb and returns the
@@ -344,7 +345,7 @@ func newCreateCommand[O any, PO Pointer[O]](env Env, spec Spec[O, PO]) *cobra.Co
 		return renderOne(w, spec, &obj)
 	}
 
-	return cmd
+	return output.Selectable(cmd, true, columnNames(spec.Columns)...)
 }
 
 // newUpdateCommand builds "<noun> update <id>": read the object, apply the
@@ -406,7 +407,7 @@ func newUpdateCommand[O any, PO Pointer[O]](env Env, spec Spec[O, PO]) *cobra.Co
 		return renderOne(w, spec, (*O)(obj))
 	}
 
-	return cmd
+	return output.Selectable(cmd, true, columnNames(spec.Columns)...)
 }
 
 // newDeleteCommand builds "<noun> delete <id>", which confirms before acting.
