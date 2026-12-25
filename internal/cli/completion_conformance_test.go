@@ -73,7 +73,7 @@ func TestVMStorageCompletions(t *testing.T) {
 			visit(child)
 		}
 	}
-	for _, noun := range []string{"vm", "storage"} {
+	for _, noun := range []string{"vm", "storage", "function", "api-gateway", "resource", "tag", "service", "user", "permission-group", "k8s"} {
 		cmd, _, err := root.Find([]string{noun})
 		if err != nil {
 			t.Fatal(err)
