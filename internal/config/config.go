@@ -2,24 +2,30 @@
 package config
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
+	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 
-	"github.com/spf13/pflag"
 	goyaml "go.yaml.in/yaml/v3"
 )
 
 // Keys lists every recognized configuration key, in display order.
-var Keys = []string{"token", "api_base_url"}
+var Keys = []string{"token", "api_base_url", "active_account"}
+
+var fileKeys = append(slices.Clone(Keys), "accounts")
 
 // Config holds the persisted and resolved settings for anexia.
 type Config struct {
-	Token      string `yaml:"token,omitempty"`
-	APIBaseURL string `yaml:"api_base_url,omitempty"`
+	Token         string             `yaml:"token,omitempty"`
+	APIBaseURL    string             `yaml:"api_base_url,omitempty"`
+	Accounts      map[string]Account `yaml:"accounts,omitempty"`
+	ActiveAccount string             `yaml:"active_account,omitempty"`
 }
 
 func unknownKeyError(key string) error {
@@ -80,7 +86,7 @@ func Load(explicit string) (Config, error) {
 	if len(document.Content) > 0 && document.Content[0].Tag == "!!null" {
 		return Config{}, fmt.Errorf("decoding config %s: config document is null", path)
 	}
-	for _, key := range Keys {
+	for _, key := range fileKeys {
 		if value, found := mappingValue(&document, key, map[*goyaml.Node]bool{}); found && value.Tag == "!!null" {
 			return Config{}, fmt.Errorf("decoding config %s: config key %q is null; quote it to use a null-like string",
 				path, key)
@@ -91,10 +97,23 @@ func Load(explicit string) (Config, error) {
 	// token of nothing but digits is already a number and may not convert back
 	// to the same string.
 	var cfg Config
-	if err := goyaml.Unmarshal(raw, &cfg); err != nil {
+	decoder := goyaml.NewDecoder(bytes.NewReader(raw))
+	decoder.KnownFields(true)
+	if err := decoder.Decode(&cfg); err != nil && !errors.Is(err, io.EOF) {
 		return Config{}, fmt.Errorf("decoding config %s: %w", path, err)
 	}
 
+	for name := range cfg.Accounts {
+		if name == DefaultAccount {
+			return Config{}, fmt.Errorf("account %q must use the top-level config keys", name)
+		}
+		if err := ValidateAccountName(name); err != nil {
+			return Config{}, err
+		}
+	}
+	if _, err := cfg.Account(cfg.ActiveName()); err != nil {
+		return Config{}, err
+	}
 	return cfg, nil
 }
 
@@ -156,7 +175,7 @@ func resolveAlias(node *goyaml.Node) *goyaml.Node {
 // validateKeys rejects keys that would otherwise be silently ignored.
 func validateKeys(values map[string]any, path string) error {
 	for key := range values {
-		if !slices.Contains(Keys, key) {
+		if !slices.Contains(fileKeys, key) {
 			return fmt.Errorf("reading config %s: %w", path, unknownKeyError(key))
 		}
 	}
@@ -216,10 +235,20 @@ func Save(explicit string, cfg Config) error {
 // Set assigns value to the named configuration key.
 func (c *Config) Set(key, value string) error {
 	switch key {
-	case "token":
-		c.Token = value
-	case "api_base_url":
-		c.APIBaseURL = value
+	case "active_account":
+		return c.UseAccount(value)
+	case "token", "api_base_url":
+		name := c.ActiveName()
+		a, err := c.Account(name)
+		if err != nil {
+			return err
+		}
+		if key == "token" {
+			a.Token = value
+		} else {
+			a.APIBaseURL = value
+		}
+		c.PutAccount(name, a)
 	default:
 		return unknownKeyError(key)
 	}
@@ -230,10 +259,17 @@ func (c *Config) Set(key, value string) error {
 // Get returns the value of the named key. The token is always masked.
 func (c Config) Get(key string) (string, error) {
 	switch key {
-	case "token":
-		return Mask(c.Token), nil
-	case "api_base_url":
-		return c.APIBaseURL, nil
+	case "active_account":
+		return c.ActiveName(), nil
+	case "token", "api_base_url":
+		a, err := c.Account(c.ActiveName())
+		if err != nil {
+			return "", err
+		}
+		if key == "token" {
+			return Mask(a.Token), nil
+		}
+		return a.APIBaseURL, nil
 	default:
 		return "", unknownKeyError(key)
 	}
@@ -242,6 +278,11 @@ func (c Config) Get(key string) (string, error) {
 // Redacted returns a copy of c with the token masked.
 func (c Config) Redacted() Config {
 	c.Token = Mask(c.Token)
+	c.Accounts = maps.Clone(c.Accounts)
+	for name, a := range c.Accounts {
+		a.Token = Mask(a.Token)
+		c.Accounts[name] = a
+	}
 
 	return c
 }
@@ -263,47 +304,4 @@ func Mask(s string) string {
 	default:
 		return strings.Repeat("*", len(r)-visible) + string(r[len(r)-visible:])
 	}
-}
-
-// Resolve layers the config file, then the environment, then any flags the
-// user explicitly changed, and returns the effective configuration. A nil
-// flags argument means no flag layer; a nil environ defaults to os.Environ.
-func Resolve(explicit string, flags *pflag.FlagSet, environ func() []string) (Config, error) {
-	cfg, err := Load(explicit)
-	if err != nil {
-		return Config{}, err
-	}
-
-	if environ == nil {
-		environ = os.Environ
-	}
-
-	for _, entry := range environ() {
-		name, value, _ := strings.Cut(entry, "=")
-		if value == "" {
-			continue
-		}
-
-		switch name {
-		case "ANEXIA_TOKEN":
-			cfg.Token = value
-		case "ANEXIA_API_BASE_URL":
-			cfg.APIBaseURL = value
-		}
-	}
-
-	if flags != nil {
-		// Visit covers only flags the user changed, so unset defaults never
-		// clobber file or environment values.
-		flags.Visit(func(f *pflag.Flag) {
-			switch f.Name {
-			case "token":
-				cfg.Token = f.Value.String()
-			case "api-base-url":
-				cfg.APIBaseURL = f.Value.String()
-			}
-		})
-	}
-
-	return cfg, nil
 }

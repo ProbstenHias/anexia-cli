@@ -123,16 +123,26 @@ func newConfigViewCommand(opts *globalOptions) *cobra.Command {
 			redacted := cfg.Redacted()
 
 			if w.Format().Structured() {
-				return w.Object(map[string]string{
-					"token":        redacted.Token,
-					"api_base_url": redacted.APIBaseURL,
-				})
+				values := map[string]any{"token": redacted.Token, "api_base_url": redacted.APIBaseURL}
+				if len(redacted.Accounts) > 0 {
+					values["accounts"] = redacted.Accounts
+				}
+				if redacted.ActiveAccount != "" || len(redacted.Accounts) > 0 {
+					values["active_account"] = redacted.ActiveName()
+				}
+				return w.Object(values)
 			}
 
-			return w.Table([]string{"key", "value"}, [][]string{
-				{"token", redacted.Token},
-				{"api_base_url", redacted.APIBaseURL},
-			})
+			rows := [][]string{{"token", redacted.Token}, {"api_base_url", redacted.APIBaseURL}}
+			if redacted.ActiveAccount != "" || len(redacted.Accounts) > 0 {
+				rows = append(rows, []string{"active_account", redacted.ActiveName()})
+			}
+			for _, name := range redacted.AccountNames() {
+				if a, ok := redacted.Accounts[name]; ok {
+					rows = append(rows, []string{"accounts." + name + ".token", a.Token}, []string{"accounts." + name + ".api_base_url", a.APIBaseURL})
+				}
+			}
+			return w.Table([]string{"key", "value"}, rows)
 		},
 	}
 }
