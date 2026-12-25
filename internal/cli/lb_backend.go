@@ -16,17 +16,17 @@ import (
 
 func lbReference[T any, P lbObject[T]](ctx context.Context, cmd *cobra.Command, opts *globalOptions, noun, input string, filter T, identity func(*T) command.Identity) (string, error) {
 	return command.Resolve(ctx, noun, input, func(ctx context.Context) ([]command.Identity, error) {
-		a, err := opts.API(cmd.Flags())
-		if err != nil {
-			return nil, err
-		}
-		items, err := command.Walk(ctx, cmd.ErrOrStderr(), 0, command.LegacyPage[T](a, P(&filter)))
-		ids := make([]command.Identity, 0, len(items))
-		for i := range items {
-			ids = append(ids, identity(&items[i]))
-		}
-		return ids, err
+		return lbReferenceIdentities[T, P](ctx, cmd, opts, filter, identity)
 	})
+}
+
+func lbReferenceIdentities[T any, P lbObject[T]](ctx context.Context, cmd *cobra.Command, opts *globalOptions, filter T, identity func(*T) command.Identity) ([]command.Identity, error) {
+	a, err := opts.API(cmd.Flags())
+	if err != nil {
+		return nil, err
+	}
+	items, err := command.Walk(ctx, cmd.ErrOrStderr(), 0, command.LegacyPage[T](a, P(&filter)))
+	return lbIdentities(items, identity), err
 }
 
 func lbParent[T any, P lbObject[T], C any](opts *globalOptions, noun string, identity func(*T) command.Identity, apply func(*C, string)) lbPayload[C] {
@@ -71,6 +71,7 @@ func newLBBackendCommand(opts *globalOptions) *cobra.Command {
 		f := cmd.Flags()
 		name := f.String("name", "", "backend name")
 		mode := f.String("mode", "", "backend mode ("+string(lbv1.TCP)+", "+string(lbv1.HTTP)+")")
+		registerCompletion(cmd, "mode", command.CompleteValues(string(lbv1.TCP), string(lbv1.HTTP)))
 		check := f.String("health-check", "", "health check configuration")
 		timeout := f.Duration("server-timeout", 0, "server timeout (whole milliseconds)")
 		if create {

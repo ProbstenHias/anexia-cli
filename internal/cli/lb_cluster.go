@@ -29,9 +29,13 @@ func newLBClusterCommand(opts *globalOptions) *cobra.Command {
 		f := cmd.Flags()
 		name := f.String("name", "", "cluster name")
 		impl := f.String("implementation", "", "proxy implementation ("+string(lbv2.LoadBalancerImplementationHAProxy)+")")
+		registerCompletion(cmd, "implementation", command.CompleteValues(string(lbv2.LoadBalancerImplementationHAProxy)))
+
 		replicas := f.Int("replicas", 0, "node replica count")
 		front := f.StringSlice("frontend-prefixes", nil, "frontend prefix names or identifiers")
 		back := f.StringSlice("backend-prefixes", nil, "backend prefix names or identifiers")
+		registerCompletion(cmd, "frontend-prefixes", lbPartialCompletion(opts, lbPrefixIdentities))
+		registerCompletion(cmd, "backend-prefixes", lbPartialCompletion(opts, lbPrefixIdentities))
 		if create {
 			command.Required(cmd, "name", "implementation")
 		}
@@ -99,6 +103,8 @@ func newLBClusterBalancerCommand(opts *globalOptions) *cobra.Command {
 		file := cmd.Flags().String("definition-file", "", "JSON frontend and backend definition file (- for stdin)")
 		ips := cmd.Flags().StringSlice("frontend-addresses", nil, "frontend address names or identifiers")
 		certs := cmd.Flags().StringSlice("certificates", nil, "certificate names or identifiers")
+		registerCompletion(cmd, "frontend-addresses", lbPartialCompletion(opts, lbAddressIdentities))
+		registerCompletion(cmd, "certificates", lbPartialCompletion(opts, lbCertificateIdentities))
 		if create {
 			cmd.Flags().String("cluster", "", "cluster name or identifier")
 			command.Required(cmd, "name", "cluster")
@@ -152,54 +158,60 @@ func newLBClusterBalancerCommand(opts *globalOptions) *cobra.Command {
 type lbPartialResolver func(context.Context, *cobra.Command, *globalOptions, string) (string, error)
 
 func lbPrefixReference(ctx context.Context, cmd *cobra.Command, opts *globalOptions, input string) (string, error) {
-	return command.Resolve(ctx, "prefix", input, func(ctx context.Context) ([]command.Identity, error) {
-		c, err := opts.Client(cmd.Flags())
-		if err != nil {
-			return nil, err
+	return command.Resolve(ctx, "prefix", input, func(ctx context.Context) ([]command.Identity, error) { return lbPrefixIdentities(ctx, cmd, opts) })
+}
+
+func lbPrefixIdentities(ctx context.Context, cmd *cobra.Command, opts *globalOptions) ([]command.Identity, error) {
+	c, err := opts.Client(cmd.Flags())
+	if err != nil {
+		return nil, err
+	}
+	a := prefix.NewAPI(c)
+	return command.Walk(ctx, cmd.ErrOrStderr(), 0, func(ctx context.Context, page, limit int) ([]command.Identity, error) {
+		items, err := a.List(ctx, page, limit, "")
+		ids := make([]command.Identity, len(items))
+		for i, o := range items {
+			ids[i] = command.Identity{ID: o.ID, Name: o.Name}
 		}
-		a := prefix.NewAPI(c)
-		return command.Walk(ctx, cmd.ErrOrStderr(), 0, func(ctx context.Context, page, limit int) ([]command.Identity, error) {
-			items, err := a.List(ctx, page, limit, "")
-			ids := make([]command.Identity, len(items))
-			for i, o := range items {
-				ids[i] = command.Identity{ID: o.ID, Name: o.Name}
-			}
-			return ids, err
-		})
+		return ids, err
 	})
 }
 
 func lbAddressReference(ctx context.Context, cmd *cobra.Command, opts *globalOptions, input string) (string, error) {
-	return command.Resolve(ctx, "address", input, func(ctx context.Context) ([]command.Identity, error) {
-		c, err := opts.Client(cmd.Flags())
-		if err != nil {
-			return nil, err
+	return command.Resolve(ctx, "address", input, func(ctx context.Context) ([]command.Identity, error) { return lbAddressIdentities(ctx, cmd, opts) })
+}
+
+func lbAddressIdentities(ctx context.Context, cmd *cobra.Command, opts *globalOptions) ([]command.Identity, error) {
+	c, err := opts.Client(cmd.Flags())
+	if err != nil {
+		return nil, err
+	}
+	a := address.NewAPI(c)
+	return command.Walk(ctx, cmd.ErrOrStderr(), 0, func(ctx context.Context, page, limit int) ([]command.Identity, error) {
+		items, err := a.List(ctx, page, limit, "")
+		ids := make([]command.Identity, len(items))
+		for i, o := range items {
+			ids[i] = command.Identity{ID: o.ID, Name: o.Name}
 		}
-		a := address.NewAPI(c)
-		return command.Walk(ctx, cmd.ErrOrStderr(), 0, func(ctx context.Context, page, limit int) ([]command.Identity, error) {
-			items, err := a.List(ctx, page, limit, "")
-			ids := make([]command.Identity, len(items))
-			for i, o := range items {
-				ids[i] = command.Identity{ID: o.ID, Name: o.Name}
-			}
-			return ids, err
-		})
+		return ids, err
 	})
 }
 
 func lbCertificateReference(ctx context.Context, cmd *cobra.Command, opts *globalOptions, input string) (string, error) {
-	return command.Resolve(ctx, "certificate", input, func(ctx context.Context) ([]command.Identity, error) {
-		sdk, err := opts.SDK(cmd.Flags())
-		if err != nil {
-			return nil, err
-		}
-		items, err := command.Walk(ctx, cmd.ErrOrStderr(), 0, command.SDKPage(sdk.V1().LBaaS().Ssls().ListPageFetcher(lbaas.SslListParams{})))
-		ids := make([]command.Identity, len(items))
-		for i, o := range items {
-			ids[i] = command.Identity{ID: o.Identifier, Name: o.Name}
-		}
-		return ids, err
-	})
+	return command.Resolve(ctx, "certificate", input, func(ctx context.Context) ([]command.Identity, error) { return lbCertificateIdentities(ctx, cmd, opts) })
+}
+
+func lbCertificateIdentities(ctx context.Context, cmd *cobra.Command, opts *globalOptions) ([]command.Identity, error) {
+	sdk, err := opts.SDK(cmd.Flags())
+	if err != nil {
+		return nil, err
+	}
+	items, err := command.Walk(ctx, cmd.ErrOrStderr(), 0, command.SDKPage(sdk.V1().LBaaS().Ssls().ListPageFetcher(lbaas.SslListParams{})))
+	ids := make([]command.Identity, len(items))
+	for i, o := range items {
+		ids[i] = command.Identity{ID: o.Identifier, Name: o.Name}
+	}
+	return ids, err
 }
 
 func lbPartialList(ctx context.Context, cmd *cobra.Command, opts *globalOptions, flag string, values []string, target **gs.PartialResourceList, resolve lbPartialResolver) error {

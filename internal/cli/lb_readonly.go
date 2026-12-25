@@ -21,15 +21,14 @@ func lbReadOnly[L, G any](opts *globalOptions, noun, plural string, identity fun
 		fetch, _ := client(sdk.V1().LBaaS())
 		return command.Walk(ctx, cmd.ErrOrStderr(), limit, command.SDKPage(fetch))
 	}
+	identities := func(ctx context.Context, cmd *cobra.Command) ([]command.Identity, error) {
+		items, err := list(ctx, cmd, 0)
+		return lbIdentities(items, identity), err
+	}
 	get := func(ctx context.Context, cmd *cobra.Command, input string) (G, error) {
 		var item G
 		id, err := command.Resolve(ctx, noun, input, func(ctx context.Context) ([]command.Identity, error) {
-			items, err := list(ctx, cmd, 0)
-			matches := make([]command.Identity, len(items))
-			for i := range items {
-				matches[i] = identity(&items[i])
-			}
-			return matches, err
+			return identities(ctx, cmd)
 		})
 		if err != nil {
 			return item, err
@@ -45,8 +44,12 @@ func lbReadOnly[L, G any](opts *globalOptions, noun, plural string, identity fun
 		_, fetch := client(sdk.V1().LBaaS())
 		return fetch(ctx, id)
 	}
+	reading := command.Get(opts, noun, lbIdentityColumns(getID), get)
+	reading.ValidArgsFunction = firstCompletion(command.CompleteIdentities(func(ctx context.Context, cmd *cobra.Command, _ []string, _ string) ([]command.Identity, error) {
+		return identities(ctx, cmd)
+	}))
 	return resource.Noun(noun, plural, "Read "+strings.ReplaceAll(plural, "-", " "),
-		command.List(opts, plural, lbIdentityColumns(identity), list), command.Get(opts, noun, lbIdentityColumns(getID), get))
+		command.List(opts, plural, lbIdentityColumns(identity), list), reading)
 }
 
 func newLBMapCommand(opts *globalOptions) *cobra.Command {

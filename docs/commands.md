@@ -2418,8 +2418,8 @@ anexia lb acl delete <name-or-id> [flags]
 ### Options
 
 ```
-      --backend string          backend name or identifier (only narrows name lookup)
-      --frontend string         frontend name or identifier (only narrows name lookup)
+      --backend string          backend name or identifier
+      --frontend string         frontend name or identifier
   -h, --help[=true|false]       help for delete
       --wait[=true|false]       wait for completion
       --wait-timeout duration   maximum time to wait for completion (default 15m0s)
@@ -2440,8 +2440,8 @@ anexia lb acl get <name-or-id> [flags]
 ### Options
 
 ```
-      --backend string      backend name or identifier (only narrows name lookup)
-      --frontend string     frontend name or identifier (only narrows name lookup)
+      --backend string      backend name or identifier
+      --frontend string     frontend name or identifier
   -h, --help[=true|false]   help for get
 ```
 
@@ -2481,9 +2481,9 @@ anexia lb acl update <name-or-id> [flags]
 ### Options
 
 ```
-      --backend string          backend name or identifier (only narrows name lookup)
+      --backend string          backend name or identifier
       --criterion string        match criterion
-      --frontend string         frontend name or identifier (only narrows name lookup)
+      --frontend string         frontend name or identifier
   -h, --help[=true|false]       help for update
       --index int               rule position
       --name string             ACL name
@@ -2556,7 +2556,7 @@ anexia lb backend delete <name-or-id> [flags]
 
 ```
   -h, --help[=true|false]       help for delete
-      --load-balancer string    load-balancer name or identifier (only narrows name lookup)
+      --load-balancer string    load-balancer name or identifier
       --wait[=true|false]       wait for completion
       --wait-timeout duration   maximum time to wait for completion (default 15m0s)
 ```
@@ -2577,7 +2577,7 @@ anexia lb backend get <name-or-id> [flags]
 
 ```
   -h, --help[=true|false]      help for get
-      --load-balancer string   load-balancer name or identifier (only narrows name lookup)
+      --load-balancer string   load-balancer name or identifier
 ```
 
 ### SEE ALSO
@@ -2617,7 +2617,7 @@ anexia lb backend update <name-or-id> [flags]
 ```
       --health-check string       health check configuration
   -h, --help[=true|false]         help for update
-      --load-balancer string      load-balancer name or identifier (only narrows name lookup)
+      --load-balancer string      load-balancer name or identifier
       --mode string               backend mode (tcp, http)
       --name string               backend name
       --server-timeout duration   server timeout (whole milliseconds)
@@ -2746,7 +2746,7 @@ anexia lb bind delete <name-or-id> [flags]
 ### Options
 
 ```
-      --frontend string         frontend name or identifier (only narrows name lookup)
+      --frontend string         frontend name or identifier
   -h, --help[=true|false]       help for delete
       --wait[=true|false]       wait for completion
       --wait-timeout duration   maximum time to wait for completion (default 15m0s)
@@ -2767,7 +2767,7 @@ anexia lb bind get <name-or-id> [flags]
 ### Options
 
 ```
-      --frontend string     frontend name or identifier (only narrows name lookup)
+      --frontend string     frontend name or identifier
   -h, --help[=true|false]   help for get
 ```
 
@@ -2808,7 +2808,7 @@ anexia lb bind update <name-or-id> [flags]
 ```
       --address string            bind IP address
       --certificate-path string   certificate path on the load balancer
-      --frontend string           frontend name or identifier (only narrows name lookup)
+      --frontend string           frontend name or identifier
   -h, --help[=true|false]         help for update
       --name string               bind name
       --port int                  listener port
@@ -3067,7 +3067,7 @@ anexia lb cluster-load-balancer delete <name-or-id> [flags]
 ### Options
 
 ```
-      --cluster string          cluster name or identifier (only narrows name lookup)
+      --cluster string          cluster name or identifier
   -h, --help[=true|false]       help for delete
       --wait[=true|false]       wait for completion
       --wait-timeout duration   maximum time to wait for completion (default 15m0s)
@@ -3088,7 +3088,7 @@ anexia lb cluster-load-balancer get <name-or-id> [flags]
 ### Options
 
 ```
-      --cluster string      cluster name or identifier (only narrows name lookup)
+      --cluster string      cluster name or identifier
   -h, --help[=true|false]   help for get
 ```
 
@@ -3128,7 +3128,7 @@ anexia lb cluster-load-balancer update <name-or-id> [flags]
 
 ```
       --certificates strings         certificate names or identifiers
-      --cluster string               cluster name or identifier (only narrows name lookup)
+      --cluster string               cluster name or identifier
       --definition-file string       JSON frontend and backend definition file (- for stdin)
       --frontend-addresses strings   frontend address names or identifiers
   -h, --help[=true|false]            help for update
@@ -3201,7 +3201,7 @@ anexia lb frontend delete <name-or-id> [flags]
 
 ```
   -h, --help[=true|false]       help for delete
-      --load-balancer string    load-balancer name or identifier (only narrows name lookup)
+      --load-balancer string    load-balancer name or identifier
       --wait[=true|false]       wait for completion
       --wait-timeout duration   maximum time to wait for completion (default 15m0s)
 ```
@@ -3222,7 +3222,7 @@ anexia lb frontend get <name-or-id> [flags]
 
 ```
   -h, --help[=true|false]      help for get
-      --load-balancer string   load-balancer name or identifier (only narrows name lookup)
+      --load-balancer string   load-balancer name or identifier
 ```
 
 ### SEE ALSO
@@ -3263,7 +3263,7 @@ anexia lb frontend update <name-or-id> [flags]
       --client-timeout duration   client timeout
       --default-backend string    default backend name or identifier
   -h, --help[=true|false]         help for update
-      --load-balancer string      load-balancer name or identifier (only narrows name lookup)
+      --load-balancer string      load-balancer name or identifier
       --mode string               frontend mode (tcp, http)
       --name string               frontend name
       --wait[=true|false]         wait for completion
@@ -3511,7 +3511,7 @@ anexia lb node delete <name-or-id> [flags]
 ### Options
 
 ```
-      --cluster string          cluster name or identifier (only narrows name lookup)
+      --cluster string          cluster name or identifier
   -h, --help[=true|false]       help for delete
       --wait[=true|false]       wait for completion
       --wait-timeout duration   maximum time to wait for completion (default 15m0s)
@@ -3532,7 +3532,7 @@ anexia lb node get <name-or-id> [flags]
 ### Options
 
 ```
-      --cluster string      cluster name or identifier (only narrows name lookup)
+      --cluster string      cluster name or identifier
   -h, --help[=true|false]   help for get
 ```
 
@@ -3571,7 +3571,7 @@ anexia lb node update <name-or-id> [flags]
 ### Options
 
 ```
-      --cluster string          cluster name or identifier (only narrows name lookup)
+      --cluster string          cluster name or identifier
   -h, --help[=true|false]       help for update
       --name string             node name
       --wait[=true|false]       wait for completion
@@ -3648,8 +3648,8 @@ anexia lb rule delete <name-or-id> [flags]
 ### Options
 
 ```
-      --backend string          backend name or identifier (only narrows name lookup)
-      --frontend string         frontend name or identifier (only narrows name lookup)
+      --backend string          backend name or identifier
+      --frontend string         frontend name or identifier
   -h, --help[=true|false]       help for delete
       --wait[=true|false]       wait for completion
       --wait-timeout duration   maximum time to wait for completion (default 15m0s)
@@ -3670,8 +3670,8 @@ anexia lb rule get <name-or-id> [flags]
 ### Options
 
 ```
-      --backend string      backend name or identifier (only narrows name lookup)
-      --frontend string     frontend name or identifier (only narrows name lookup)
+      --backend string      backend name or identifier
+      --frontend string     frontend name or identifier
   -h, --help[=true|false]   help for get
 ```
 
@@ -3712,10 +3712,10 @@ anexia lb rule update <name-or-id> [flags]
 
 ```
       --action string           rule action
-      --backend string          backend name or identifier (only narrows name lookup)
+      --backend string          backend name or identifier
       --condition string        rule condition
       --condition-test string   condition expression
-      --frontend string         frontend name or identifier (only narrows name lookup)
+      --frontend string         frontend name or identifier
   -h, --help[=true|false]       help for update
       --index int               rule position
       --name string             rule name
@@ -3791,7 +3791,7 @@ anexia lb server delete <name-or-id> [flags]
 ### Options
 
 ```
-      --backend string          backend name or identifier (only narrows name lookup)
+      --backend string          backend name or identifier
   -h, --help[=true|false]       help for delete
       --wait[=true|false]       wait for completion
       --wait-timeout duration   maximum time to wait for completion (default 15m0s)
@@ -3812,7 +3812,7 @@ anexia lb server get <name-or-id> [flags]
 ### Options
 
 ```
-      --backend string      backend name or identifier (only narrows name lookup)
+      --backend string      backend name or identifier
   -h, --help[=true|false]   help for get
 ```
 
@@ -3852,7 +3852,7 @@ anexia lb server update <name-or-id> [flags]
 
 ```
       --address string          server IP address
-      --backend string          backend name or identifier (only narrows name lookup)
+      --backend string          backend name or identifier
       --health-check string     server health check
   -h, --help[=true|false]       help for update
       --name string             server name

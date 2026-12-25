@@ -24,10 +24,14 @@ func newLBFrontendCommand(opts *globalOptions) *cobra.Command {
 		noun: "frontend", plural: "frontends", parent: "load-balancer", filter: parent,
 		identity: lbFrontendIdentity, identify: func(o *lbv1.Frontend, id string) { o.Identifier = id },
 		columns: lbIdentityColumns(lbFrontendIdentity),
+		complete: func(cmd *cobra.Command, get func(context.Context, *cobra.Command, string) (lbv1.Frontend, error)) {
+			registerCompletion(cmd, "default-backend", lbDefaultBackendCompletion(opts, parent, get))
+		},
 	}, func(cmd *cobra.Command, create bool) lbPayload[lbv1.Frontend] {
 		f := cmd.Flags()
 		name := f.String("name", "", "frontend name")
 		mode := f.String("mode", "", "frontend mode ("+string(lbv1.TCP)+", "+string(lbv1.HTTP)+")")
+		registerCompletion(cmd, "mode", command.CompleteValues(string(lbv1.TCP), string(lbv1.HTTP)))
 		timeout := f.Duration("client-timeout", 0, "client timeout")
 		backend := f.String("default-backend", "", "default backend name or identifier")
 		if create {

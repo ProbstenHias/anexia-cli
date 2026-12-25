@@ -14,6 +14,12 @@ import (
 func TestCommandTreeCompletions(t *testing.T) {
 	root := cli.NewRootCommand(cli.Deps{})
 	free := map[string]string{
+		"anexia lb acl create --criterion": "Engine ACL syntax", "anexia lb acl update --criterion": "Engine ACL syntax",
+		"anexia lb acl create --value": "depends on the ACL criterion", "anexia lb acl update --value": "depends on the ACL criterion",
+		"health-check": "Engine health check configuration", "certificate-path": "remote load balancer path",
+		"condition": "Engine rule expression", "condition-test": "Engine rule expression", "redirect-value": "literal redirect target", "redirect-code": "literal HTTP status code",
+		"rule-type": "opaque Engine rule classification", "redirect-type": "Engine-defined rule value, no enum in SDK", "action": "Engine-defined rule action, no enum in SDK",
+		"anexia lb rule create --type": "Engine-defined rule type, no enum in SDK", "anexia lb rule update --type": "Engine-defined rule type, no enum in SDK",
 		"api-base-url": "endpoint URL", "query": "jq expression", "token": "secret", "address": "new address or contact detail", "rdns": "DNS name", "search": "search text",
 		"organization": "no organization listing wired in the CLI", "status": "opaque Engine status filter", "order": "opaque server sort field",
 		"mock-body": "response text", "mock-language": "unvalidated response language", "rewrite-url": "target URL", "slug": "new deployment slug", "path": "new route path",

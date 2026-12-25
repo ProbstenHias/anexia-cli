@@ -3,10 +3,12 @@ package cli
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/anexia/go-anxsdk/v1/common"
 	"github.com/spf13/cobra"
+	"go.anx.io/go-anxcloud/pkg/api"
 	"go.anx.io/go-anxcloud/pkg/api/types"
 
 	"github.com/ProbstenHias/anexia-cli/internal/command"
@@ -15,10 +17,12 @@ import (
 )
 
 func newLBCommand(opts *globalOptions) *cobra.Command {
-	return resource.Group("lb", "Load balancing",
+	group := resource.Group("lb", "Load balancing",
 		newLBLoadBalancerCommand(opts), newLBBackendCommand(opts), newLBServerCommand(opts), newLBFrontendCommand(opts), newLBBindCommand(opts),
 		newLBACLCommand(opts), newLBRuleCommand(opts), newLBMapCommand(opts), newLBCertificateCommand(opts), newLBSwitchingRuleCommand(opts),
 		newLBClusterCommand(opts), newLBNodeCommand(opts), newLBClusterBalancerCommand(opts))
+	registerLBFlagCompletions(group)
+	return group
 }
 
 type lbObject[T any] interface {
@@ -35,6 +39,7 @@ type lbSpec[T any] struct {
 	parent       string
 	otherParent  string
 	columns      []resource.Column[T]
+	complete     func(*cobra.Command, func(context.Context, *cobra.Command, string) (T, error))
 }
 
 type lbPayload[T any] func(context.Context, *cobra.Command, *T) error
@@ -53,13 +58,16 @@ func lbCRUD[T any, P lbObject[T]](opts *globalOptions, spec lbSpec[T], flags fun
 		}
 		return command.Walk(ctx, cmd.ErrOrStderr(), limit, command.LegacyPage[T](a, P(&filter)))
 	}
+	identities := func(ctx context.Context, cmd *cobra.Command) ([]command.Identity, error) {
+		items, err := list(ctx, cmd, 0)
+		return lbIdentities(items, spec.identity), err
+	}
 	get := func(ctx context.Context, cmd *cobra.Command, input string) (T, error) {
 		var item T
+		scoped := false
 		for _, parent := range []string{spec.parent, spec.otherParent} {
 			if cmd.Flags().Changed(parent) {
-				if common.IsEngineIdentifier(input) {
-					return item, errmap.Usagef("--%s only narrows name lookup; omit it when using an identifier", parent)
-				}
+				scoped = true
 				value, err := cmd.Flags().GetString(parent)
 				if err != nil {
 					return item, err
@@ -73,15 +81,19 @@ func lbCRUD[T any, P lbObject[T]](opts *globalOptions, spec lbSpec[T], flags fun
 			return item, errmap.Usagef("choose either --%s or --%s", spec.parent, spec.otherParent)
 		}
 		id, err := command.Resolve(ctx, spec.noun, input, func(ctx context.Context) ([]command.Identity, error) {
-			items, err := list(ctx, cmd, 0)
-			identities := make([]command.Identity, 0, len(items))
-			for i := range items {
-				identities = append(identities, spec.identity(&items[i]))
-			}
-			return identities, err
+			return identities(ctx, cmd)
 		})
 		if err != nil {
 			return item, err
+		}
+		if scoped && common.IsEngineIdentifier(input) {
+			matches, err := identities(ctx, cmd)
+			if err != nil {
+				return item, err
+			}
+			if !slices.ContainsFunc(matches, func(match command.Identity) bool { return strings.EqualFold(match.ID, id) }) {
+				return item, fmt.Errorf("%s %q not found under the selected parent: %w", spec.noun, id, api.ErrNotFound)
+			}
 		}
 		if _, err := command.PathID(spec.noun, id); err != nil {
 			return item, err
@@ -178,9 +190,19 @@ func lbCRUD[T any, P lbObject[T]](opts *globalOptions, spec lbSpec[T], flags fun
 		if parent != "" {
 			listing.Flags().String(parent, "", "filter by "+parent+" name or identifier")
 			for _, cmd := range []*cobra.Command{reading, update, remove} {
-				cmd.Flags().String(parent, "", parent+" name or identifier (only narrows name lookup)")
+				cmd.Flags().String(parent, "", parent+" name or identifier")
 			}
 		}
+	}
+	complete := firstCompletion(command.CompleteIdentities(func(ctx context.Context, cmd *cobra.Command, _ []string, _ string) ([]command.Identity, error) {
+		return identities(ctx, cmd)
+	}))
+	for _, cmd := range []*cobra.Command{reading, update, remove} {
+		cmd.ValidArgsFunction = complete
+	}
+	if spec.complete != nil {
+		spec.complete(create, get)
+		spec.complete(update, get)
 	}
 	return resource.Noun(spec.noun, spec.plural, "Manage "+strings.ReplaceAll(spec.plural, "-", " "), listing, reading, create, update, remove)
 }
