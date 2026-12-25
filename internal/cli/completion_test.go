@@ -247,3 +247,46 @@ func TestVMIPCompletionRequiresScope(t *testing.T) {
 	defer srv.Close()
 	assertCompletion(t, ":4\n", "__complete", "vm", "create", "--token", "test", "--api-base-url", srv.URL, "--ip", "")
 }
+
+func TestResourceTagCompletionKeepsSlashes(t *testing.T) {
+	isolate(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Query().Get("page") == "1" {
+			_, _ = io.WriteString(w, `{"data":[{"identifier":"tag1","name":"env/prod"}]}`)
+			return
+		}
+		_, _ = io.WriteString(w, `{"data":[]}`)
+	}))
+	defer srv.Close()
+	base := []string{"__complete", "resource", "--token", "test", "--api-base-url", srv.URL}
+	assertCompletion(t, "env/prod\n:4\n", append(slices.Clone(base), "list", "--tag", "env")...)
+	assertCompletion(t, ":4\n", append(slices.Clone(base), "tag", "add", "resource-id", "env")...)
+}
+
+func TestVMTemplateCompletionRespectsAmbiguity(t *testing.T) {
+	isolate(t)
+	const location = "00000000000000000000000000000001"
+	srv, _ := server(t, 200, `[{"id":"first","name":"Linux","build":"b10"},{"id":"second","name":"Linux","build":"b10"},{"id":"older","name":"Linux","build":"b2"}]`)
+	base := []string{"__complete", "vm", "template", "get", "--token", "test", "--api-base-url", srv.URL, "--location", location}
+	assertCompletion(t, "first\tLinux\nsecond\tLinux\nolder\tLinux\n:4\n", append(slices.Clone(base), "")...)
+	assertCompletion(t, "Linux\tolder\n:4\n", append(slices.Clone(base), "--build", "b2", "lin")...)
+}
+
+func TestVMIDCompletionFallsBackAfterSubstringMatch(t *testing.T) {
+	isolate(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		body := `{"data":[]}`
+		if r.URL.Query().Get("page") == "1" {
+			if r.URL.Query().Get("name") == "%de%" {
+				body = `{"data":[{"identifier":"other","name":"node-1"}]}`
+			} else {
+				body = `{"data":[{"identifier":"deadbeef000000000000000000000000","name":"web"}]}`
+			}
+		}
+		_, _ = io.WriteString(w, body)
+	}))
+	defer srv.Close()
+	assertCompletion(t, "deadbeef000000000000000000000000\tweb\n:4\n", "__complete", "vm", "get", "--token", "test", "--api-base-url", srv.URL, "de")
+}

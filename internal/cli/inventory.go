@@ -76,7 +76,7 @@ func newInventoryResourceList(opts *globalOptions) *cobra.Command {
 	list.Flags().StringVar(&search, "search", "", "search resource names")
 	list.Flags().StringVar(&tag, "tag", "", "filter by tag name")
 	list.Flags().StringVar(&kind, "type", "", "filter by resource type name or identifier (needs --search or --tag)")
-	registerCompletion(list, "tag", inventoryTagNames(opts, false))
+	registerCompletion(list, "tag", inventoryTagNames(opts, "list"))
 	return list
 }
 
@@ -178,7 +178,7 @@ func inventoryResourceTagChange(opts *globalOptions, verb, help, done string) *c
 			if len(args) == 0 {
 				return cobra.NoFileCompletions(cmd, args, prefix)
 			}
-			return inventoryTagNames(opts, verb == "remove")(cmd, args, prefix)
+			return inventoryTagNames(opts, verb)(cmd, args, prefix)
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {
 			for _, name := range args[1:] {
@@ -300,10 +300,10 @@ func inventoryResourceIdentities(ctx context.Context, cmd *cobra.Command, a core
 	return matches, err
 }
 
-func inventoryTagNames(opts *globalOptions, assigned bool) cobra.CompletionFunc {
+func inventoryTagNames(opts *globalOptions, verb string) cobra.CompletionFunc {
 	return command.CompleteIdentities(func(ctx context.Context, cmd *cobra.Command, args []string, prefix string) ([]command.Identity, error) {
 		var ids []command.Identity
-		if assigned {
+		if verb == "remove" {
 			if len(args) == 0 || !common.IsEngineIdentifier(args[0]) {
 				return nil, nil
 			}
@@ -330,9 +330,12 @@ func inventoryTagNames(opts *globalOptions, assigned bool) cobra.CompletionFunc 
 		}
 		names := ids[:0]
 		for _, item := range ids {
-			if _, err := command.PathID("tag", item.Name); err == nil {
-				names = append(names, command.Identity{Name: item.Name})
+			if verb != "list" {
+				if _, err := command.PathID("tag", item.Name); err != nil {
+					continue
+				}
 			}
+			names = append(names, command.Identity{Name: item.Name})
 		}
 		return names, nil
 	})

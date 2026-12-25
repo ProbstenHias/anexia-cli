@@ -220,26 +220,43 @@ func vmTemplateCompletion(opts *globalOptions, builds bool) cobra.CompletionFunc
 			return nil, err
 		}
 		ids := make([]command.Identity, 0, len(items))
-		seen := make(map[string]bool)
+		if !builds {
+			build, err := cmd.Flags().GetString("build")
+			if err != nil {
+				return nil, err
+			}
+			return vmTemplateIdentities(items, build, prefix), nil
+		}
 		for _, item := range items {
-			if builds {
-				if strings.EqualFold(selector, item.Name) || strings.EqualFold(selector, item.Identifier) {
-					ids = append(ids, command.Identity{ID: item.Build, Name: item.Build})
-				}
-			} else {
-				key := strings.ToLower(item.Name)
-				if prefix != "" && !strings.HasPrefix(key, strings.ToLower(prefix)) {
-					ids = append(ids, command.Identity{ID: item.Identifier, Name: item.Name, CompleteID: true})
-					continue
-				}
-				if !seen[key] {
-					seen[key] = true
-					ids = append(ids, command.Identity{ID: item.Identifier, Name: item.Name})
-				}
+			if strings.EqualFold(selector, item.Name) || strings.EqualFold(selector, item.Identifier) {
+				ids = append(ids, command.Identity{ID: item.Build, Name: item.Build})
 			}
 		}
 		return ids, nil
 	})
+}
+
+func vmTemplateIdentities(items []vspherev1.Template, build, prefix string) []command.Identity {
+	ids := make([]command.Identity, 0, len(items))
+	seen := make(map[string]bool)
+	for _, item := range items {
+		if build != "" && !strings.EqualFold(build, vspherev1.LatestTemplateBuild) && !strings.EqualFold(build, item.Build) {
+			continue
+		}
+		key := strings.ToLower(item.Name)
+		if strings.HasPrefix(key, strings.ToLower(prefix)) && !seen[key] {
+			selected, err := selectVMTemplate(item.Name, build, items)
+			if err == nil {
+				ids = append(ids, command.Identity{ID: selected.Identifier, Name: selected.Name})
+				seen[key] = true
+				continue
+			}
+		}
+		if !seen[key] {
+			ids = append(ids, command.Identity{ID: item.Identifier, Name: item.Name, CompleteID: true})
+		}
+	}
+	return ids
 }
 
 func vmCPUCompletion(opts *globalOptions) cobra.CompletionFunc {
