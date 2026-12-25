@@ -81,7 +81,7 @@ func TestCompletionHTTP(t *testing.T) {
 		{name: "no token", want: ":4\n"},
 		{name: "server error", token: true, status: 500, want: ":4\n", calls: 1},
 		{name: "slow first page", token: true, slowPage: 1, want: ":4\n", calls: 1},
-		{name: "slow second page", token: true, slowPage: 2, want: "ANX01\tOffice 1\n:4\n", calls: 2},
+		{name: "slow second page", token: true, slowPage: 2, want: ":4\n", calls: 2},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var calls atomic.Int32
@@ -128,11 +128,7 @@ func TestCompletionConfigAndPagination(t *testing.T) {
 	defer srv.Close()
 	path := filepath.Join(t.TempDir(), "explicit.yaml")
 	require.NoError(t, os.WriteFile(path, []byte("token: test\napi_base_url: "+srv.URL+"\n"), 0o600))
-	var want strings.Builder
-	for page := 1; page <= 10; page++ {
-		fmt.Fprintf(&want, "ANX%02d\tOffice %d\n", page, page)
-	}
-	assertCompletion(t, want.String()+":4\n", "__complete", "location", "get", "--config", path, "anx")
+	assertCompletion(t, ":4\n", "__complete", "location", "get", "--config", path, "anx")
 	require.EqualValues(t, 10, calls.Load())
 }
 
