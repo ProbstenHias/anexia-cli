@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.11.0](https://github.com/ProbstenHias/anexia-cli/compare/v0.10.0...v0.11.0) (2026-12-25)
+
+
+### Features
+
+* add --debug, rate limit retries and a user agent ([#86](https://github.com/ProbstenHias/anexia-cli/issues/86)) ([a3aedde](https://github.com/ProbstenHias/anexia-cli/commit/a3aeddeec5012ce20b653e465ef3590220f072db))
+* add a default location for create commands ([#91](https://github.com/ProbstenHias/anexia-cli/issues/91)) ([f3fd32c](https://github.com/ProbstenHias/anexia-cli/commit/f3fd32cf9fa819f842c0bed4c6045d9417907132)), refs [#72](https://github.com/ProbstenHias/anexia-cli/issues/72)
+* add accounts, whoami and logout ([#89](https://github.com/ProbstenHias/anexia-cli/issues/89)) ([48ca987](https://github.com/ProbstenHias/anexia-cli/commit/48ca98753e59de4f78a478bac2ad798b04205f0c)), refs [#64](https://github.com/ProbstenHias/anexia-cli/issues/64) [#71](https://github.com/ProbstenHias/anexia-cli/issues/71)
+* add the api command for raw Engine requests ([#87](https://github.com/ProbstenHias/anexia-cli/issues/87)) ([022cbe2](https://github.com/ProbstenHias/anexia-cli/commit/022cbe288e4dbf1683d73c80bd9b2ad422cbde56))
+* attest release artifacts ([#85](https://github.com/ProbstenHias/anexia-cli/issues/85)) ([a53b4bd](https://github.com/ProbstenHias/anexia-cli/commit/a53b4bda86ea91684033e62ce0e1f0bd3f34a1d9))
+* complete resource names and flag values in the shell ([#92](https://github.com/ProbstenHias/anexia-cli/issues/92)) ([85a3051](https://github.com/ProbstenHias/anexia-cli/commit/85a3051a2112ff24be526395965729f9ea62f8ab))
+* **output:** add --query and --columns ([#82](https://github.com/ProbstenHias/anexia-cli/issues/82)) ([ad96146](https://github.com/ProbstenHias/anexia-cli/commit/ad961469722902d02a3fcd1fe111cf9b7c208cfc))
+* ship man pages and shell completions ([#83](https://github.com/ProbstenHias/anexia-cli/issues/83)) ([94c0484](https://github.com/ProbstenHias/anexia-cli/commit/94c0484e415138922540d017337dd2851a28e039))
+* store API tokens in the system keychain ([#93](https://github.com/ProbstenHias/anexia-cli/issues/93)) ([d62dd11](https://github.com/ProbstenHias/anexia-cli/commit/d62dd11aaa9f1c6c3e7fcf2471de5260b38107b6))
+* **vm:** filter the vm list by location ([#81](https://github.com/ProbstenHias/anexia-cli/issues/81)) ([5865365](https://github.com/ProbstenHias/anexia-cli/commit/58653654238013db80b022b13b5a9eca0196f244))
+
 ## [0.10.0](https://github.com/ProbstenHias/anexia-cli/compare/v0.9.0...v0.10.0) (2026-12-24)
 
 
