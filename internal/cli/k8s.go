@@ -1,9 +1,6 @@
 package cli
 
 import (
-	"context"
-	"fmt"
-	"io"
 	"net/url"
 
 	"github.com/spf13/cobra"
@@ -12,7 +9,6 @@ import (
 	corev1 "go.anx.io/go-anxcloud/pkg/apis/core/v1"
 	kubernetesv1 "go.anx.io/go-anxcloud/pkg/apis/kubernetes/v1"
 
-	"github.com/ProbstenHias/anexia-cli/internal/confirm"
 	"github.com/ProbstenHias/anexia-cli/internal/errmap"
 	"github.com/ProbstenHias/anexia-cli/internal/resource"
 )
@@ -27,41 +23,19 @@ func newK8sCommand(opts *globalOptions) *cobra.Command {
 	return cmd
 }
 
-// newKubernetesClusterCommand exposes the lifecycle supported by the library.
-// Update is hand-written, because go-anxcloud does not model the v2 endpoint.
-func newKubernetesClusterCommand(opts *globalOptions) *cobra.Command {
-	cmd := resource.Command(opts, resource.Spec[kubernetesv1.Cluster, *kubernetesv1.Cluster]{
-		Noun:   "cluster",
-		Short:  "Work with Kubernetes clusters",
-		List:   true,
-		Get:    true,
-		Delete: true,
-		Identify: func(cluster *kubernetesv1.Cluster, identifier string) {
-			cluster.Identifier = identifier
-		},
-		CreatePayload: clusterCreateFlags,
-		Columns: []resource.Column[kubernetesv1.Cluster]{
-			{Name: "identifier", Value: func(cluster *kubernetesv1.Cluster) string { return cluster.Identifier }},
-			{Name: "name", Value: func(cluster *kubernetesv1.Cluster) string { return cluster.Name }},
-		},
-	})
-	cmd.AddCommand(newKubernetesClusterUpdateCommand(opts))
-	return cmd
-}
-
 // clusterCreateFlags builds the cluster payload and leaves omitted boolean
 // settings unset so the Engine can apply its own defaults.
 func clusterCreateFlags(flags *pflag.FlagSet) func(*kubernetesv1.Cluster) error {
 	name := flags.String("name", "", "cluster name")
-	location := flags.String("location", "", "location identifier where the cluster is created")
+	location := flags.String("location", "", "location name, code, or identifier where the cluster is created")
 	version := flags.String("version", "", "Kubernetes version, empty uses the Engine default")
 	needsServiceVMs := flags.Bool("needs-service-vms", false, "create Service VMs")
 	natGateways := flags.Bool("enable-nat-gateways", false, "enable NAT gateways")
 	lbaas := flags.Bool("enable-lbaas", false, "enable LBaaS")
 	autoscaling := flags.Bool("enable-autoscaling", false, "enable autoscaling")
-	internalPrefix := flags.String("internal-ipv4-prefix", "", "existing prefix identifier; turns off automatic management of this prefix")
-	externalPrefix := flags.String("external-ipv4-prefix", "", "existing prefix identifier; turns off automatic management of this prefix")
-	externalIPv6Prefix := flags.String("external-ipv6-prefix", "", "existing prefix identifier; turns off automatic management of this prefix")
+	internalPrefix := flags.String("internal-ipv4-prefix", "", "existing prefix CIDR or identifier; turns off automatic management of this prefix")
+	externalPrefix := flags.String("external-ipv4-prefix", "", "existing prefix CIDR or identifier; turns off automatic management of this prefix")
+	externalIPv6Prefix := flags.String("external-ipv6-prefix", "", "existing prefix CIDR or identifier; turns off automatic management of this prefix")
 	allowlist := flags.String("api-server-allowlist", "", "space-separated CIDRs allowed to access the API server")
 
 	return func(cluster *kubernetesv1.Cluster) error {
@@ -88,62 +62,20 @@ func clusterCreateFlags(flags *pflag.FlagSet) func(*kubernetesv1.Cluster) error 
 		if flags.Changed("enable-autoscaling") {
 			cluster.EnableAutoscaling = new(*autoscaling)
 		}
-		if *internalPrefix != "" {
+		if flags.Changed("internal-ipv4-prefix") {
 			cluster.InternalIPv4Prefix = &common.PartialResource{Identifier: *internalPrefix}
 			cluster.ManageInternalIPv4Prefix = new(false)
 		}
-		if *externalPrefix != "" {
+		if flags.Changed("external-ipv4-prefix") {
 			cluster.ExternalIPv4Prefix = &common.PartialResource{Identifier: *externalPrefix}
 			cluster.ManageExternalIPv4Prefix = new(false)
 		}
-		if *externalIPv6Prefix != "" {
+		if flags.Changed("external-ipv6-prefix") {
 			cluster.ExternalIPv6Prefix = &common.PartialResource{Identifier: *externalIPv6Prefix}
 			cluster.ManageExternalIPv6Prefix = new(false)
 		}
 		return nil
 	}
-}
-
-// newKubernetesKubeconfigCommand adds the document operations under a cluster.
-func newKubernetesKubeconfigCommand(opts *globalOptions) *cobra.Command {
-	return resource.Noun("kubeconfig", "kubeconfigs", "Manage the kubeconfig of a cluster",
-		newKubernetesKubeconfigGetCommand(opts),
-		newKubernetesKubeconfigDeleteCommand(opts),
-	)
-}
-
-// newKubernetesKubeconfigGetCommand prints the document verbatim after the
-// library requests and polls for it when the cluster has none.
-func newKubernetesKubeconfigGetCommand(opts *globalOptions) *cobra.Command {
-	cmd := &cobra.Command{
-		Use:   "get <cluster-id>",
-		Short: "Get a cluster kubeconfig",
-		Long:  "Get a cluster kubeconfig. This triggers the Engine's request-kubeconfig rule and polls until the kubeconfig appears, bounded by --timeout.",
-		Args:  cobra.ExactArgs(1),
-	}
-	cmd.RunE = func(cmd *cobra.Command, args []string) error {
-		if err := validateKubeconfigCluster(args[0]); err != nil {
-			return err
-		}
-		apiClient, err := opts.API(cmd.Flags())
-		if err != nil {
-			return err
-		}
-		ctx, cancel := opts.Context(cmd.Context())
-		defer cancel()
-		// The library polls without a limit of its own.
-		ctx, cancelPoll := context.WithTimeout(ctx, opts.timeout)
-		defer cancelPoll()
-		config, err := kubernetesv1.GetKubeConfig(ctx, apiClient, args[0])
-		if err != nil {
-			return opts.Fail(fmt.Errorf("reading kubeconfig of cluster %q: %w", args[0], err))
-		}
-		if _, err := io.WriteString(cmd.OutOrStdout(), config); err != nil {
-			return fmt.Errorf("writing kubeconfig: %w", err)
-		}
-		return nil
-	}
-	return cmd
 }
 
 // validateKubeconfigCluster is stricter than ValidateIdentifier because
@@ -156,37 +88,4 @@ func validateKubeconfigCluster(id string) error {
 		return errmap.Usagef("invalid cluster identifier %q", id)
 	}
 	return nil
-}
-
-// newKubernetesKubeconfigDeleteCommand confirms before firing the remove rule.
-func newKubernetesKubeconfigDeleteCommand(opts *globalOptions) *cobra.Command {
-	cmd := &cobra.Command{
-		Use:     "delete <cluster-id>",
-		Aliases: []string{"destroy"},
-		Short:   "Delete a cluster kubeconfig",
-		Args:    cobra.ExactArgs(1),
-	}
-	cmd.RunE = func(cmd *cobra.Command, args []string) error {
-		if err := validateKubeconfigCluster(args[0]); err != nil {
-			return err
-		}
-		question := fmt.Sprintf("delete kubeconfig of cluster %q", args[0])
-		if err := confirm.Prompt(cmd.InOrStdin(), cmd.ErrOrStderr(), question, opts.AssumeYes()); err != nil {
-			return err
-		}
-		apiClient, err := opts.API(cmd.Flags())
-		if err != nil {
-			return err
-		}
-		ctx, cancel := opts.Context(cmd.Context())
-		defer cancel()
-		if err := kubernetesv1.RemoveKubeConfig(ctx, apiClient, args[0]); err != nil {
-			return opts.Fail(fmt.Errorf("deleting kubeconfig of cluster %q: %w", args[0], err))
-		}
-		if _, err := fmt.Fprintf(cmd.ErrOrStderr(), "deleted kubeconfig of cluster %s\n", args[0]); err != nil {
-			return fmt.Errorf("writing status: %w", err)
-		}
-		return nil
-	}
-	return cmd
 }

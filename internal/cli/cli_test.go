@@ -409,9 +409,9 @@ func TestKubeconfigGetStopsWaitingAtTimeout(t *testing.T) {
 	isolate(t)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = io.WriteString(w, `{"identifier":"c-1"}`)
+		_, _ = io.WriteString(w, `{"identifier":"11111111111111111111111111111111"}`)
 	}))
 	defer srv.Close()
-	_, _, err := run(t, "k8s", "kubeconfig", "get", "c-1", "--timeout", "100ms", "--token", "tok", "--api-base-url", srv.URL)
+	_, _, err := run(t, "k8s", "kubeconfig", "get", "11111111111111111111111111111111", "--wait-timeout", "100ms", "--token", "tok", "--api-base-url", srv.URL)
 	require.Equal(t, errmap.ExitTimeout, errmap.ExitCode(err))
 }

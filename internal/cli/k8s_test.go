@@ -29,7 +29,7 @@ func TestKubernetesHelpListsResourcesAndVerbs(t *testing.T) {
 		wantUpdate bool
 	}{
 		{name: "cluster", args: []string{"k8s", "cluster"}, wantUpdate: true},
-		{name: "node-pool", args: []string{"k8s", "node-pool"}},
+		{name: "node-pool", args: []string{"k8s", "node-pool"}, wantUpdate: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -51,36 +51,36 @@ func TestKubernetesClusterCreateFlags(t *testing.T) {
 		wantFields  map[string]any
 		absentField string
 	}{
-		{name: "missing name", flags: []string{"--location", "l-1"}, wantError: "--name is required"},
-		{name: "missing location", flags: []string{"--name", "demo"}, wantError: "--location is required"},
+		{name: "missing name", flags: []string{"--location", "11111111111111111111111111111111"}, wantError: `required flag(s) "name"`},
+		{name: "missing location", flags: []string{"--name", "demo"}, wantError: `required flag(s) "location"`},
 		{
 			name: "payload",
 			flags: []string{
-				"--name", "demo", "--location", "l-1", "--version", "1.29",
+				"--name", "demo", "--location", "11111111111111111111111111111111", "--version", "1.29",
 				"--needs-service-vms=false", "--enable-nat-gateways", "--enable-lbaas=false", "--enable-autoscaling",
-				"--internal-ipv4-prefix", "p-in", "--external-ipv4-prefix", "p-out", "--external-ipv6-prefix", "p-v6",
+				"--internal-ipv4-prefix", "22222222222222222222222222222222", "--external-ipv4-prefix", "33333333333333333333333333333333", "--external-ipv6-prefix", "44444444444444444444444444444444",
 				"--api-server-allowlist", "10.0.0.0/8 192.0.2.0/24",
 			},
 			wantFields: map[string]any{
 				"name":                        "demo",
-				"location":                    "l-1",
+				"location":                    "11111111111111111111111111111111",
 				"version":                     "1.29",
 				"needs_service_vms":           false,
 				"enable_nat_gateways":         true,
 				"enable_lbaas":                false,
 				"autoscaling":                 true,
-				"internal_ipv4_prefix":        "p-in",
+				"internal_ipv4_prefix":        "22222222222222222222222222222222",
 				"manage_internal_ipv4_prefix": false,
-				"external_ipv4_prefix":        "p-out",
+				"external_ipv4_prefix":        "33333333333333333333333333333333",
 				"manage_external_ipv4_prefix": false,
-				"external_ipv6_prefix":        "p-v6",
+				"external_ipv6_prefix":        "44444444444444444444444444444444",
 				"manage_external_ipv6_prefix": false,
 				"apiserver_allowlist":         "10.0.0.0/8 192.0.2.0/24",
 			},
 		},
 		{
 			name:        "engine defaults for omitted booleans",
-			flags:       []string{"--name", "demo", "--location", "l-1"},
+			flags:       []string{"--name", "demo", "--location", "11111111111111111111111111111111"},
 			absentField: "needs_service_vms",
 		},
 	}
@@ -114,15 +114,15 @@ func TestKubernetesClusterCreateFlags(t *testing.T) {
 }
 
 func TestKubernetesNodePoolCreateFlags(t *testing.T) {
-	base := []string{"--name", "workers", "--cluster", "c-1", "--cpus", "4", "--memory", "4", "--disk", "20"}
+	base := []string{"--name", "workers", "--cluster", "11111111111111111111111111111111", "--cpus", "4", "--memory", "4", "--disk", "20"}
 	tests := []struct {
 		name      string
 		flags     []string
 		wantError string
 		want      map[string]any
 	}{
-		{name: "missing name", flags: withoutFlag(base, "--name"), wantError: "--name is required"},
-		{name: "missing cluster", flags: withoutFlag(base, "--cluster"), wantError: "--cluster is required"},
+		{name: "missing name", flags: withoutFlag(base, "--name"), wantError: `required flag(s) "name"`},
+		{name: "missing cluster", flags: withoutFlag(base, "--cluster"), wantError: `required flag(s) "cluster"`},
 		{name: "cpus below range", flags: replaceFlag(base, "--cpus", "0"), wantError: "--cpus must be between 1 and 16"},
 		{name: "cpus above range", flags: replaceFlag(base, "--cpus", "17"), wantError: "--cpus must be between 1 and 16"},
 		{name: "memory below range", flags: replaceFlag(base, "--memory", "1"), wantError: "--memory must be between 2 and 64"},
@@ -134,7 +134,7 @@ func TestKubernetesNodePoolCreateFlags(t *testing.T) {
 			flags: append(append([]string{}, base...), "--replicas", "3"),
 			want: map[string]any{
 				"name":      "workers",
-				"cluster":   "c-1",
+				"cluster":   "11111111111111111111111111111111",
 				"cpus":      float64(4),
 				"memory":    float64(4 << 30),
 				"disk_size": float64(20 << 30),
@@ -190,15 +190,15 @@ func TestKubernetesListColumns(t *testing.T) {
 	}{
 		{
 			name: "cluster partial objects",
-			args: []string{"k8s", "cluster", "list"},
-			body: `{"data":{"data":[{"identifier":"c-1","name":"demo"},{"identifier":"c-2","name":"other"}]}}`,
-			want: "c-1\tdemo\nc-2\tother\n",
+			args: []string{"k8s", "cluster", "list", "--limit", "2"},
+			body: `{"data":{"data":[{"identifier":"11111111111111111111111111111111","name":"demo"},{"identifier":"c-2","name":"other"}]}}`,
+			want: "demo\t11111111111111111111111111111111\nother\tc-2\n",
 		},
 		{
 			name: "node pool partial objects",
-			args: []string{"k8s", "node-pool", "list"},
+			args: []string{"k8s", "node-pool", "list", "--limit", "2"},
 			body: `{"data":{"data":[{"identifier":"np-1","name":"workers"},{"identifier":"np-2","name":"other"}]}}`,
-			want: "np-1\tworkers\nnp-2\tother\n",
+			want: "workers\tnp-1\nother\tnp-2\n",
 		},
 	}
 
@@ -218,11 +218,11 @@ func TestKubernetesNodePoolClusterFilter(t *testing.T) {
 	isolate(t)
 	srv, last := server(t, http.StatusOK, `{"data":{"data":[]}}`)
 
-	_, _, err := run(t, "k8s", "node-pools", "list", "--cluster", "c-1", "--token", "tok", "--api-base-url", srv.URL)
+	_, _, err := run(t, "k8s", "node-pools", "list", "--cluster", "11111111111111111111111111111111", "--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	query, err := url.ParseQuery(last.query)
 	require.NoError(t, err)
-	require.Equal(t, "cluster=c-1", query.Get("filters"))
+	require.Equal(t, "cluster=11111111111111111111111111111111", query.Get("filters"))
 }
 
 func TestKubernetesKubeconfigOperations(t *testing.T) {
@@ -236,16 +236,16 @@ func TestKubernetesKubeconfigOperations(t *testing.T) {
 	}{
 		{
 			name:       "existing config",
-			responses:  []string{`{"identifier":"c-1","kubeconfig":"apiVersion: v1\n"}`},
-			args:       []string{"k8s", "kubeconfig", "get", "c-1"},
+			responses:  []string{`{"identifier":"11111111111111111111111111111111","kubeconfig":"apiVersion: v1\n"}`},
+			args:       []string{"k8s", "kubeconfig", "get", "11111111111111111111111111111111"},
 			wantOutput: "apiVersion: v1\n",
 		},
 		{
 			name:       "request rule then poll",
-			responses:  []string{`{"identifier":"c-1"}`, `{}`, `{"identifier":"c-1","kubeconfig":"config"}`},
-			args:       []string{"k8s", "kubeconfig", "get", "c-1", "--timeout", "7s"},
+			responses:  []string{`{"identifier":"11111111111111111111111111111111"}`, `{}`, `{"identifier":"11111111111111111111111111111111","kubeconfig":"config"}`},
+			args:       []string{"k8s", "kubeconfig", "get", "11111111111111111111111111111111", "--wait-timeout", "7s"},
 			wantOutput: "config",
-			wantPath:   "/api/kubernetes/v1/cluster.json/c-1/rule/12277a581e1c47cba72338425a008aa3",
+			wantPath:   "/api/kubernetes/v2/cluster/11111111111111111111111111111111/trigger/request_kubeconfig",
 			wantMethod: http.MethodPost,
 		},
 	}
@@ -288,54 +288,6 @@ func TestKubernetesKubeconfigOperations(t *testing.T) {
 			}
 		})
 	}
-}
-
-func TestKubernetesKubeconfigDeleteCallsRule(t *testing.T) {
-	isolate(t)
-	srv, last := server(t, http.StatusOK, `{}`)
-
-	_, stderr, err := runWithInput(t, "y\n", "k8s", "kubeconfig", "delete", "c-1", "--token", "tok", "--api-base-url", srv.URL)
-	require.NoError(t, err)
-	require.Equal(t, http.MethodPost, last.method)
-	require.Equal(t, "/api/kubernetes/v1/cluster.json/c-1/rule/eec87131729e44fa91a4b7ee8c365a26", last.path)
-	require.Equal(t, "delete kubeconfig of cluster \"c-1\" [y/N]: deleted kubeconfig of cluster c-1\n", stderr)
-}
-
-func TestKubernetesKubeconfigRejectsEscapedIdentifiers(t *testing.T) {
-	tests := []struct {
-		name string
-		id   string
-		verb string
-	}{
-		{name: "question mark get", id: "c?1", verb: "get"},
-		{name: "fragment get", id: "c#1", verb: "get"},
-		{name: "encoded slash get", id: "c%2F1", verb: "get"},
-		{name: "space delete", id: "c 1", verb: "delete"},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			isolate(t)
-			srv, last := server(t, http.StatusOK, `{}`)
-			args := []string{"k8s", "kubeconfig", tt.verb, tt.id, "--timeout", "1ms", "--token", "tok", "--api-base-url", srv.URL}
-			if tt.verb == "delete" {
-				args = append(args, "--yes")
-			}
-			_, _, err := run(t, args...)
-			require.Error(t, err)
-			require.Contains(t, errmap.Message(err), "invalid cluster identifier")
-			require.Empty(t, last.method, "got request %s, want no request", last.method)
-		})
-	}
-}
-
-func TestKubernetesKubeconfigDeleteRespectsConfirmation(t *testing.T) {
-	isolate(t)
-	srv, last := server(t, http.StatusOK, `{}`)
-
-	_, _, err := runWithInput(t, "n\n", "k8s", "kubeconfig", "delete", "c-1", "--token", "tok", "--api-base-url", srv.URL)
-	require.Error(t, err)
-	require.Empty(t, last.method, "got request %s, want no request", last.method)
 }
 
 func withoutFlag(flags []string, name string) []string {

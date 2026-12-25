@@ -40,7 +40,7 @@ func TestConformance(t *testing.T) {
 			local := slices.Contains([]string{"config", "completion", "help", "login", "version"}, path[0])
 			if !local {
 				if !cmd.HasSubCommands() {
-					assert.Contains(t, strings.Fields("list get create update delete add remove reserve import apply start stop restart empty-and-delete"), cmd.Name())
+					assert.Contains(t, strings.Fields("list get create update delete add remove reserve import apply start stop restart upgrade rotate empty-and-delete"), cmd.Name())
 				} else if slices.ContainsFunc(cmd.Commands(), func(child *cobra.Command) bool { return !child.HasSubCommands() && !child.Hidden }) {
 					suffix := "s"
 					if strings.HasSuffix(cmd.Name(), "s") || strings.HasSuffix(cmd.Name(), "x") {
