@@ -41,7 +41,7 @@ func newLoginCommand(opts *globalOptions) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			sdk, err := anx.NewSDK(anx.Options{Token: token, BaseURL: resolved.APIBaseURL, Timeout: opts.timeout})
+			sdk, err := anx.NewSDK(opts.engineOptions(token, resolved.APIBaseURL))
 			if err != nil {
 				return explicitBaseURLError(cmd.Flags(), err)
 			}

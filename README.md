@@ -10,9 +10,48 @@
 brew install --cask ProbstenHias/tap/anexia
 ```
 
+### Scoop
+
+```powershell
+scoop bucket add probstenhias https://github.com/ProbstenHias/scoop-bucket
+scoop install probstenhias/anexia
+```
+
+### Linux packages
+
+Download the `.deb`, `.rpm`, or `.apk` for your architecture from the [latest release](https://github.com/ProbstenHias/anexia-cli/releases/latest). Run the matching command as root in the download directory:
+
+```sh
+apt install ./anexia_*.deb                      # Debian, Ubuntu
+dnf install ./anexia_*.rpm                      # Fedora, RHEL
+apk add --allow-untrusted ./anexia_*.apk        # Alpine
+```
+
+The Homebrew cask and Linux packages install Bash, Zsh, and Fish completions and the `anexia(1)` man pages.
+
+The packages are not signed and do not update themselves. Install the newer file to upgrade.
+
+### mise
+
+```sh
+mise use -g github:ProbstenHias/anexia-cli
+```
+
+mise skips very recent releases by default, so a new version can take a while to appear.
+
 ### Prebuilt archives
 
 Download a [release archive](https://github.com/ProbstenHias/anexia-cli/releases) for macOS, Linux, or Windows on amd64 or arm64. Extract the `.tar.gz` or Windows `.zip` and put `anexia` (`anexia.exe` on Windows) on your `PATH`.
+
+### Go
+
+With Go 1.27 or newer, run:
+
+```sh
+go install github.com/ProbstenHias/anexia-cli/cmd/anexia@latest
+```
+
+This puts `anexia` in `GOBIN`, or in `$(go env GOPATH)/bin` if `GOBIN` is not set. Make sure that directory is on your `PATH`.
 
 ### From source
 
@@ -80,11 +119,15 @@ Use the bucket name in the response. The Engine appends a suffix to the `--name`
 ## Output and scripts
 
 ```sh
-anexia location list -o json
-anexia location list -o tsv --no-headers
+anexia location list -o json --query 'map(.code)'
+anexia location list -o tsv --columns code,name --no-headers
 ```
 
 Output formats are `table` (default), `tsv`, `json`, and `yaml`. Use JSON for parsing. Data goes to stdout; prompts, progress, and errors go to stderr. `--no-headers` applies to tables and TSV.
+
+Use `--query` with JSON or YAML to select API fields with [jq syntax](https://jqlang.org/manual/). Use `--columns` with tables or TSV to choose column names in order. Quote names that contain spaces, for example `--columns 'name,power state'`.
+
+Use `api <method> <path>` for endpoints without a dedicated command. It uses the configured Engine and token, streams successful responses unchanged, and does not follow redirects. Use `--input <file|->` for a request body. POST, PUT, PATCH and DELETE ask for confirmation; use `--yes` when supplying their request body on stdin.
 
 Check the exit code before using the output or starting the next step:
 
@@ -109,6 +152,8 @@ Run `anexia config path` to see the file path. The CLI checks `--config`, then `
 
 Use `anexia --help` for the top-level commands, or `anexia vm --help` for a specific area. A bare group or noun shows help. Resource commands use a singular noun and a verb, with an optional group, as in `vm list` or `dns record list`. Nouns also accept plural aliases.
 
+See the [command reference](docs/commands.md) for every command, argument, and flag.
+
 | Area | Commands |
 | --- | --- |
 | Compute | `location`, `vm`, `k8s`, `function` |
@@ -126,5 +171,7 @@ npx skills add ProbstenHias/anexia-cli
 ```
 
 The skill does not install the CLI or sign you in.
+
+The CLI uses Anexia's Go libraries, [go-anxsdk](https://github.com/anexia/go-anxsdk) and [go-anxcloud](https://github.com/anexia-it/go-anxcloud). [Engine API](docs/engine-api.md) links the API documentation and lists the endpoints the CLI calls directly.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) to work on the project. [MIT license](LICENSE).

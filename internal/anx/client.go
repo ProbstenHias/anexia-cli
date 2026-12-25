@@ -9,7 +9,9 @@ package anx
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -32,6 +34,9 @@ type Options struct {
 	Token   string
 	BaseURL string
 	Timeout time.Duration
+	Version string
+	Debug   bool
+	Notices io.Writer
 }
 
 // clientOptions turns the resolved settings into go-anxcloud client options.
@@ -52,16 +57,16 @@ func (o Options) clientOptions() ([]client.Option, error) {
 // can send the token to a login endpoint and replaces the useful 3xx with an
 // HTML decode error.
 
-func engineHTTPClient(guardGenericStatus bool, timeout time.Duration) *http.Client {
-	var transport http.RoundTripper = errorBodyTransport{}
+func engineHTTPClient(guardGenericStatus bool, opts Options) *http.Client {
+	base := opts.transport()
+	var transport http.RoundTripper = errorBodyTransport{next: base}
 	if guardGenericStatus {
 		// The generic API classifies errors from status alone and never needs
 		// the legacy body repair. Avoid reading a body that may never end.
-		transport = genericStatusTransport{next: http.DefaultTransport}
+		transport = genericStatusTransport{next: base}
 	}
 
 	return &http.Client{
-		Timeout:   timeout,
 		Transport: storageRequests{next: transport},
 		CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
 			return http.ErrUseLastResponse
@@ -90,7 +95,7 @@ func NewClient(opts Options) (client.Client, error) {
 	if err != nil {
 		return nil, err
 	}
-	options = append(options, client.WithClient(engineHTTPClient(false, opts.Timeout)))
+	options = append(options, client.WithClient(engineHTTPClient(false, opts)))
 
 	c, err := client.New(options...)
 	if err != nil {
@@ -110,10 +115,10 @@ func NewClient(opts Options) (client.Client, error) {
 // Engine both take that path, which leaves the CLI nothing to classify and
 // reports a transport-level status as a JSON syntax error. Substituting a
 // minimal body keeps the status reachable.
-type errorBodyTransport struct{}
+type errorBodyTransport struct{ next http.RoundTripper }
 
-func (errorBodyTransport) RoundTrip(req *http.Request) (*http.Response, error) {
-	res, err := http.DefaultTransport.RoundTrip(req)
+func (t errorBodyTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	res, err := t.next.RoundTrip(req)
 	if err != nil || !failed(res.StatusCode) {
 		return res, err
 	}
@@ -141,6 +146,9 @@ func (errorBodyTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 		return nil, err
 	}
 
+	if errors.Is(decodeErr, context.DeadlineExceeded) {
+		return nil, decodeErr
+	}
 	var body []byte
 	if decodeErr == nil {
 		// Re-encoding the fields the library understands lets this transport
@@ -197,7 +205,7 @@ func NewAPI(opts Options) (api.API, error) {
 	if err != nil {
 		return nil, err
 	}
-	options = append(options, client.WithClient(engineHTTPClient(true, opts.Timeout)))
+	options = append(options, client.WithClient(engineHTTPClient(true, opts)))
 
 	a, err := api.NewAPI(api.WithClientOptions(options...))
 	if err != nil {

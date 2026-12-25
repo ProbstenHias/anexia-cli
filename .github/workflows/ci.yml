@@ -21,6 +21,14 @@ jobs:
 
       - run: make lint
 
+      - name: Check command reference
+        run: |
+          make docs
+          if ! git ls-files --error-unmatch docs/commands.md >/dev/null || ! git diff --exit-code -- docs/commands.md; then
+            echo "Command reference is stale. Run make docs and commit docs/commands.md." >&2
+            exit 1
+          fi
+
   test:
     runs-on: ubuntu-latest
     permissions:

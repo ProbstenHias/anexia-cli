@@ -8,13 +8,18 @@ import (
 	"github.com/ProbstenHias/anexia-cli/internal/output"
 )
 
+func columnNames[T any](columns []Column[T]) []string {
+	headers := make([]string, len(columns))
+	for i, c := range columns {
+		headers[i] = c.Name
+	}
+	return headers
+}
+
 // render writes a list result. Structured formats get the raw objects so no
 // field is lost; tabular formats get the spec's column projection.
 func render[O any, PO Pointer[O]](cmd *cobra.Command, w *output.Writer, spec Spec[O, PO], items []O) error {
-	headers := make([]string, len(spec.Columns))
-	for i, c := range spec.Columns {
-		headers[i] = c.Name
-	}
+	headers := columnNames(spec.Columns)
 
 	return RenderList(cmd, w, spec.plural(), items, headers, func(item *O) []string {
 		row := make([]string, len(spec.Columns))
@@ -70,11 +75,10 @@ func renderOne[O any, PO Pointer[O]](w *output.Writer, spec Spec[O, PO], item *O
 		return w.Object(item)
 	}
 
-	headers := make([]string, len(spec.Columns))
+	headers := columnNames(spec.Columns)
 	row := make([]string, len(spec.Columns))
 
 	for i, c := range spec.Columns {
-		headers[i] = c.Name
 		row[i] = c.Value(item)
 	}
 
