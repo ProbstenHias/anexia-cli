@@ -51,6 +51,7 @@ func (d Deps) stderr() io.Writer {
 // resource.Env interface the generated commands run against.
 type globalOptions struct {
 	debug        bool
+	completing   bool
 	version      string
 	notices      io.Writer
 	configPath   string
@@ -106,7 +107,7 @@ func (g *globalOptions) options(flags *pflag.FlagSet) (anx.Options, error) {
 }
 
 func (g *globalOptions) engineOptions(token, baseURL string) anx.Options {
-	return anx.Options{Token: token, BaseURL: baseURL, Timeout: g.timeout, Version: g.version, Debug: g.debug, Notices: g.notices}
+	return anx.Options{Token: token, BaseURL: baseURL, Timeout: g.timeout, Version: g.version, Debug: g.debug && !g.completing, Notices: g.notices}
 }
 
 // Writer builds an output writer for the requested format.
@@ -221,6 +222,12 @@ func NewRootCommand(d Deps) *cobra.Command {
 		// Only root defines this, so cobra runs it for every command in the
 		// tree and global flag values are checked exactly once.
 		PersistentPreRunE: func(cmd *cobra.Command, _ []string) error {
+			if cmd.Name() == cobra.ShellCompRequestCmd {
+				opts.completing = true
+				opts.notices = io.Discard
+				cmd.Root().SetErr(io.Discard)
+				return nil
+			}
 			if cmd.Name() != "login" && cmd.Flags().Changed("token") && cmd.Flags().Changed("account") {
 				return errmap.Usagef("--token and --account cannot be used together except with login")
 			}
@@ -266,6 +273,13 @@ func NewRootCommand(d Deps) *cobra.Command {
 	flags.BoolVarP(&opts.assumeYes, "yes", "y", false, "skip confirmation prompts")
 	flags.DurationVar(&opts.timeout, "timeout", 30*time.Second, "timeout per API request (default 30s unless the command sets a longer default)")
 	flags.Lookup("timeout").DefValue = "0s"
+	values := make([]string, 0, len(output.Formats))
+	for _, format := range output.Formats {
+		values = append(values, string(format))
+	}
+	registerCompletion(root, "account", opts.completeAccounts)
+	registerCompletion(root, "output", command.CompleteValues(values...))
+	registerCompletion(root, "columns", output.CompleteColumns)
 
 	help := newHelpCommand(root)
 	root.SetHelpCommand(help)
@@ -275,6 +289,7 @@ func NewRootCommand(d Deps) *cobra.Command {
 	addGroup(root, "storage", "Storage:", newStorageCommand(opts))
 	addGroup(root, "local", "Local setup:", newLoginCommand(opts), newLogoutCommand(opts), newWhoamiCommand(opts), newAccountCommand(opts), newConfigCommand(opts), newRawAPICommand(opts), newVersionCommand(), newCompletionCommand(root), help)
 
+	registerCompletionDefaults(root)
 	markUsageErrors(root)
 
 	return root

@@ -38,6 +38,9 @@ func newFrontierAction(opts *globalOptions) *cobra.Command {
 		cmd.Flags().String("mock-body", "", "response body for mock")
 		cmd.Flags().String("mock-language", "", "response language for mock")
 		cmd.Flags().String("function", "", "e5e function name or identifier")
+		registerCompletion(cmd, "function", functionResource(opts).completion())
+		registerCompletion(cmd, "method", httpMethodCompletion())
+		registerCompletion(cmd, "type", command.CompleteValues("rewrite", "mock", "function", "async-function", "async-result"))
 	}
 	command.Required(create, "method", "type")
 	return r.group("Manage Frontier actions; use the HTTP method as the action name", create, update)

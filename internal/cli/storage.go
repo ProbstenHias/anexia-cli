@@ -31,7 +31,7 @@ func newStorageCommand(opts *globalOptions) *cobra.Command {
 			}),
 
 		storageRead(opts, "region", "regions", func(id string) *storage.Region { return &storage.Region{Identifier: id} },
-			func(r *storage.Region) command.Identity { return command.Identity{ID: r.Identifier, Name: r.Name} }),
+			storageRegionIdentity),
 		storageRead(opts, "backend", "backends", func(id string) *storage.S3Backend { return &storage.S3Backend{Identifier: id} },
 			func(b *storage.S3Backend) command.Identity {
 				b.BackendPassword = ""
@@ -48,12 +48,7 @@ type storageObject[T any] interface {
 
 func storageResolve[T any](ctx context.Context, cmd *cobra.Command, a api.API, noun, input string, filter types.FilterObject, identity func(*T) command.Identity) (string, error) {
 	return command.Resolve(ctx, noun, input, func(ctx context.Context) ([]command.Identity, error) {
-		items, err := command.Walk(ctx, cmd.ErrOrStderr(), 0, command.LegacyPage[T](a, filter))
-		ids := make([]command.Identity, 0, len(items))
-		for i := range items {
-			ids = append(ids, identity(&items[i]))
-		}
-		return ids, err
+		return storageIdentities(ctx, cmd, a, filter, identity)
 	})
 }
 
@@ -92,5 +87,42 @@ func storageRead[T any, P storageObject[T]](opts *globalOptions, noun, plural st
 		identity(item)
 		return *item, nil
 	})
+	get.ValidArgsFunction = firstCompletion(storageCompletion(opts, object(""), identity))
 	return resource.Noun(noun, plural, "Work with storage "+plural, list, get)
+}
+
+func storageIdentities[T any](ctx context.Context, cmd *cobra.Command, a api.API, filter types.FilterObject, identity func(*T) command.Identity) ([]command.Identity, error) {
+	items, err := command.Walk(ctx, cmd.ErrOrStderr(), 0, command.LegacyPage[T](a, filter))
+	ids := make([]command.Identity, 0, len(items))
+	for i := range items {
+		ids = append(ids, identity(&items[i]))
+	}
+	return ids, err
+}
+
+func storageCompletion[T any](opts *globalOptions, filter types.FilterObject, identity func(*T) command.Identity) cobra.CompletionFunc {
+	return command.CompleteIdentities(func(ctx context.Context, cmd *cobra.Command, _ []string, _ string) ([]command.Identity, error) {
+		a, err := opts.API(cmd.Flags())
+		if err != nil {
+			return nil, err
+		}
+		return storageIdentities(ctx, cmd, a, filter, identity)
+	})
+}
+
+func storageRegionIdentity(r *storage.Region) command.Identity {
+	return command.Identity{ID: r.Identifier, Name: r.Name}
+}
+
+func storageBackendIdentity(b *storage.S3Backend) command.Identity {
+	return command.Identity{ID: b.Identifier, Name: b.Name}
+}
+
+func completeStorageSelectors(group *cobra.Command, complete cobra.CompletionFunc) {
+	for _, cmd := range group.Commands() {
+		switch cmd.Name() {
+		case "get", "update", "delete":
+			cmd.ValidArgsFunction = firstCompletion(complete)
+		}
+	}
 }

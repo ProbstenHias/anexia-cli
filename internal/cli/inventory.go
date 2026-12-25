@@ -36,6 +36,7 @@ func newInventoryResourceCommand(opts *globalOptions) *cobra.Command {
 		}
 		return a.Get(ctx, id)
 	})
+
 	return withRequestTimeout(resource.Noun("resource", "resources", "Work with Anexia resources", newInventoryResourceList(opts), get, newInventoryResourceTags(opts)), 2*time.Minute)
 }
 
@@ -75,6 +76,7 @@ func newInventoryResourceList(opts *globalOptions) *cobra.Command {
 	list.Flags().StringVar(&search, "search", "", "search resource names")
 	list.Flags().StringVar(&tag, "tag", "", "filter by tag name")
 	list.Flags().StringVar(&kind, "type", "", "filter by resource type name or identifier (needs --search or --tag)")
+	registerCompletion(list, "tag", inventoryTagNames(opts, "list"))
 	return list
 }
 
@@ -127,12 +129,7 @@ func resolveInventoryResource(ctx context.Context, cmd *cobra.Command, opts *glo
 	}
 	a := sdk.V1().Core().Resources()
 	id, err := command.Resolve(ctx, "resource", input, func(ctx context.Context) ([]command.Identity, error) {
-		items, err := command.WalkPages(ctx, cmd.ErrOrStderr(), 0, resourcePageSize, inventoryResourcePage(a, core.ResourceListParams{Query: &input}))
-		matches := make([]command.Identity, 0, len(items))
-		for _, item := range items {
-			matches = append(matches, command.Identity{ID: item.Identifier, Name: item.Name})
-		}
-		return matches, err
+		return inventoryResourceIdentities(ctx, cmd, a, input)
 	})
 	if err != nil {
 		return nil, "", err
@@ -159,6 +156,7 @@ func newInventoryResourceTags(opts *globalOptions) *cobra.Command {
 		return items, err
 	})
 	list.Use = "list <resource>"
+
 	list.Args = func(cmd *cobra.Command, args []string) error {
 		if err := cobra.ExactArgs(1)(cmd, args); err != nil {
 			return err
@@ -173,10 +171,15 @@ func newInventoryResourceTags(opts *globalOptions) *cobra.Command {
 
 func inventoryResourceTagChange(opts *globalOptions, verb, help, done string) *cobra.Command {
 	return &cobra.Command{
-		Use:               verb + " <resource> <tag>...",
-		Short:             help,
-		Args:              cobra.MinimumNArgs(2),
-		ValidArgsFunction: cobra.NoFileCompletions,
+		Use:   verb + " <resource> <tag>...",
+		Short: help,
+		Args:  cobra.MinimumNArgs(2),
+		ValidArgsFunction: func(cmd *cobra.Command, args []string, prefix string) ([]string, cobra.ShellCompDirective) {
+			if len(args) == 0 {
+				return cobra.NoFileCompletions(cmd, args, prefix)
+			}
+			return inventoryTagNames(opts, verb)(cmd, args, prefix)
+		},
 		RunE: func(cmd *cobra.Command, args []string) error {
 			for _, name := range args[1:] {
 				if _, err := command.PathID("tag", name); err != nil {
@@ -286,4 +289,54 @@ func mutateInventoryTag(ctx context.Context, a core.ResourceAPI, verb, resourceI
 		case <-time.After(time.Second):
 		}
 	}
+}
+
+func inventoryResourceIdentities(ctx context.Context, cmd *cobra.Command, a core.ResourceAPI, input string) ([]command.Identity, error) {
+	items, err := command.WalkPages(ctx, cmd.ErrOrStderr(), 0, resourcePageSize, inventoryResourcePage(a, core.ResourceListParams{Query: &input}))
+	matches := make([]command.Identity, 0, len(items))
+	for _, item := range items {
+		matches = append(matches, command.Identity{ID: item.Identifier, Name: item.Name})
+	}
+	return matches, err
+}
+
+func inventoryTagNames(opts *globalOptions, verb string) cobra.CompletionFunc {
+	return command.CompleteIdentities(func(ctx context.Context, cmd *cobra.Command, args []string, prefix string) ([]command.Identity, error) {
+		var ids []command.Identity
+		if verb == "remove" {
+			if len(args) == 0 || !common.IsEngineIdentifier(args[0]) {
+				return nil, nil
+			}
+			sdk, err := opts.SDK(cmd.Flags())
+			if err != nil {
+				return nil, err
+			}
+			tags, err := sdk.V1().Core().Resources().GetTags(ctx, args[0])
+			if err != nil {
+				return nil, err
+			}
+			for _, tag := range tags {
+				ids = append(ids, command.Identity{Name: tag.Name})
+			}
+		} else {
+			c, err := opts.Client(cmd.Flags())
+			if err != nil {
+				return nil, err
+			}
+			ids, err = tagIdentities(ctx, cmd, tags.NewAPI(c), prefix)
+			if err != nil {
+				return nil, err
+			}
+		}
+		names := ids[:0]
+		for _, item := range ids {
+			if verb != "list" {
+				if _, err := command.PathID("tag", item.Name); err != nil {
+					continue
+				}
+			}
+			names = append(names, command.Identity{Name: item.Name})
+		}
+		return names, nil
+	})
 }

@@ -67,6 +67,7 @@ func newStorageKey(opts *globalOptions) *cobra.Command {
 	noun := storageRead(opts, "key", "keys", storageKeyObject, storageKeyIdentity, columns...)
 	createColumns := append(append([]resource.Column[storageKey]{}, columns...), resource.Column[storageKey]{Name: "secret URL", Value: func(k *storageKey) string { return k.SecretURL }})
 	noun.AddCommand(storageKeyCreate(opts, createColumns), storageKeyUpdate(opts, columns), storageRemove(opts, "key", storageKeyObject, storageKeyIdentity))
+	completeStorageSelectors(noun, storageCompletion(opts, storageKeyObject(""), storageKeyIdentity))
 	return noun
 }
 
@@ -124,6 +125,9 @@ func storageKeyCreate(opts *globalOptions, columns []resource.Column[storageKey]
 	flags.StringVar(&backend, "backend", "", "backend name or identifier")
 	flags.StringVar(&tenant, "tenant", "", "tenant name or identifier")
 	flags.StringVar(&user, "user", "", "user name or identifier")
+	registerCompletion(create, "backend", storageCompletion(opts, &storage.S3Backend{}, storageBackendIdentity))
+	registerCompletion(create, "tenant", storageCompletion(opts, &storage.Tenant{}, tenantIdentity))
+	registerCompletion(create, "user", storageCompletion(opts, storageUserObject(""), storageUserIdentity))
 	flags.StringVar(&expires, "expires", "", "expiry as a Go duration or UTC date (YYYY-MM-DD); the Engine rounds to the end of the day")
 	flags.StringVar(&description, "description", "", "key description")
 	command.Required(create, "backend", "tenant", "user")

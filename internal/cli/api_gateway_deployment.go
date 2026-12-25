@@ -62,5 +62,6 @@ func newFrontierDeployment(opts *globalOptions) *cobra.Command {
 	create.Flags().String("api", "", "API name or identifier")
 	create.Flags().String("slug", "", "deployment slug")
 	command.Required(create, "api")
+	registerCompletion(create, "api", frontierAPIs(opts).completion(false))
 	return r.group("Manage Frontier deployments", create)
 }

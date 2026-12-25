@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/anexia/go-anxsdk/v1/common"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 	"go.anx.io/go-anxcloud/pkg/api"
@@ -22,7 +23,23 @@ import (
 func newDNSRecordCommand(opts *globalOptions) *cobra.Command {
 	cmd := resource.Group("record", "Work with CloudDNS records")
 	cmd.Aliases = []string{"records"}
-	cmd.AddCommand(newDNSRecordListCommand(opts), newDNSRecordGetCommand(opts), newDNSRecordCreateCommand(opts), newDNSRecordUpdateCommand(opts), newDNSRecordDeleteCommand(opts))
+	list, get, create, update, remove := newDNSRecordListCommand(opts), newDNSRecordGetCommand(opts), newDNSRecordCreateCommand(opts), newDNSRecordUpdateCommand(opts), newDNSRecordDeleteCommand(opts)
+	zones, records := zonesCompletion(opts), recordsCompletion(opts)
+	types := command.CompleteValues("A", "AAAA", "CAA", "CNAME", "MX", "NS", "PTR", "SOA", "SRV", "TXT")
+	list.ValidArgsFunction = firstCompletion(zones)
+	create.ValidArgsFunction = positionalCompletions(zones, nil, types)
+	for _, entry := range []*cobra.Command{get, update, remove} {
+		entry.ValidArgsFunction = positionalCompletions(zones, records, func(cmd *cobra.Command, args []string, prefix string) ([]string, cobra.ShellCompDirective) {
+			if common.IsEngineIdentifier(args[1]) {
+				return cobra.NoFileCompletions(cmd, args, prefix)
+			}
+			return types(cmd, args, prefix)
+		})
+	}
+	for _, entry := range []*cobra.Command{list, update} {
+		registerCompletion(entry, "type", types)
+	}
+	cmd.AddCommand(list, get, create, update, remove)
 	return cmd
 }
 
@@ -474,4 +491,19 @@ func recordRow(r *clouddnsv1.Record) []string {
 	}
 
 	return row
+}
+
+func recordsCompletion(opts *globalOptions) cobra.CompletionFunc {
+	return command.CompleteIdentities(func(ctx context.Context, cmd *cobra.Command, args []string, _ string) ([]command.Identity, error) {
+		a, err := opts.API(cmd.Flags())
+		if err != nil {
+			return nil, err
+		}
+		items, err := listRecords(ctx, a, &clouddnsv1.Record{ZoneName: args[0]})
+		matches := make([]command.Identity, 0, len(items))
+		for _, item := range items {
+			matches = append(matches, command.Identity{ID: item.Identifier, Name: recordName(item.Name), CompleteID: true})
+		}
+		return matches, err
+	})
 }

@@ -64,6 +64,7 @@ func newLocationCommand(opts *globalOptions) *cobra.Command {
 		}
 		return getLocation(ctx, cmd, sdk, input)
 	})
+	get.ValidArgsFunction = firstCompletion(locationCompletion(opts))
 	return resource.Noun("location", "locations", "Work with Anexia locations", list, get)
 }
 
@@ -81,11 +82,7 @@ func listLocations(ctx context.Context, cmd *cobra.Command, sdk *anxsdk.Client, 
 
 func resolveLocation(ctx context.Context, items []core.LocationListItem, input string) (string, error) {
 	return command.Resolve(ctx, "location", input, func(context.Context) ([]command.Identity, error) {
-		identities := make([]command.Identity, 0, len(items))
-		for _, l := range items {
-			identities = append(identities, command.Identity{ID: l.Identifier, Name: l.Name, Code: l.Code})
-		}
-		return identities, nil
+		return locationIdentities(items), nil
 	})
 }
 
@@ -138,4 +135,41 @@ func enrichLocation(ctx context.Context, cmd *cobra.Command, sdk *anxsdk.Client,
 		return result, fmt.Errorf("listing disk types: %w", err)
 	}
 	return result, nil
+}
+
+func locationIdentities(items []core.LocationListItem) []command.Identity {
+	identities := make([]command.Identity, 0, len(items))
+	for _, l := range items {
+		identities = append(identities, command.Identity{ID: l.Identifier, Name: l.Name, Code: l.Code})
+	}
+	return identities
+}
+
+func locationCompletion(opts *globalOptions) cobra.CompletionFunc {
+	return coreLocationCompletion(opts, false)
+}
+
+func coreLocationCompletion(opts *globalOptions, idsOnly bool) cobra.CompletionFunc {
+	return command.CompleteIdentities(func(ctx context.Context, cmd *cobra.Command, _ []string, _ string) ([]command.Identity, error) {
+		sdk, err := opts.SDK(cmd.Flags())
+		if err != nil {
+			return nil, err
+		}
+		items, err := listLocations(ctx, cmd, sdk, 0)
+		identities := locationIdentities(items)
+		for i := range identities {
+			identities[i].CompleteID = idsOnly
+		}
+		return identities, err
+	})
+}
+
+func provisioningLocationCompletion(opts *globalOptions) cobra.CompletionFunc {
+	return command.CompleteIdentities(func(ctx context.Context, cmd *cobra.Command, _ []string, _ string) ([]command.Identity, error) {
+		sdk, err := opts.SDK(cmd.Flags())
+		if err != nil {
+			return nil, err
+		}
+		return command.VSphereLocationIdentities(ctx, cmd.ErrOrStderr(), sdk)
+	})
 }
