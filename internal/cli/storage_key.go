@@ -155,6 +155,6 @@ func storageKeyUpdate(opts *globalOptions, columns []resource.Column[storageKey]
 		return *k, err
 	})
 	update.Flags().StringVar(&description, "description", "", "key description")
-	update.Example = "  anexia storage key update backup --description 'Nightly backups'"
+	update.Example = "  anexia storage key update 0123456789abcdef0123456789abcdef --description 'Nightly backups'"
 	return update
 }

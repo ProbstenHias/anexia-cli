@@ -3138,7 +3138,7 @@ anexia storage key update <name-or-id> [flags]
 ### Examples
 
 ```
-  anexia storage key update backup --description 'Nightly backups'
+  anexia storage key update 0123456789abcdef0123456789abcdef --description 'Nightly backups'
 ```
 
 ### Options
