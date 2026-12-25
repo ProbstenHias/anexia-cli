@@ -118,3 +118,26 @@ func TestLoginReportsTransportFailure(t *testing.T) {
 	require.ErrorContains(t, err, "connection refused")
 	require.NotContains(t, errmap.Message(err), "secret")
 }
+
+func TestLoginAccountEnvironmentSelection(t *testing.T) {
+	path := isolate(t)
+	t.Setenv("ANEXIA_ACCOUNT", "env-work")
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"data":{"data":[]}}`)
+	}))
+	defer srv.Close()
+	for _, name := range []string{"env-work", "flag-work"} {
+		args := []string{"login", "--token", "fake", "--api-base-url", srv.URL}
+		if name == "flag-work" {
+			args = append(args, "--account", name)
+		}
+		_, notes, err := run(t, args...)
+		require.NoError(t, err)
+		cfg, err := config.Load(path)
+		require.NoError(t, err)
+		require.Empty(t, cfg.Token)
+		require.Equal(t, "fake", cfg.Accounts[name].Token)
+		require.Contains(t, notes, name)
+	}
+}

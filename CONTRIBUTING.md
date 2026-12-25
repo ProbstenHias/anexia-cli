@@ -8,7 +8,7 @@ Install Go 1.27, Git, and Make. Run `make help` from the checkout. Make runs the
 | `make build` | Build `bin/anexia` with version information. |
 | `make install` | Install `anexia` into `GOBIN` or `GOPATH/bin`. |
 | `make test` | Run tests with the race detector. |
-| `make cover` | Run race tests, write `coverage.out` and `coverage.html`, and enforce 80% total coverage. |
+| `make cover` | Run race tests, write `coverage.out` and `coverage.html`, and print total coverage. |
 | `make lint` | Check Go code and formatting. |
 | `make fmt` | Format Go code. |
 | `make docs` | Regenerate `docs/commands.md`. |
