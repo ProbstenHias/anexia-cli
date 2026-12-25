@@ -38,6 +38,8 @@ func TestRawAPI(t *testing.T) {
 			_, _ = io.WriteString(w, "{\"error\":{\"message\":\"Engine says missing\"}}")
 		case "/prefix/redirect":
 			http.Redirect(w, r, other.URL, http.StatusTemporaryRedirect)
+		case "/prefix/api/100%", "/prefix/percent/%invalid/%61":
+			w.WriteHeader(http.StatusNoContent)
 		case "/prefix/delete":
 			w.WriteHeader(http.StatusNoContent)
 		default:
@@ -58,6 +60,12 @@ func TestRawAPI(t *testing.T) {
 		{name: "redirect blocked", args: []string{"GET", "/redirect"}, code: errmap.ExitError, calls: 1},
 		{name: "delete declined", args: []string{"DELETE", "/delete"}, input: "n\n", code: errmap.ExitCanceled},
 		{name: "delete forced", args: []string{"DELETE", "/delete", "--yes"}, calls: 1},
+		{name: "empty input before prompt", args: []string{"POST", "/echo", "--input", ""}, input: "y", code: errmap.ExitUsage, message: "--input"},
+		{name: "literal percent", args: []string{"GET", "/api/100%25"}, calls: 1},
+		{name: "percent beside nested escape", args: []string{"GET", "/percent/%25invalid/%2561"}, calls: 1},
+		{name: "literal percent cannot mask traversal", args: []string{"GET", "/%25/%252e%252e"}, code: errmap.ExitUsage},
+		{name: "first pass invalid escape", args: []string{"GET", "/%x"}, code: errmap.ExitUsage},
+		{name: "unescaped query space", args: []string{"GET", "/echo?q=two words"}, code: errmap.ExitUsage, message: "%20 or +"},
 		{name: "absolute url", args: []string{"GET", other.URL}, code: errmap.ExitUsage},
 		{name: "authority", args: []string{"GET", "//user@host/path"}, code: errmap.ExitUsage},
 		{name: "nested encoded traversal", args: []string{"GET", "/x/%252e%252e/%252e%252e"}, code: errmap.ExitUsage},
@@ -73,6 +81,9 @@ func TestRawAPI(t *testing.T) {
 			require.Equal(t, tc.calls, calls.Load()-before)
 			require.NotContains(t, notes, "query-secret")
 			require.NotContains(t, notes, "request-body")
+			if tc.name == "empty input before prompt" {
+				require.Empty(t, notes)
+			}
 			if tc.message != "" {
 				require.Contains(t, errmap.Message(err), tc.message)
 			}

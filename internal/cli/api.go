@@ -35,6 +35,10 @@ func newRawAPICommand(opts *globalOptions) *cobra.Command {
 		if err := validateAPIPath(args[1]); err != nil {
 			return err
 		}
+		hasInput := cmd.Flags().Changed("input")
+		if hasInput && *input == "" {
+			return errmap.Usagef("--input must name a file or use - for standard input")
+		}
 		if method != http.MethodGet && method != http.MethodHead && method != http.MethodOptions {
 			if *input == "-" && !opts.AssumeYes() {
 				return errmap.Usagef("use --yes when standard input supplies the request body")
@@ -45,7 +49,7 @@ func newRawAPICommand(opts *globalOptions) *cobra.Command {
 			}
 		}
 		var body io.Reader
-		if cmd.Flags().Changed("input") {
+		if hasInput {
 			data, err := command.ReadInput(cmd.InOrStdin(), *input)
 			if err != nil {
 				return err
@@ -72,6 +76,13 @@ func validateAPIPath(raw string) error {
 		return bad
 	}
 	path, query, _ := strings.Cut(raw, "?")
+	if strings.ContainsRune(query, ' ') {
+		return errmap.Usagef("encode query spaces as %%20 or +")
+	}
+	decoded, err := url.PathUnescape(path)
+	if err != nil {
+		return bad
+	}
 	decodedQuery, err := url.QueryUnescape(query)
 	if err != nil || invalidURLText(query) || invalidURLText(decodedQuery) {
 		return bad
@@ -85,15 +96,29 @@ func validateAPIPath(raw string) error {
 				return bad
 			}
 		}
-		if !strings.ContainsRune(path, '%') {
+		if path == decoded {
 			return nil
 		}
-		decoded, err := url.PathUnescape(path)
-		if err != nil {
-			return bad
-		}
 		path = decoded
+		decoded = decodeNestedPath(path)
 	}
+}
+
+// After the first decode a stray percent is literal. Decode valid escapes
+// beside it so a literal percent cannot hide an encoded traversal.
+func decodeNestedPath(path string) string {
+	var decoded strings.Builder
+	for i := 0; i < len(path); i++ {
+		if path[i] == '%' && i+2 < len(path) {
+			if value, err := url.PathUnescape(path[i : i+3]); err == nil {
+				decoded.WriteString(value)
+				i += 2
+				continue
+			}
+		}
+		decoded.WriteByte(path[i])
+	}
+	return decoded.String()
 }
 
 func invalidURLText(s string) bool {
