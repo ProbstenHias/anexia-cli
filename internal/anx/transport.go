@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -12,19 +13,20 @@ import (
 
 // shortcut: these conservative limits are unmeasured; tune them once Engine rate data is available.
 const (
-	retryCount  = 2
-	retryStart  = 100 * time.Millisecond
-	retryBudget = 2 * time.Second
+	retryCount  = 3
+	retryStart  = time.Second
+	retryBudget = 10 * time.Second
 )
 
 type engineTransport struct {
 	next http.RoundTripper
 	opts Options
 	now  func() time.Time
+	wait func(context.Context, time.Duration) error
 }
 
-func (o Options) transport() http.RoundTripper {
-	return engineTransport{next: http.DefaultTransport, opts: o, now: time.Now}
+func (o Options) transport() engineTransport {
+	return engineTransport{next: http.DefaultTransport, opts: o, now: time.Now, wait: waitForRetry}
 }
 
 func (t engineTransport) RoundTrip(req *http.Request) (*http.Response, error) {
@@ -49,15 +51,8 @@ func (t engineTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 		if t.opts.Notices != nil {
 			_, _ = fmt.Fprintf(t.opts.Notices, "Engine rate limited (429), waiting %s before retrying\n", delay)
 		}
-		timer := time.NewTimer(delay)
-		select {
-		case <-parent.Done():
-			timer.Stop()
-			return nil, context.Cause(parent)
-		case <-timer.C:
-		}
-		if err := parent.Err(); err != nil {
-			return nil, context.Cause(parent)
+		if err := t.wait(parent, delay); err != nil {
+			return nil, err
 		}
 		if req.GetBody != nil {
 			body, err = req.GetBody()
@@ -88,15 +83,7 @@ func (t engineTransport) attempt(req *http.Request, body io.ReadCloser) (*http.R
 		if err == nil {
 			label = strconv.Itoa(res.StatusCode)
 		}
-		u := *req.URL
-		u.User = nil
-		u.Fragment = ""
-		u.RawFragment = ""
-		// Redact all values, including malformed queries and unknown secret names.
-		if u.RawQuery != "" {
-			u.RawQuery = "REDACTED"
-		}
-		_, _ = fmt.Fprintf(t.opts.Notices, "%s %s %s %s\n", req.Method, u.String(), label, t.now().Sub(start))
+		_, _ = fmt.Fprintf(t.opts.Notices, "%s %s %s %s\n", req.Method, debugURL(req.URL), label, t.now().Sub(start).Round(time.Millisecond))
 	}
 	if err != nil {
 		cancel()
@@ -128,4 +115,42 @@ func retryDelay(header string, now time.Time, fallback time.Duration) time.Durat
 		return max(0, date.Sub(now))
 	}
 	return fallback
+}
+
+func waitForRetry(ctx context.Context, delay time.Duration) error {
+	timer := time.NewTimer(delay)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+	case <-timer.C:
+	}
+	return context.Cause(ctx)
+}
+
+func debugURL(raw *url.URL) string {
+	u := *raw
+	u.User = nil
+	u.Fragment = ""
+	u.RawFragment = ""
+	if u.RawQuery == "" {
+		return u.String()
+	}
+	query, err := url.ParseQuery(u.RawQuery)
+	if err != nil {
+		u.RawQuery = "REDACTED"
+		return u.String()
+	}
+	for key, values := range query {
+		lower := strings.ToLower(key)
+		for _, sensitive := range []string{"token", "password", "secret", "signature", "key", "auth", "credential"} {
+			if strings.Contains(lower, sensitive) {
+				for i := range values {
+					values[i] = "REDACTED"
+				}
+				break
+			}
+		}
+	}
+	u.RawQuery = query.Encode()
+	return u.String()
 }

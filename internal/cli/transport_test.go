@@ -9,6 +9,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/ProbstenHias/anexia-cli/internal/errmap"
 )
 
 func TestTransportAttempts(t *testing.T) {
@@ -44,6 +46,33 @@ func TestTransportAttempts(t *testing.T) {
 			require.Contains(t, notes, "waiting")
 			require.Contains(t, notes, "200")
 			require.NotContains(t, notes, "fake-secret")
+		})
+	}
+}
+
+func TestTransportRateLimitExit(t *testing.T) {
+	for _, tc := range []struct {
+		name, after string
+		want        int32
+	}{
+		{"retry budget exhausted", "0", 4},
+		{"retry after exceeds budget", "11", 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			isolate(t)
+			var attempts atomic.Int32
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				attempts.Add(1)
+				w.Header().Set("Retry-After", tc.after)
+				w.WriteHeader(http.StatusTooManyRequests)
+			}))
+			defer srv.Close()
+			_, notes, err := run(t, "location", "list", "--token=fake-token", "--api-base-url="+srv.URL)
+			require.Equal(t, errmap.ExitRateLimited, errmap.ExitCode(err))
+			require.Equal(t, tc.want, attempts.Load())
+			if tc.want == 1 {
+				require.NotContains(t, notes, "waiting")
+			}
 		})
 	}
 }
