@@ -47,6 +47,27 @@ func TestShellCompletion(t *testing.T) {
 	})
 }
 
+func TestLocalCompletion(t *testing.T) {
+	isolate(t)
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	require.NoError(t, os.WriteFile(path, []byte("token: one\naccounts:\n  work:\n    token: two\n"), 0o600))
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"account", "use", "w"}, "work\n:4\n"},
+		{[]string{"account", "remove", ""}, "default\nwork\n:4\n"},
+		{[]string{"vm", "list", "--account", ""}, "default\nwork\n:4\n"},
+		{[]string{"config", "get", "tok"}, "token\n:4\n"},
+		{[]string{"config", "set", "token", ""}, ":4\n"},
+	} {
+		out, stderr, err := run(t, append([]string{"__complete", "--config", path}, tc.args...)...)
+		require.NoError(t, err)
+		require.Equal(t, tc.want, out)
+		require.Empty(t, stderr)
+	}
+}
+
 func TestCompletionHTTP(t *testing.T) {
 	isolate(t)
 	for _, tc := range []struct {

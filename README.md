@@ -45,6 +45,16 @@ mise skips very recent releases by default, so a new version can take a while to
 
 Download a [release archive](https://github.com/ProbstenHias/anexia-cli/releases) for macOS, Linux, or Windows on amd64 or arm64. Extract the `.tar.gz` or Windows `.zip` and put `anexia` (`anexia.exe` on Windows) on your `PATH`.
 
+### Verify release downloads
+
+For releases after v0.10.0, verify a downloaded archive, Linux package, or `checksums.txt` with the GitHub CLI. Replace `<file>` with the path to your download:
+
+```sh
+gh attestation verify <file> --repo ProbstenHias/anexia-cli
+```
+
+The attestation verifies build provenance. macOS binaries are not notarized.
+
 ### Go
 
 With Go 1.27 or newer, run:
@@ -146,7 +156,11 @@ Check the exit code before using the output or starting the next step:
 
 ## Configuration
 
-Explicit flags (`--token`, `--api-base-url`) override environment variables (`ANEXIA_TOKEN`, `ANEXIA_API_BASE_URL`), which override file keys (`token`, `api_base_url`). Empty environment values are ignored. Prefer `anexia login` to passing a token on the command line.
+Use `anexia login --account work` to save credentials for an account. `login` selects `--account`, then `ANEXIA_ACCOUNT`, then the active account. Use `anexia account list` to see the active account and `anexia account use work` to switch. Use `--account work` for one invocation, or `ANEXIA_ACCOUNT` to select an account in the environment. `anexia account remove work` asks for confirmation and switches back to `default` if `work` was active.
+
+Credentials are selected in this order: `--token`, `--account`, `ANEXIA_TOKEN`, `ANEXIA_ACCOUNT`, the saved active account, then `default`. `--token` and `--account` may be combined only for login. An explicit token uses the legacy default endpoint unless `--api-base-url` or `ANEXIA_API_BASE_URL` overrides it. Empty environment values are ignored. Prefer login to passing a token on the command line.
+
+Use `anexia whoami` to check the identity of the current token. `anexia logout` removes the saved token without revoking it at the Engine.
 
 Run `anexia config path` to see the file path. The CLI checks `--config`, then `ANEXIA_CONFIG`, then `$XDG_CONFIG_HOME/anexia/config.yaml`, then `~/.config/anexia/config.yaml`.
 

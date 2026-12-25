@@ -23,7 +23,7 @@ func TestCommandTreeCompletions(t *testing.T) {
 		"api-server-allowlist": "literal CIDRs", "version": "no Kubernetes version list call in either pinned SDK", "size": "prefix length", "vlan-description": "user text",
 		"city": "contact detail", "country": "contact detail", "email": "contact detail", "fax": "contact detail", "first-name": "contact detail", "language": "contact detail", "last-name": "contact detail", "mobile-phone": "contact detail", "phone": "contact detail", "position": "contact detail", "zip": "contact detail",
 		"anexia address reserve --ip": "literal IP to reserve", "anexia resource list --type": "no independent resource-type listing",
-		"anexia config get": "local setting", "anexia config set": "local setting and free-form value", "anexia dns zone import": "new zone name",
+		"anexia dns zone import": "new zone name",
 
 		"name": "new name or arbitrary search", "tag": "arbitrary tag search", "dns": "literal DNS server address",
 		"description": "user text", "full-name": "user text", "expires": "date or duration",

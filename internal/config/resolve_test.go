@@ -16,6 +16,7 @@ func newFlags(t *testing.T, args ...string) *pflag.FlagSet {
 
 	fs := pflag.NewFlagSet("test", pflag.ContinueOnError)
 	fs.String("token", "", "api token")
+	fs.String("account", "", "account name")
 	fs.String("api-base-url", "", "api base url")
 	fs.String("output", "table", "output format")
 	require.NoError(t, fs.Parse(args))
@@ -130,4 +131,40 @@ func TestResolveNilFlagSet(t *testing.T) {
 	got, err := config.Resolve(path, nil, func() []string { return nil })
 	require.NoError(t, err)
 	require.Equal(t, config.Config{Token: "file-token"}, got)
+}
+
+func TestResolveAccounts(t *testing.T) {
+	t.Parallel()
+	path := writeConfig(t, `token: default-token
+api_base_url: https://default.example.com
+active_account: work
+accounts:
+  work: {token: work-token, api_base_url: https://work.example.com}
+  personal: {token: personal-token}
+`)
+	for _, tt := range []struct {
+		name       string
+		args, env  []string
+		token, url string
+	}{
+		{name: "active", token: "work-token", url: "https://work.example.com"},
+		{name: "environment account", env: []string{"ANEXIA_ACCOUNT=personal"}, token: "personal-token"},
+		{name: "environment token uses legacy endpoint", env: []string{"ANEXIA_ACCOUNT=personal", "ANEXIA_TOKEN=env-token"}, token: "env-token", url: "https://default.example.com"},
+		{name: "explicit account wins over environment token", args: []string{"--account=personal"}, env: []string{"ANEXIA_TOKEN=env-token"}, token: "personal-token"},
+		{name: "explicit token wins over environment token", args: []string{"--token=flag-token"}, env: []string{"ANEXIA_TOKEN=env-token"}, token: "flag-token", url: "https://default.example.com"},
+		{name: "explicit endpoint wins over environment endpoint", args: []string{"--api-base-url=https://flag.example.com"}, env: []string{"ANEXIA_API_BASE_URL=https://env.example.com"}, token: "work-token", url: "https://flag.example.com"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			got, err := config.Resolve(path, newFlags(t, tt.args...), func() []string { return tt.env })
+			require.NoError(t, err)
+			require.Equal(t, config.Config{Token: tt.token, APIBaseURL: tt.url}, got)
+		})
+	}
+}
+
+func TestLoadRejectsUnknownAccountKey(t *testing.T) {
+	t.Parallel()
+	_, err := config.Load(writeConfig(t, "accounts:\n  work: {unexpected: value}\n"))
+	require.ErrorContains(t, err, "field unexpected not found")
 }

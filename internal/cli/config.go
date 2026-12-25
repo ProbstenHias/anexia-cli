@@ -1,11 +1,13 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 
 	"github.com/spf13/cobra"
 
+	"github.com/ProbstenHias/anexia-cli/internal/command"
 	"github.com/ProbstenHias/anexia-cli/internal/config"
 	"github.com/ProbstenHias/anexia-cli/internal/errmap"
 	"github.com/ProbstenHias/anexia-cli/internal/output"
@@ -51,10 +53,11 @@ func newConfigPathCommand(opts *globalOptions) *cobra.Command {
 
 func newConfigSetCommand(opts *globalOptions) *cobra.Command {
 	return &cobra.Command{
-		Use:   "set <key> <value>",
-		Short: "Set a config value",
-		Long:  "Set a config value. Valid keys are " + strings.Join(config.Keys, ", ") + ".",
-		Args:  cobra.ExactArgs(2),
+		Use:               "set <key> <value>",
+		Short:             "Set a config value",
+		Long:              "Set a config value. Valid keys are " + strings.Join(config.Keys, ", ") + ".",
+		Args:              cobra.ExactArgs(2),
+		ValidArgsFunction: firstCompletion(command.CompleteValues(config.Keys...)),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			path, err := config.Path(opts.configPath)
 			if err != nil {
@@ -66,8 +69,8 @@ func newConfigSetCommand(opts *globalOptions) *cobra.Command {
 				return err
 			}
 
-			if err := cfg.Set(args[0], args[1]); err != nil {
-				return errmap.Usage(err)
+			if err := cfg.SetForAccount(args[0], args[1], explicitAccount(cmd)); err != nil {
+				return configUsage(err)
 			}
 
 			if err := config.Save(path, cfg); err != nil {
@@ -82,27 +85,40 @@ func newConfigSetCommand(opts *globalOptions) *cobra.Command {
 }
 
 func newConfigGetCommand(opts *globalOptions) *cobra.Command {
-	return &cobra.Command{
-		Use:   "get <key>",
-		Short: "Print a config value, with the token masked",
-		Long:  "Print a config value. Valid keys are " + strings.Join(config.Keys, ", ") + ". The token is masked.",
-		Args:  cobra.ExactArgs(1),
+	columns := []string{"key", "value"}
+	cmd := &cobra.Command{
+		Use:               "get <key>",
+		Short:             "Print a config value, with the token masked",
+		Long:              "Print a config value. Valid keys are " + strings.Join(config.Keys, ", ") + ". The token is masked.",
+		Args:              cobra.ExactArgs(1),
+		ValidArgsFunction: firstCompletion(command.CompleteValues(config.Keys...)),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			cfg, err := config.Load(opts.configPath)
 			if err != nil {
 				return err
 			}
 
-			value, err := cfg.Get(args[0])
+			value, err := cfg.GetForAccount(args[0], explicitAccount(cmd))
 			if err != nil {
-				return errmap.Usage(err)
+				return configUsage(err)
 			}
 
+			if cmd.Flags().Changed("query") || cmd.Flags().Changed("columns") {
+				w, err := opts.Writer(cmd.OutOrStdout())
+				if err != nil {
+					return err
+				}
+				if w.Format().Structured() {
+					return w.Object(map[string]string{"key": args[0], "value": value})
+				}
+				return w.Table(columns, [][]string{{args[0], value}})
+			}
 			_, err = fmt.Fprintln(cmd.OutOrStdout(), value)
 
 			return err
 		},
 	}
+	return output.Selectable(cmd, false, columns...)
 }
 
 func newConfigViewCommand(opts *globalOptions) *cobra.Command {
@@ -125,17 +141,41 @@ func newConfigViewCommand(opts *globalOptions) *cobra.Command {
 			redacted := cfg.Redacted()
 
 			if w.Format().Structured() {
-				return w.Object(map[string]string{
-					"token":        redacted.Token,
-					"api_base_url": redacted.APIBaseURL,
-				})
+				values := map[string]any{"token": redacted.Token, "api_base_url": redacted.APIBaseURL}
+				if len(redacted.Accounts) > 0 {
+					values["accounts"] = redacted.Accounts
+				}
+				if redacted.ActiveAccount != "" || len(redacted.Accounts) > 0 {
+					values["active_account"] = redacted.ActiveName()
+				}
+				return w.Object(values)
 			}
 
-			return w.Table(columns, [][]string{
-				{"token", redacted.Token},
-				{"api_base_url", redacted.APIBaseURL},
-			})
+			rows := [][]string{{"token", redacted.Token}, {"api_base_url", redacted.APIBaseURL}}
+			if redacted.ActiveAccount != "" || len(redacted.Accounts) > 0 {
+				rows = append(rows, []string{"active_account", redacted.ActiveName()})
+			}
+			for _, name := range redacted.AccountNames() {
+				if a, ok := redacted.Accounts[name]; ok {
+					rows = append(rows, []string{"accounts." + name + ".token", a.Token}, []string{"accounts." + name + ".api_base_url", a.APIBaseURL})
+				}
+			}
+			return w.Table(columns, rows)
 		},
 	}
 	return output.Selectable(cmd, false, columns...)
+}
+
+func explicitAccount(cmd *cobra.Command) *string {
+	if !cmd.Flags().Changed("account") {
+		return nil
+	}
+	return new(cmd.Flags().Lookup("account").Value.String())
+}
+
+func configUsage(err error) error {
+	if errors.Is(err, errmap.ErrUsage) {
+		return err
+	}
+	return errmap.Usage(err)
 }

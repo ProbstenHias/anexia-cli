@@ -15,6 +15,7 @@ anexia [flags]
 ### Options
 
 ```
+      --account string            Anexia account for this command
       --api-base-url string       Anexia Engine base URL
       --columns string            comma-separated columns for table or tsv output
       --config string             path to the config file
@@ -30,6 +31,7 @@ anexia [flags]
 
 ### SEE ALSO
 
+* [anexia account](#anexia-account)	 - Manage saved Anexia accounts
 * [anexia address](#anexia-address)	 - Work with Anexia IP addresses
 * [anexia api](#anexia-api)	 - Send a raw request to the configured Engine
 * [anexia api-gateway](#anexia-api-gateway)	 - Manage Frontier APIs
@@ -40,6 +42,7 @@ anexia [flags]
 * [anexia k8s](#anexia-k8s)	 - Kubernetes clusters, node pools, and kubeconfigs
 * [anexia location](#anexia-location)	 - Work with Anexia locations
 * [anexia login](#anexia-login)	 - Verify and save an Anexia API token
+* [anexia logout](#anexia-logout)	 - Remove the saved API token without revoking it at the Engine
 * [anexia permission-group](#anexia-permission-group)	 - Manage permission groups
 * [anexia prefix](#anexia-prefix)	 - Work with Anexia IP prefixes
 * [anexia resource](#anexia-resource)	 - Work with Anexia resources
@@ -50,6 +53,82 @@ anexia [flags]
 * [anexia version](#anexia-version)	 - Print the anexia version
 * [anexia vlan](#anexia-vlan)	 - Work with Anexia VLANs
 * [anexia vm](#anexia-vm)	 - Work with virtual machines
+* [anexia whoami](#anexia-whoami)	 - Show the identity of the current API token
+
+## anexia account
+
+Manage saved Anexia accounts
+
+```
+anexia account [flags]
+```
+
+### Options
+
+```
+  -h, --help[=true|false]   help for account
+```
+
+### SEE ALSO
+
+* [anexia](#anexia)	 - Command-line interface for the Anexia Engine API
+* [anexia account list](#anexia-account-list)	 - List saved accounts
+* [anexia account remove](#anexia-account-remove)	 - Remove a saved account
+* [anexia account use](#anexia-account-use)	 - Set the active account
+
+## anexia account list
+
+List saved accounts
+
+```
+anexia account list [flags]
+```
+
+### Options
+
+```
+  -h, --help[=true|false]   help for list
+```
+
+### SEE ALSO
+
+* [anexia account](#anexia-account)	 - Manage saved Anexia accounts
+
+## anexia account remove
+
+Remove a saved account
+
+```
+anexia account remove <name> [flags]
+```
+
+### Options
+
+```
+  -h, --help[=true|false]   help for remove
+```
+
+### SEE ALSO
+
+* [anexia account](#anexia-account)	 - Manage saved Anexia accounts
+
+## anexia account use
+
+Set the active account
+
+```
+anexia account use <name> [flags]
+```
+
+### Options
+
+```
+  -h, --help[=true|false]   help for use
+```
+
+### SEE ALSO
+
+* [anexia account](#anexia-account)	 - Manage saved Anexia accounts
 
 ## anexia address
 
@@ -891,7 +970,7 @@ Print a config value, with the token masked
 
 ### Synopsis
 
-Print a config value. Valid keys are token, api_base_url. The token is masked.
+Print a config value. Valid keys are token, api_base_url, active_account. The token is masked.
 
 ```
 anexia config get <key> [flags]
@@ -931,7 +1010,7 @@ Set a config value
 
 ### Synopsis
 
-Set a config value. Valid keys are token, api_base_url.
+Set a config value. Valid keys are token, api_base_url, active_account.
 
 ```
 anexia config set <key> <value> [flags]
@@ -1976,6 +2055,24 @@ anexia login [flags]
 
 ```
   -h, --help[=true|false]   help for login
+```
+
+### SEE ALSO
+
+* [anexia](#anexia)	 - Command-line interface for the Anexia Engine API
+
+## anexia logout
+
+Remove the saved API token without revoking it at the Engine
+
+```
+anexia logout [flags]
+```
+
+### Options
+
+```
+  -h, --help[=true|false]   help for logout
 ```
 
 ### SEE ALSO
@@ -3988,3 +4085,21 @@ anexia vm update <name-or-id> [flags]
 ### SEE ALSO
 
 * [anexia vm](#anexia-vm)	 - Work with virtual machines
+
+## anexia whoami
+
+Show the identity of the current API token
+
+```
+anexia whoami [flags]
+```
+
+### Options
+
+```
+  -h, --help[=true|false]   help for whoami
+```
+
+### SEE ALSO
+
+* [anexia](#anexia)	 - Command-line interface for the Anexia Engine API

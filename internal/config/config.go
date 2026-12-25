@@ -4,22 +4,26 @@ package config
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 
-	"github.com/spf13/pflag"
 	goyaml "go.yaml.in/yaml/v3"
 )
 
 // Keys lists every recognized configuration key, in display order.
-var Keys = []string{"token", "api_base_url"}
+var Keys = []string{"token", "api_base_url", "active_account"}
+
+var fileKeys = append(slices.Clone(Keys), "accounts")
 
 // Config holds the persisted and resolved settings for anexia.
 type Config struct {
-	Token      string `yaml:"token,omitempty"`
-	APIBaseURL string `yaml:"api_base_url,omitempty"`
+	Token         string             `yaml:"token,omitempty"`
+	APIBaseURL    string             `yaml:"api_base_url,omitempty"`
+	Accounts      map[string]Account `yaml:"accounts,omitempty"`
+	ActiveAccount string             `yaml:"active_account,omitempty"`
 }
 
 func unknownKeyError(key string) error {
@@ -64,37 +68,38 @@ func Load(explicit string) (Config, error) {
 		return Config{}, fmt.Errorf("reading config %s: %w", path, err)
 	}
 
-	var values map[string]any
-	if err := goyaml.Unmarshal(raw, &values); err != nil {
-		return Config{}, fmt.Errorf("parsing config %s: %w", path, err)
-	}
-
-	if err := validateKeys(values, path); err != nil {
-		return Config{}, err
-	}
-
 	var document goyaml.Node
 	if err := goyaml.Unmarshal(raw, &document); err != nil {
-		return Config{}, fmt.Errorf("decoding config %s: %w", path, err)
+		return Config{}, fmt.Errorf("parsing config %s: invalid YAML", path)
 	}
-	if len(document.Content) > 0 && document.Content[0].Tag == "!!null" {
+	if len(document.Content) == 0 {
+		return Config{}, nil
+	}
+	root := document.Content[0]
+	if root.Tag == "!!null" {
 		return Config{}, fmt.Errorf("decoding config %s: config document is null", path)
 	}
-	for _, key := range Keys {
-		if value, found := mappingValue(&document, key, map[*goyaml.Node]bool{}); found && value.Tag == "!!null" {
-			return Config{}, fmt.Errorf("decoding config %s: config key %q is null; quote it to use a null-like string",
-				path, key)
-		}
+	if root.Kind != goyaml.MappingNode {
+		return Config{}, fmt.Errorf("decoding config %s: config must be a mapping", path)
 	}
-
-	// Decoded into string fields, not taken from values: there an unquoted
-	// token of nothing but digits is already a number and may not convert back
-	// to the same string.
-	var cfg Config
-	if err := goyaml.Unmarshal(raw, &cfg); err != nil {
+	if err := validateConfig(root); err != nil {
 		return Config{}, fmt.Errorf("decoding config %s: %w", path, err)
 	}
 
+	// Decode into strings so numeric-looking tokens keep their original spelling.
+	var cfg Config
+	if err := document.Decode(&cfg); err != nil {
+		return Config{}, fmt.Errorf("decoding config %s: invalid YAML values", path)
+	}
+
+	for name := range cfg.Accounts {
+		if name == DefaultAccount {
+			return Config{}, fmt.Errorf("decoding config %s: account %q must use the top-level config keys", path, name)
+		}
+		if err := ValidateAccountName(name); err != nil {
+			return Config{}, fmt.Errorf("decoding config %s: %w", path, err)
+		}
+	}
 	return cfg, nil
 }
 
@@ -124,11 +129,11 @@ func mappingValue(node *goyaml.Node, key string, seen map[*goyaml.Node]bool) (*g
 	}
 
 	for i := 0; i+1 < len(node.Content); i += 2 {
-		if node.Content[i].Value != "<<" {
+		if resolveAlias(node.Content[i]).Tag != "!!merge" {
 			continue
 		}
 
-		merged := node.Content[i+1]
+		merged := resolveAlias(node.Content[i+1])
 		if merged.Kind == goyaml.SequenceNode {
 			for _, child := range merged.Content {
 				if value, found := mappingValue(child, key, seen); found {
@@ -153,14 +158,65 @@ func resolveAlias(node *goyaml.Node) *goyaml.Node {
 	return node
 }
 
-// validateKeys rejects keys that would otherwise be silently ignored.
-func validateKeys(values map[string]any, path string) error {
+func validateConfig(root *goyaml.Node) error {
+	var values map[string]any
+	if err := root.Decode(&values); err != nil {
+		return errors.New("invalid YAML mapping")
+	}
 	for key := range values {
-		if !slices.Contains(Keys, key) {
-			return fmt.Errorf("reading config %s: %w", path, unknownKeyError(key))
+		if !slices.Contains(fileKeys, key) {
+			return unknownKeyError(key)
 		}
 	}
+	if err := validateScalars(root, "config", Keys); err != nil {
+		return err
+	}
+	accounts, found := mappingValue(root, "accounts", make(map[*goyaml.Node]bool))
+	if !found {
+		return nil
+	}
+	if accounts.Kind != goyaml.MappingNode {
+		return errors.New(`config key "accounts" must be a mapping`)
+	}
+	entries, ok := values["accounts"].(map[string]any)
+	if !ok {
+		return errors.New(`config key "accounts" must have string account names`)
+	}
+	for name, raw := range entries {
+		account, found := mappingValue(accounts, name, make(map[*goyaml.Node]bool))
+		if !found || account.Kind != goyaml.MappingNode {
+			return fmt.Errorf("account %q must be a mapping", name)
+		}
+		fields, ok := raw.(map[string]any)
+		if !ok {
+			return fmt.Errorf("account %q must have string keys", name)
+		}
+		keys := []string{"token", "api_base_url"}
+		for key := range fields {
+			if !slices.Contains(keys, key) {
+				return fmt.Errorf("field %s not found in account %q", key, name)
+			}
+		}
+		if err := validateScalars(account, fmt.Sprintf("account %q", name), keys); err != nil {
+			return err
+		}
+	}
+	return nil
+}
 
+func validateScalars(mapping *goyaml.Node, scope string, keys []string) error {
+	for _, key := range keys {
+		value, found := mappingValue(mapping, key, make(map[*goyaml.Node]bool))
+		if !found {
+			continue
+		}
+		if value.Tag == "!!null" {
+			return fmt.Errorf("%s key %q is null; quote it to use a null-like string", scope, key)
+		}
+		if value.Kind != goyaml.ScalarNode {
+			return fmt.Errorf("%s key %q must be a scalar", scope, key)
+		}
+	}
 	return nil
 }
 
@@ -215,11 +271,24 @@ func Save(explicit string, cfg Config) error {
 
 // Set assigns value to the named configuration key.
 func (c *Config) Set(key, value string) error {
+	return c.SetForAccount(key, value, nil)
+}
+
+func (c *Config) SetForAccount(key, value string, selected *string) error {
 	switch key {
-	case "token":
-		c.Token = value
-	case "api_base_url":
-		c.APIBaseURL = value
+	case "active_account":
+		return c.UseAccount(value)
+	case "token", "api_base_url":
+		name, a, err := c.StoredAccount(selected)
+		if err != nil {
+			return err
+		}
+		if key == "token" {
+			a.Token = value
+		} else {
+			a.APIBaseURL = value
+		}
+		c.PutAccount(name, a)
 	default:
 		return unknownKeyError(key)
 	}
@@ -229,11 +298,22 @@ func (c *Config) Set(key, value string) error {
 
 // Get returns the value of the named key. The token is always masked.
 func (c Config) Get(key string) (string, error) {
+	return c.GetForAccount(key, nil)
+}
+
+func (c Config) GetForAccount(key string, selected *string) (string, error) {
 	switch key {
-	case "token":
-		return Mask(c.Token), nil
-	case "api_base_url":
-		return c.APIBaseURL, nil
+	case "active_account":
+		return c.ActiveName(), nil
+	case "token", "api_base_url":
+		_, a, err := c.StoredAccount(selected)
+		if err != nil {
+			return "", err
+		}
+		if key == "token" {
+			return Mask(a.Token), nil
+		}
+		return a.APIBaseURL, nil
 	default:
 		return "", unknownKeyError(key)
 	}
@@ -242,6 +322,11 @@ func (c Config) Get(key string) (string, error) {
 // Redacted returns a copy of c with the token masked.
 func (c Config) Redacted() Config {
 	c.Token = Mask(c.Token)
+	c.Accounts = maps.Clone(c.Accounts)
+	for name, a := range c.Accounts {
+		a.Token = Mask(a.Token)
+		c.Accounts[name] = a
+	}
 
 	return c
 }
@@ -263,47 +348,4 @@ func Mask(s string) string {
 	default:
 		return strings.Repeat("*", len(r)-visible) + string(r[len(r)-visible:])
 	}
-}
-
-// Resolve layers the config file, then the environment, then any flags the
-// user explicitly changed, and returns the effective configuration. A nil
-// flags argument means no flag layer; a nil environ defaults to os.Environ.
-func Resolve(explicit string, flags *pflag.FlagSet, environ func() []string) (Config, error) {
-	cfg, err := Load(explicit)
-	if err != nil {
-		return Config{}, err
-	}
-
-	if environ == nil {
-		environ = os.Environ
-	}
-
-	for _, entry := range environ() {
-		name, value, _ := strings.Cut(entry, "=")
-		if value == "" {
-			continue
-		}
-
-		switch name {
-		case "ANEXIA_TOKEN":
-			cfg.Token = value
-		case "ANEXIA_API_BASE_URL":
-			cfg.APIBaseURL = value
-		}
-	}
-
-	if flags != nil {
-		// Visit covers only flags the user changed, so unset defaults never
-		// clobber file or environment values.
-		flags.Visit(func(f *pflag.Flag) {
-			switch f.Name {
-			case "token":
-				cfg.Token = f.Value.String()
-			case "api-base-url":
-				cfg.APIBaseURL = f.Value.String()
-			}
-		})
-	}
-
-	return cfg, nil
 }
