@@ -240,6 +240,11 @@ func NewRootCommand(d Deps) *cobra.Command {
 	flags.BoolVarP(&opts.assumeYes, "yes", "y", false, "skip confirmation prompts")
 	flags.DurationVar(&opts.timeout, "timeout", 30*time.Second, "timeout per API request (default 30s unless the command sets a longer default)")
 	flags.Lookup("timeout").DefValue = "0s"
+	values := make([]string, 0, len(output.Formats))
+	for _, format := range output.Formats {
+		values = append(values, string(format))
+	}
+	registerCompletion(root, "output", command.CompleteValues(values...))
 
 	help := newHelpCommand(root)
 	root.SetHelpCommand(help)
@@ -249,7 +254,7 @@ func NewRootCommand(d Deps) *cobra.Command {
 	addGroup(root, "storage", "Storage:", newStorageCommand(opts))
 	addGroup(root, "local", "Local setup:", newLoginCommand(opts), newConfigCommand(opts), newVersionCommand(), newCompletionCommand(root), help)
 
-	registerCompletions(root, opts)
+	registerCompletionDefaults(root)
 	markUsageErrors(root)
 
 	return root

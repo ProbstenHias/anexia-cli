@@ -83,6 +83,7 @@ func addressList(opts *globalOptions) *cobra.Command {
 	flags.StringVar(&filter.RdnsName, "rdns", "", "reverse DNS name")
 	flags.StringVar(&role, "role", "", "address role")
 	flags.IntVar(&version, "ip-version", 0, "IP version, 4 or 6")
+	registerCompletion(cmd, "ip-version", command.CompleteValues("4", "6"))
 	flags.BoolVar(&private, "private", false, "filter by private or public address")
 	return cmd
 }
@@ -432,6 +433,7 @@ func addressReserve(opts *globalOptions) *cobra.Command {
 	flags.StringVar(&prefix, "prefix", "", "prefix CIDR or identifier")
 	flags.IntVar(&count, "count", 1, "number of random addresses")
 	flags.IntVar(&version, "ip-version", 0, "IP version, 4 or 6")
+	registerCompletion(cmd, "ip-version", command.CompleteValues("4", "6"))
 	flags.DurationVar(&duration, "for", 0, "reservation duration, such as 30m")
 	flags.StringSliceVar(&ips, "ip", nil, "specific IP addresses to reserve (repeat or comma-separate)")
 	command.Required(cmd, "location", "vlan")

@@ -64,6 +64,7 @@ func newLocationCommand(opts *globalOptions) *cobra.Command {
 		}
 		return getLocation(ctx, cmd, sdk, input)
 	})
+	get.ValidArgsFunction = firstCompletion(locationCompletion(opts))
 	return resource.Noun("location", "locations", "Work with Anexia locations", list, get)
 }
 
@@ -138,4 +139,15 @@ func locationIdentities(items []core.LocationListItem) []command.Identity {
 		identities = append(identities, command.Identity{ID: l.Identifier, Name: l.Name, Code: l.Code})
 	}
 	return identities
+}
+
+func locationCompletion(opts *globalOptions) cobra.CompletionFunc {
+	return command.CompleteIdentities(func(ctx context.Context, cmd *cobra.Command, _ []string, _ string) ([]command.Identity, error) {
+		sdk, err := opts.SDK(cmd.Flags())
+		if err != nil {
+			return nil, err
+		}
+		items, err := listLocations(ctx, cmd, sdk, 0)
+		return locationIdentities(items), err
+	})
 }

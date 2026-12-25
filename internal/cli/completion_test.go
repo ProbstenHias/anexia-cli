@@ -29,7 +29,7 @@ func TestShellCompletion(t *testing.T) {
 		defer srv.Close()
 		out, stderr, err := run(t, "__complete", "location", "get", "--token", "dummy", "--api-base-url", srv.URL, "ber")
 		require.NoError(t, err)
-		require.Equal(t, "Berlin East\n:4\n", out)
+		require.Equal(t, "Berlin East\tANX04\n:4\n", out)
 		require.Empty(t, stderr)
 	})
 }

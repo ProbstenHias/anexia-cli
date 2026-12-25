@@ -20,8 +20,12 @@ func newNetworkCommands(opts *globalOptions) []*cobra.Command {
 }
 
 func newVLANCommand(opts *globalOptions) *cobra.Command {
+	get, update, remove := newVLANGet(opts), newVLANUpdate(opts), newVLANDelete(opts)
+	for _, cmd := range []*cobra.Command{get, update, remove} {
+		cmd.ValidArgsFunction = firstCompletion(vlanCompletion(opts))
+	}
 	return resource.Noun("vlan", "vlans", "Work with Anexia VLANs",
-		newVLANList(opts), newVLANGet(opts), newVLANCreate(opts), newVLANUpdate(opts), newVLANDelete(opts),
+		newVLANList(opts), get, newVLANCreate(opts), update, remove,
 	)
 }
 
@@ -221,4 +225,14 @@ func vlanIdentities(ctx context.Context, cmd *cobra.Command, vlans v1.VlansAPI) 
 		identities = append(identities, command.Identity{ID: v.Identifier, Name: v.Name})
 	}
 	return identities, err
+}
+
+func vlanCompletion(opts *globalOptions) cobra.CompletionFunc {
+	return command.CompleteIdentities(func(ctx context.Context, cmd *cobra.Command, _ []string, _ string) ([]command.Identity, error) {
+		sdk, err := opts.SDK(cmd.Flags())
+		if err != nil {
+			return nil, err
+		}
+		return vlanIdentities(ctx, cmd, sdk.V1().Vlans())
+	})
 }

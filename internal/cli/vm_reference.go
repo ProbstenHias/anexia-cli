@@ -80,6 +80,7 @@ func newVMTemplate(opts *globalOptions) *cobra.Command {
 		entry.cmd.Flags().StringVar(entry.location, "location", "", "vSphere location code, name or ID")
 		entry.cmd.Flags().StringVar(entry.templateType, "type", string(vspherev1.TypeTemplate), "templates or from_scratch")
 		command.Required(entry.cmd, "location")
+		registerCompletion(entry.cmd, "type", command.CompleteValues("templates", "from_scratch"))
 	}
 	get.Flags().StringVar(&build, "build", "", "template build (newest by default)")
 	return resource.Noun("template", "templates", "Browse VM templates", list, get)
@@ -189,6 +190,7 @@ func newVMFreeIP(opts *globalOptions) *cobra.Command {
 	})
 	list.Flags().StringVar(&location, "location", "", "vSphere location code, name or ID")
 	list.Flags().StringVar(&vlan, "vlan", "", "VLAN name or ID")
+	registerCompletion(list, "vlan", vlanCompletion(opts))
 	command.Required(list, "location", "vlan")
 	return resource.Noun("free-ip", "free-ips", "Browse available VM IP addresses", list)
 }

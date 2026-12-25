@@ -258,6 +258,7 @@ func newNetworkPrefixCreateCommand(opts *globalOptions) *cobra.Command {
 	})
 	f.register(cmd.Flags())
 	command.Required(cmd, "location", "ip-version", "size", "type")
+	registerCompletion(cmd, "ip-version", command.CompleteValues("4", "6"))
 	wait, timeout = command.WaitFlags(cmd)
 	return reportNetworkCreateWaitError(cmd, opts)
 }

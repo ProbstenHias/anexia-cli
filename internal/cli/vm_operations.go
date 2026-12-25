@@ -179,3 +179,9 @@ func vmIdentities(ctx context.Context, cmd *cobra.Command, opts *globalOptions, 
 	}
 	return matches, err
 }
+
+func vmCompletion(opts *globalOptions) cobra.CompletionFunc {
+	return command.CompleteIdentities(func(ctx context.Context, cmd *cobra.Command, _ []string, prefix string) ([]command.Identity, error) {
+		return vmIdentities(ctx, cmd, opts, prefix)
+	})
+}

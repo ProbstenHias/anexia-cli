@@ -46,6 +46,9 @@ func WalkPages[T any](ctx context.Context, notices io.Writer, limit, size int, f
 	items := []T{}
 	// Allow one extra request to confirm the end after exactly 1000 pages.
 	for page := 1; page <= maxPages+1; page++ {
+		if completing && page > maxPages {
+			return items, nil
+		}
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
@@ -74,9 +77,6 @@ func WalkPages[T any](ctx context.Context, notices io.Writer, limit, size int, f
 			return append(items, batch[:limit-len(items)]...), nil
 		}
 		items = append(items, batch...)
-	}
-	if completing {
-		return nil, nil
 	}
 	return nil, ErrPageBackstop
 }

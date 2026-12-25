@@ -89,6 +89,7 @@ func newVMCreate(opts *globalOptions) *cobra.Command {
 	flags.Float64Var(&input.memory, "memory", 0, "memory in GiB")
 	flags.IntVar(&input.disk, "disk", 0, "primary disk size in whole GiB")
 	flags.StringVar(&input.vlan, "vlan", "", "VLAN name or ID")
+	registerCompletion(cmd, "vlan", vlanCompletion(opts))
 	flags.StringArrayVar(&input.usersIPs, "ip", nil, "IP address or ID (repeatable)")
 	flags.StringVar(&input.cpuType, "cpu-type", "", "CPU type (Engine default if omitted)")
 	flags.StringVar(&input.diskType, "disk-type", "", "disk type (location default if omitted)")

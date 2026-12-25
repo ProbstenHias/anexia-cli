@@ -125,11 +125,14 @@ func newDNSZoneCommand(opts *globalOptions) *cobra.Command {
 		return a.Destroy(ctx, &clouddnsv1.Zone{Name: name})
 	})
 
-	cmd.AddCommand(
-		list, command.Get(opts, "zone", details, get), create, update, remove,
-		newDNSZoneImportCommand(opts),
-		newDNSZoneApplyCommand(opts),
-	)
+	read, apply := command.Get(opts, "zone", details, get), newDNSZoneApplyCommand(opts)
+	for _, entry := range []*cobra.Command{read, update, remove, apply} {
+		entry.ValidArgsFunction = firstCompletion(zonesCompletion(opts))
+	}
+	for _, entry := range []*cobra.Command{create, update} {
+		registerCompletion(entry, "dnssec-mode", command.CompleteValues("managed", "unvalidated"))
+	}
+	cmd.AddCommand(list, read, create, update, remove, newDNSZoneImportCommand(opts), apply)
 
 	return cmd
 }
@@ -266,4 +269,19 @@ func zoneUpdateFlags(flags *pflag.FlagSet) func(*clouddnsv1.Zone) error {
 
 func listDNSZones(ctx context.Context, cmd *cobra.Command, a api.API, limit int) ([]clouddnsv1.Zone, error) {
 	return command.Walk(ctx, cmd.ErrOrStderr(), limit, command.LegacyPage[clouddnsv1.Zone](a, &clouddnsv1.Zone{}))
+}
+
+func zonesCompletion(opts *globalOptions) cobra.CompletionFunc {
+	return command.CompleteIdentities(func(ctx context.Context, cmd *cobra.Command, _ []string, _ string) ([]command.Identity, error) {
+		a, err := opts.API(cmd.Flags())
+		if err != nil {
+			return nil, err
+		}
+		items, err := listDNSZones(ctx, cmd, a, 0)
+		matches := make([]command.Identity, 0, len(items))
+		for _, item := range items {
+			matches = append(matches, command.Identity{ID: item.Name, Name: item.Name})
+		}
+		return matches, err
+	})
 }

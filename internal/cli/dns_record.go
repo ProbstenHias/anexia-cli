@@ -22,7 +22,18 @@ import (
 func newDNSRecordCommand(opts *globalOptions) *cobra.Command {
 	cmd := resource.Group("record", "Work with CloudDNS records")
 	cmd.Aliases = []string{"records"}
-	cmd.AddCommand(newDNSRecordListCommand(opts), newDNSRecordGetCommand(opts), newDNSRecordCreateCommand(opts), newDNSRecordUpdateCommand(opts), newDNSRecordDeleteCommand(opts))
+	list, get, create, update, remove := newDNSRecordListCommand(opts), newDNSRecordGetCommand(opts), newDNSRecordCreateCommand(opts), newDNSRecordUpdateCommand(opts), newDNSRecordDeleteCommand(opts)
+	zones, records := zonesCompletion(opts), recordsCompletion(opts)
+	types := command.CompleteValues("A", "AAAA", "CAA", "CNAME", "MX", "NS", "PTR", "SOA", "SRV", "TXT")
+	list.ValidArgsFunction = firstCompletion(zones)
+	create.ValidArgsFunction = positionalCompletions(zones, nil, types)
+	for _, entry := range []*cobra.Command{get, update, remove} {
+		entry.ValidArgsFunction = positionalCompletions(zones, records, types)
+	}
+	for _, entry := range []*cobra.Command{list, update} {
+		registerCompletion(entry, "type", types)
+	}
+	cmd.AddCommand(list, get, create, update, remove)
 	return cmd
 }
 
@@ -468,4 +479,19 @@ func recordTable(r *clouddnsv1.Record) (headers, row []string) {
 	}
 
 	return headers, row
+}
+
+func recordsCompletion(opts *globalOptions) cobra.CompletionFunc {
+	return command.CompleteIdentities(func(ctx context.Context, cmd *cobra.Command, args []string, _ string) ([]command.Identity, error) {
+		a, err := opts.API(cmd.Flags())
+		if err != nil {
+			return nil, err
+		}
+		items, err := listRecords(ctx, a, &clouddnsv1.Record{ZoneName: args[0]})
+		matches := make([]command.Identity, 0, len(items))
+		for _, item := range items {
+			matches = append(matches, command.Identity{ID: item.Identifier, Name: recordName(item.Name), CompleteID: true})
+		}
+		return matches, err
+	})
 }

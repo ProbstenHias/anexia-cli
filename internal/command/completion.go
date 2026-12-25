@@ -12,11 +12,11 @@ import (
 type completionLookup struct{}
 
 // CompleteIdentities completes names, codes and IDs from a context-aware listing.
-func CompleteIdentities(list func(context.Context, *cobra.Command, []string) ([]Identity, error)) cobra.CompletionFunc {
+func CompleteIdentities(list func(context.Context, *cobra.Command, []string, string) ([]Identity, error)) cobra.CompletionFunc {
 	return func(cmd *cobra.Command, args []string, prefix string) ([]string, cobra.ShellCompDirective) {
 		ctx, cancel := context.WithTimeout(context.WithValue(cmd.Context(), completionLookup{}, true), 2*time.Second)
 		defer cancel()
-		items, err := list(ctx, cmd, args)
+		items, err := list(ctx, cmd, args, prefix)
 		if err != nil || ctx.Err() != nil {
 			return nil, cobra.ShellCompDirectiveNoFileComp
 		}
@@ -40,28 +40,42 @@ func identitySuggestions(items []Identity, prefix string) []string {
 	seen := make(map[string]bool)
 	prefix = strings.ToLower(prefix)
 	for _, item := range items {
-		for _, value := range []string{item.Name, item.Code, item.ID} {
+		preferred := item.Name
+		if item.Code != "" {
+			preferred = item.Code
+		}
+		if preferred == "" {
+			preferred = item.ID
+		}
+		for _, value := range []string{preferred, item.Name, item.ID} {
 			if value == "" || !strings.HasPrefix(strings.ToLower(value), prefix) {
 				continue
 			}
-			candidate := value
+			candidate, description := value, item.ID
+			if item.Code != "" {
+				description = item.Code
+			}
 			if item.CompleteID || !safeCompletion(value) || ambiguous[strings.ToLower(value)] {
 				candidate = item.ID
 			}
+			if candidate == item.ID || candidate == item.Code {
+				description = item.Name
+			}
 			if !safeCompletion(candidate) || seen[candidate] {
-				continue
+				break
 			}
 			seen[candidate] = true
-			if candidate == item.ID && item.Name != item.ID {
-				desc := strings.Map(func(r rune) rune {
-					if unicode.IsControl(r) {
-						return ' '
-					}
-					return r
-				}, item.Name)
-				candidate = cobra.CompletionWithDesc(candidate, desc)
+			if candidate == description {
+				description = ""
 			}
-			results = append(results, candidate)
+			description = strings.Map(func(r rune) rune {
+				if unicode.IsControl(r) {
+					return ' '
+				}
+				return r
+			}, description)
+			results = append(results, cobra.CompletionWithDesc(candidate, description))
+			break
 		}
 	}
 	return results
