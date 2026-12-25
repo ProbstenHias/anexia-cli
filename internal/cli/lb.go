@@ -137,8 +137,11 @@ func lbCRUD[T any, P lbObject[T]](opts *globalOptions, spec lbSpec[T], flags fun
 		if err := a.Update(ctx, P(&item)); err != nil {
 			return item, err
 		}
-		err = lbWait(opts, cmd, a, spec, P(&item), false)
-		return item, err
+		updated := spec.identity(&item)
+		if err := lbWait(opts, cmd, a, spec, P(&item), false); err != nil {
+			return item, fmt.Errorf("updated %s %s, but could not finish waiting: %w", spec.noun, updated, err)
+		}
+		return item, nil
 	})
 	createPayload, updatePayload = flags(create, true), flags(update, false)
 	identify := func(ctx context.Context, cmd *cobra.Command, input string) (command.Identity, error) {
