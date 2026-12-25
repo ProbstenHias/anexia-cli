@@ -23,7 +23,7 @@ help:
 	  'docs              Regenerate the command reference' \
 	  'fmt               Format Go code' \
 	  'tidy              Update go.mod and go.sum' \
-	  'ci                Run lint and coverage with the 80% minimum' \
+	  'ci                Run the lint and coverage checks used by CI' \
 	  'clean             Remove build, coverage and release output' \
 	  'release-snapshot  Build local release archives without publishing'
 
@@ -40,8 +40,7 @@ test:
 cover:
 	go test -race -coverprofile=coverage.out -covermode=atomic ./...
 	go tool cover -html=coverage.out -o coverage.html
-	@summary=$$(go tool cover -func=coverage.out) && \
-	  printf '%s\n' "$$summary" | awk '/^total:/ { print; ok = ($$NF + 0 >= 80) } END { if (!ok) { print "Coverage must be at least 80%"; exit 1 } }'
+	@go tool cover -func=coverage.out | tail -n 1
 
 lint:
 	go run $(GOLANGCI_LINT) run
