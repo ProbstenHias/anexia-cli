@@ -208,17 +208,22 @@ func TestKeychainRotationKeepsPreviousTokenOnSaveFailure(t *testing.T) {
 	require.Contains(t, string(raw), "token_keychain:")
 }
 
-func TestKeychainSetTimeoutDoesNotFallBack(t *testing.T) {
-	path := isolate(t)
-	require.NoError(t, os.WriteFile(path, []byte("token: original\n"), 0o600))
-	srv, _ := server(t, http.StatusOK, `{"data":{"data":[]}}`)
-	k := &fakeKeychain{entries: map[string]string{}, writeErr: cli.ErrKeychainTimeout}
-	_, _, err := runKeychain(t, k, "login", "--token", "test-keychain-secret", "--api-base-url", srv.URL)
-	require.Error(t, err)
-	require.Equal(t, 1, k.deletes)
-	raw, err := os.ReadFile(path)
-	require.NoError(t, err)
-	require.Equal(t, "token: original\n", string(raw))
+func TestKeychainSetCancellationDoesNotFallBack(t *testing.T) {
+	for _, cause := range []error{cli.ErrKeychainTimeout, cli.ErrKeychainInterrupted} {
+		t.Run(cause.Error(), func(t *testing.T) {
+			path := isolate(t)
+			require.NoError(t, os.WriteFile(path, []byte("token: original\n"), 0o600))
+			srv, _ := server(t, http.StatusOK, `{"data":{"data":[]}}`)
+			k := &fakeKeychain{entries: map[string]string{}, writeErr: cause}
+			_, _, err := runKeychain(t, k, "login", "--token", "test-keychain-secret", "--api-base-url", srv.URL)
+			require.ErrorIs(t, err, cause)
+			require.NotEqual(t, errmap.ExitOK, errmap.ExitCode(err))
+			require.Equal(t, 1, k.deletes)
+			raw, err := os.ReadFile(path)
+			require.NoError(t, err)
+			require.Equal(t, "token: original\n", string(raw))
+		})
+	}
 }
 
 func TestKeychainCopiedConfigAndReplacementWarning(t *testing.T) {
@@ -343,4 +348,17 @@ func TestKeychainCompletionNeverReadsStoredSecret(t *testing.T) {
 	require.Empty(t, notes)
 	require.Zero(t, k.reads+k.writes+k.deletes)
 	require.Zero(t, requests.Load())
+}
+
+func TestKeychainDeleteTimeoutKeepsMarker(t *testing.T) {
+	path := isolate(t)
+	cfg := config.Config{TokenKeychain: "marker"}
+	require.NoError(t, config.Save(path, cfg))
+	k := &fakeKeychain{deleteErr: cli.ErrKeychainTimeout}
+	_, _, err := runKeychain(t, k, "logout")
+	require.ErrorContains(t, err, "could not confirm")
+	require.ErrorContains(t, err, "again")
+	stored, err := config.Load(path)
+	require.NoError(t, err)
+	require.Equal(t, cfg, stored)
 }

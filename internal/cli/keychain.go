@@ -11,6 +11,7 @@ import (
 )
 
 var (
+	ErrKeychainInterrupted = errors.New("system keychain operation interrupted")
 	ErrKeychainTimeout     = errors.New("timed out waiting for the system keychain")
 	ErrKeychainUnavailable = errors.New("system keychain is unavailable")
 	ErrKeychainMissing     = errors.New("keychain entry not found")
@@ -34,8 +35,10 @@ func (g *globalOptions) readKeychain(account, marker string) (string, error) {
 			g.keychainTokens[key] = token
 			return token, nil
 		}
-		if errors.Is(err, ErrKeychainTimeout) {
-			return "", fmt.Errorf("%w: %w", errmap.ErrAuth, ErrKeychainTimeout)
+		for _, cause := range []error{ErrKeychainTimeout, ErrKeychainInterrupted} {
+			if errors.Is(err, cause) {
+				return "", fmt.Errorf("%w: %w", errmap.ErrAuth, cause)
+			}
 		}
 	}
 	return "", fmt.Errorf("%w: cannot read the keychain token for account %q; unlock the keychain or run 'anexia login --account %s' again if the entry is missing", errmap.ErrAuth, account, account)
@@ -49,6 +52,11 @@ func (g *globalOptions) deleteKeychain(account, marker string) error {
 		err := g.keychain.Delete(keychainKey(account, marker))
 		if err == nil || errors.Is(err, ErrKeychainMissing) {
 			return nil
+		}
+		for _, cause := range []error{ErrKeychainTimeout, ErrKeychainInterrupted} {
+			if errors.Is(err, cause) {
+				return fmt.Errorf("could not confirm deletion of the keychain token for account %q; run the command again: %w", account, cause)
+			}
 		}
 	}
 	return fmt.Errorf("could not delete the token for account %q; token is still in the keychain", account)
@@ -77,6 +85,8 @@ func (g *globalOptions) saveLogin(path, name string, cfg config.Config, a config
 			case errors.Is(err, ErrKeychainUnavailable):
 			case errors.Is(err, ErrKeychainTimeout):
 				return "", ErrKeychainTimeout
+			case errors.Is(err, ErrKeychainInterrupted):
+				return "", ErrKeychainInterrupted
 			default:
 				return "", errors.New("could not save the token in the system keychain; previous config was not changed")
 			}

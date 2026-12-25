@@ -7,6 +7,7 @@ import (
 	"net"
 	"os"
 	"os/exec"
+	"os/signal"
 	"runtime"
 	"strings"
 	"syscall"
@@ -60,6 +61,9 @@ func (k systemKeychain) call(operation, key, token string, timeout, notice time.
 }
 
 func runKeychainProcess(cmd *exec.Cmd, notices io.Writer, timeout, notice time.Duration) (string, error) {
+	interrupt := make(chan os.Signal, 1)
+	signal.Notify(interrupt, os.Interrupt, syscall.SIGTERM)
+	defer signal.Stop(interrupt)
 	prepareKeychainProcess(cmd)
 	cmd.WaitDelay = time.Second
 	var output strings.Builder
@@ -82,11 +86,21 @@ func runKeychainProcess(cmd *exec.Cmd, notices io.Writer, timeout, notice time.D
 		case <-waiting:
 			_, _ = fmt.Fprintln(notices, "waiting for the system keychain")
 			waiting = nil
+		case <-interrupt:
+			stopKeychainProcess(cmd.Process)
+			<-done //nolint:errcheck // The interrupt takes precedence over the killed process exit status.
+			return "", cli.ErrKeychainInterrupted
 		case <-deadline.C:
 			stopKeychainProcess(cmd.Process)
 			<-done //nolint:errcheck // Timeout takes precedence over the killed process exit status.
 			return "", cli.ErrKeychainTimeout
 		case err := <-done:
+			select {
+			case <-interrupt:
+				stopKeychainProcess(cmd.Process)
+				return "", cli.ErrKeychainInterrupted
+			default:
+			}
 			if err == nil {
 				return output.String(), nil
 			}

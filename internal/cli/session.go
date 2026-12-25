@@ -65,7 +65,6 @@ func newLogoutCommand(opts *globalOptions) *cobra.Command {
 				if err := config.Save(opts.configPath, cfg); err != nil {
 					return err
 				}
-
 			}
 			if os.Getenv("ANEXIA_TOKEN") != "" {
 				message += "; ANEXIA_TOKEN is still set"
