@@ -14,12 +14,13 @@ import (
 )
 
 // Keys lists every recognized configuration key, in display order.
-var Keys = []string{"token", "api_base_url", "active_account"}
+var Keys = []string{"token", "api_base_url", "location", "active_account"}
 
 var fileKeys = append(slices.Clone(Keys), "accounts")
 
 // Config holds the persisted and resolved settings for anexia.
 type Config struct {
+	Location      string             `yaml:"location,omitempty"`
 	Token         string             `yaml:"token,omitempty"`
 	APIBaseURL    string             `yaml:"api_base_url,omitempty"`
 	Accounts      map[string]Account `yaml:"accounts,omitempty"`
@@ -191,7 +192,7 @@ func validateConfig(root *goyaml.Node) error {
 		if !ok {
 			return fmt.Errorf("account %q must have string keys", name)
 		}
-		keys := []string{"token", "api_base_url"}
+		keys := []string{"token", "api_base_url", "location"}
 		for key := range fields {
 			if !slices.Contains(keys, key) {
 				return fmt.Errorf("field %s not found in account %q", key, name)
@@ -278,15 +279,18 @@ func (c *Config) SetForAccount(key, value string, selected *string) error {
 	switch key {
 	case "active_account":
 		return c.UseAccount(value)
-	case "token", "api_base_url":
+	case "token", "api_base_url", "location":
 		name, a, err := c.StoredAccount(selected)
 		if err != nil {
 			return err
 		}
-		if key == "token" {
+		switch key {
+		case "token":
 			a.Token = value
-		} else {
+		case "api_base_url":
 			a.APIBaseURL = value
+		case "location":
+			a.Location = value
 		}
 		c.PutAccount(name, a)
 	default:
@@ -305,13 +309,16 @@ func (c Config) GetForAccount(key string, selected *string) (string, error) {
 	switch key {
 	case "active_account":
 		return c.ActiveName(), nil
-	case "token", "api_base_url":
+	case "token", "api_base_url", "location":
 		_, a, err := c.StoredAccount(selected)
 		if err != nil {
 			return "", err
 		}
 		if key == "token" {
 			return Mask(a.Token), nil
+		}
+		if key == "location" {
+			return a.Location, nil
 		}
 		return a.APIBaseURL, nil
 	default:

@@ -139,6 +139,9 @@ func newConfigViewCommand(opts *globalOptions) *cobra.Command {
 
 			if w.Format().Structured() {
 				values := map[string]any{"token": redacted.Token, "api_base_url": redacted.APIBaseURL}
+				if redacted.Location != "" {
+					values["location"] = redacted.Location
+				}
 				if len(redacted.Accounts) > 0 {
 					values["accounts"] = redacted.Accounts
 				}
@@ -149,12 +152,18 @@ func newConfigViewCommand(opts *globalOptions) *cobra.Command {
 			}
 
 			rows := [][]string{{"token", redacted.Token}, {"api_base_url", redacted.APIBaseURL}}
+			if redacted.Location != "" {
+				rows = append(rows, []string{"location", redacted.Location})
+			}
 			if redacted.ActiveAccount != "" || len(redacted.Accounts) > 0 {
 				rows = append(rows, []string{"active_account", redacted.ActiveName()})
 			}
 			for _, name := range redacted.AccountNames() {
 				if a, ok := redacted.Accounts[name]; ok {
 					rows = append(rows, []string{"accounts." + name + ".token", a.Token}, []string{"accounts." + name + ".api_base_url", a.APIBaseURL})
+					if a.Location != "" {
+						rows = append(rows, []string{"accounts." + name + ".location", a.Location})
+					}
 				}
 			}
 			return w.Table(columns, rows)

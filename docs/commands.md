@@ -260,7 +260,7 @@ anexia address reserve [flags]
   -h, --help[=true|false]   help for reserve
       --ip strings          specific IP addresses to reserve (repeat or comma-separate)
       --ip-version int      IP version, 4 or 6
-      --location string     location code, name or identifier (required)
+      --location string     location code, name or identifier (required unless ANEXIA_LOCATION or config set location supplies it)
       --prefix string       prefix CIDR or identifier
       --vlan string         VLAN name or identifier (required)
 ```
@@ -970,7 +970,7 @@ Print a config value, with the token masked
 
 ### Synopsis
 
-Print a config value. Valid keys are token, api_base_url, active_account. The token is masked.
+Print a config value. Valid keys are token, api_base_url, location, active_account. The token is masked.
 
 ```
 anexia config get <key> [flags]
@@ -1010,7 +1010,7 @@ Set a config value
 
 ### Synopsis
 
-Set a config value. Valid keys are token, api_base_url, active_account.
+Set a config value. Valid keys are token, api_base_url, location, active_account.
 
 ```
 anexia config set <key> <value> [flags]
@@ -1733,7 +1733,7 @@ anexia k8s cluster create [flags]
       --external-ipv6-prefix string        existing prefix identifier; turns off automatic management of this prefix
   -h, --help[=true|false]                  help for create
       --internal-ipv4-prefix string        existing prefix identifier; turns off automatic management of this prefix
-      --location string                    location identifier where the cluster is created
+      --location string                    location name, code or identifier where the cluster is created (required unless ANEXIA_LOCATION or config set location supplies it)
       --name string                        cluster name
       --needs-service-vms[=true|false]     create Service VMs
       --version string                     Kubernetes version, empty uses the Engine default
@@ -2283,7 +2283,7 @@ anexia prefix create [flags]
       --description string               customer description
   -h, --help[=true|false]                help for create
       --ip-version int                   IP version of the prefix, 4 or 6 (required)
-      --location string                  location name, code or identifier (required)
+      --location string                  location name, code or identifier (required unless ANEXIA_LOCATION or config set location supplies it)
       --new-vlan[=true|false]            create a new VLAN for the prefix instead of naming one with --vlan
       --organization string              organization identifier the prefix belongs to
       --router-redundancy[=true|false]   enable router redundancy
@@ -3609,7 +3609,7 @@ anexia vlan create [flags]
 ```
       --description string             customer description
   -h, --help[=true|false]              help for create
-      --location string                location name, code or identifier (required)
+      --location string                location name, code or identifier (required unless ANEXIA_LOCATION or config set location supplies it)
       --vm-provisioning[=true|false]   allow VM provisioning
 ```
 
@@ -3781,7 +3781,7 @@ anexia vm create [flags]
       --dns stringArray         DNS server address (repeatable, up to four)
   -h, --help[=true|false]       help for create
       --ip stringArray          IP address or ID (repeatable)
-      --location string         vSphere location code, name or ID (required)
+      --location string         vSphere location code, name or ID (required unless ANEXIA_LOCATION or config set location supplies it)
       --memory float            memory in GiB (required)
       --name string             VM hostname (required)
       --nic-type string         NIC type (default "virtio")
