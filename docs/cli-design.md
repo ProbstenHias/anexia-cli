@@ -100,7 +100,8 @@ selects the saved account and defaults to `default` when omitted. Names start
 with a letter or digit and can also contain underscores and hyphens.
 
 `config get` and `config set` address the saved active account for `token` and
-`api_base_url`, independently of credential overrides. They also support
+`api_base_url` unless `--account` selects a different saved account.
+`ANEXIA_ACCOUNT` and other credential overrides do not affect these commands. They also support
 `active_account`. `config view` shows the whole file with all tokens masked;
 `config path` is unchanged. Removing `default` clears its settings but leaves
 the reserved default account available for future login.

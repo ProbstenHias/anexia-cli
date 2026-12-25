@@ -2,10 +2,8 @@
 package config
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
-	"io"
 	"maps"
 	"os"
 	"path/filepath"
@@ -70,37 +68,28 @@ func Load(explicit string) (Config, error) {
 		return Config{}, fmt.Errorf("reading config %s: %w", path, err)
 	}
 
-	var values map[string]any
-	if err := goyaml.Unmarshal(raw, &values); err != nil {
-		return Config{}, fmt.Errorf("parsing config %s: %w", path, err)
-	}
-
-	if err := validateKeys(values, path); err != nil {
-		return Config{}, err
-	}
-
 	var document goyaml.Node
 	if err := goyaml.Unmarshal(raw, &document); err != nil {
-		return Config{}, fmt.Errorf("decoding config %s: %w", path, err)
+		return Config{}, fmt.Errorf("parsing config %s: invalid YAML", path)
 	}
-	if len(document.Content) > 0 && document.Content[0].Tag == "!!null" {
+	if len(document.Content) == 0 {
+		return Config{}, nil
+	}
+	root := document.Content[0]
+	if root.Tag == "!!null" {
 		return Config{}, fmt.Errorf("decoding config %s: config document is null", path)
 	}
-	for _, key := range fileKeys {
-		if value, found := mappingValue(&document, key, map[*goyaml.Node]bool{}); found && value.Tag == "!!null" {
-			return Config{}, fmt.Errorf("decoding config %s: config key %q is null; quote it to use a null-like string",
-				path, key)
-		}
+	if root.Kind != goyaml.MappingNode {
+		return Config{}, fmt.Errorf("decoding config %s: config must be a mapping", path)
+	}
+	if err := validateConfig(root); err != nil {
+		return Config{}, fmt.Errorf("decoding config %s: %w", path, err)
 	}
 
-	// Decoded into string fields, not taken from values: there an unquoted
-	// token of nothing but digits is already a number and may not convert back
-	// to the same string.
+	// Decode into strings so numeric-looking tokens keep their original spelling.
 	var cfg Config
-	decoder := goyaml.NewDecoder(bytes.NewReader(raw))
-	decoder.KnownFields(true)
-	if err := decoder.Decode(&cfg); err != nil && !errors.Is(err, io.EOF) {
-		return Config{}, fmt.Errorf("decoding config %s: %w", path, err)
+	if err := document.Decode(&cfg); err != nil {
+		return Config{}, fmt.Errorf("decoding config %s: invalid YAML values", path)
 	}
 
 	for name := range cfg.Accounts {
@@ -110,9 +99,6 @@ func Load(explicit string) (Config, error) {
 		if err := ValidateAccountName(name); err != nil {
 			return Config{}, err
 		}
-	}
-	if _, err := cfg.Account(cfg.ActiveName()); err != nil {
-		return Config{}, err
 	}
 	return cfg, nil
 }
@@ -143,11 +129,11 @@ func mappingValue(node *goyaml.Node, key string, seen map[*goyaml.Node]bool) (*g
 	}
 
 	for i := 0; i+1 < len(node.Content); i += 2 {
-		if node.Content[i].Value != "<<" {
+		if resolveAlias(node.Content[i]).Tag != "!!merge" {
 			continue
 		}
 
-		merged := node.Content[i+1]
+		merged := resolveAlias(node.Content[i+1])
 		if merged.Kind == goyaml.SequenceNode {
 			for _, child := range merged.Content {
 				if value, found := mappingValue(child, key, seen); found {
@@ -172,14 +158,65 @@ func resolveAlias(node *goyaml.Node) *goyaml.Node {
 	return node
 }
 
-// validateKeys rejects keys that would otherwise be silently ignored.
-func validateKeys(values map[string]any, path string) error {
+func validateConfig(root *goyaml.Node) error {
+	var values map[string]any
+	if err := root.Decode(&values); err != nil {
+		return errors.New("invalid YAML mapping")
+	}
 	for key := range values {
 		if !slices.Contains(fileKeys, key) {
-			return fmt.Errorf("reading config %s: %w", path, unknownKeyError(key))
+			return unknownKeyError(key)
 		}
 	}
+	if err := validateScalars(root, "config", Keys); err != nil {
+		return err
+	}
+	accounts, found := mappingValue(root, "accounts", make(map[*goyaml.Node]bool))
+	if !found {
+		return nil
+	}
+	if accounts.Kind != goyaml.MappingNode {
+		return errors.New(`config key "accounts" must be a mapping`)
+	}
+	entries, ok := values["accounts"].(map[string]any)
+	if !ok {
+		return errors.New(`config key "accounts" must have string account names`)
+	}
+	for name, raw := range entries {
+		account, found := mappingValue(accounts, name, make(map[*goyaml.Node]bool))
+		if !found || account.Kind != goyaml.MappingNode {
+			return fmt.Errorf("account %q must be a mapping", name)
+		}
+		fields, ok := raw.(map[string]any)
+		if !ok {
+			return fmt.Errorf("account %q must have string keys", name)
+		}
+		keys := []string{"token", "api_base_url"}
+		for key := range fields {
+			if !slices.Contains(keys, key) {
+				return fmt.Errorf("field %s not found in account %q", key, name)
+			}
+		}
+		if err := validateScalars(account, fmt.Sprintf("account %q", name), keys); err != nil {
+			return err
+		}
+	}
+	return nil
+}
 
+func validateScalars(mapping *goyaml.Node, scope string, keys []string) error {
+	for _, key := range keys {
+		value, found := mappingValue(mapping, key, make(map[*goyaml.Node]bool))
+		if !found {
+			continue
+		}
+		if value.Tag == "!!null" {
+			return fmt.Errorf("%s key %q is null; quote it to use a null-like string", scope, key)
+		}
+		if value.Kind != goyaml.ScalarNode {
+			return fmt.Errorf("%s key %q must be a scalar", scope, key)
+		}
+	}
 	return nil
 }
 
@@ -234,12 +271,15 @@ func Save(explicit string, cfg Config) error {
 
 // Set assigns value to the named configuration key.
 func (c *Config) Set(key, value string) error {
+	return c.SetForAccount(key, value, nil)
+}
+
+func (c *Config) SetForAccount(key, value string, selected *string) error {
 	switch key {
 	case "active_account":
 		return c.UseAccount(value)
 	case "token", "api_base_url":
-		name := c.ActiveName()
-		a, err := c.Account(name)
+		name, a, err := c.StoredAccount(selected)
 		if err != nil {
 			return err
 		}
@@ -258,11 +298,15 @@ func (c *Config) Set(key, value string) error {
 
 // Get returns the value of the named key. The token is always masked.
 func (c Config) Get(key string) (string, error) {
+	return c.GetForAccount(key, nil)
+}
+
+func (c Config) GetForAccount(key string, selected *string) (string, error) {
 	switch key {
 	case "active_account":
 		return c.ActiveName(), nil
 	case "token", "api_base_url":
-		a, err := c.Account(c.ActiveName())
+		_, a, err := c.StoredAccount(selected)
 		if err != nil {
 			return "", err
 		}

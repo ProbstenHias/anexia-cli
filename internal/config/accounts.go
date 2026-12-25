@@ -1,6 +1,7 @@
 package config
 
 import (
+	"fmt"
 	"maps"
 	"os"
 	"regexp"
@@ -49,6 +50,20 @@ func (c Config) Account(name string) (Account, error) {
 		return a, nil
 	}
 	return Account{}, errmap.Usagef("unknown account %q; known accounts: %s", name, strings.Join(c.AccountNames(), ", "))
+}
+
+// StoredAccount selects an explicit saved account or validates the active one.
+func (c Config) StoredAccount(selected *string) (string, Account, error) {
+	if selected != nil {
+		a, err := c.Account(*selected)
+		return *selected, a, err
+	}
+	name := c.ActiveName()
+	a, err := c.Account(name)
+	if err != nil {
+		return "", Account{}, fmt.Errorf("active_account is not saved; run 'anexia account use <name>' to fix it: %w", err)
+	}
+	return name, a, nil
 }
 
 func (c *Config) PutAccount(name string, a Account) {
@@ -100,18 +115,19 @@ func Resolve(path string, flags *pflag.FlagSet, environ func() []string) (Config
 			env[key] = value
 		}
 	}
-	name, token := cfg.ActiveName(), ""
+	var selected *string
+	var token string
 	switch {
 	case flags != nil && flags.Changed("token"):
-		name, token = DefaultAccount, flags.Lookup("token").Value.String()
+		selected, token = new(DefaultAccount), flags.Lookup("token").Value.String()
 	case flags != nil && flags.Changed("account"):
-		name = flags.Lookup("account").Value.String()
+		selected = new(flags.Lookup("account").Value.String())
 	case env["ANEXIA_TOKEN"] != "":
-		name, token = DefaultAccount, env["ANEXIA_TOKEN"]
+		selected, token = new(DefaultAccount), env["ANEXIA_TOKEN"]
 	case env["ANEXIA_ACCOUNT"] != "":
-		name = env["ANEXIA_ACCOUNT"]
+		selected = new(env["ANEXIA_ACCOUNT"])
 	}
-	a, err := cfg.Account(name)
+	_, a, err := cfg.StoredAccount(selected)
 	if err != nil {
 		return Config{}, err
 	}
@@ -135,10 +151,10 @@ func OverrideBaseURL(saved, env string, flags *pflag.FlagSet) string {
 // LoginAccount selects the target for verified credentials without borrowing
 // an endpoint from another saved account.
 func (c Config) LoginAccount(flags *pflag.FlagSet) (string, Account, error) {
-	name := c.ActiveName()
-	if flags.Changed("account") {
-		name = flags.Lookup("account").Value.String()
+	if !flags.Changed("account") {
+		return c.StoredAccount(nil)
 	}
+	name := flags.Lookup("account").Value.String()
 	if err := ValidateAccountName(name); err != nil {
 		return "", Account{}, err
 	}

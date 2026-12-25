@@ -5,10 +5,12 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 
+	"github.com/ProbstenHias/anexia-cli/internal/config"
 	"github.com/ProbstenHias/anexia-cli/internal/errmap"
 )
 
@@ -53,4 +55,60 @@ func TestNamedAccountLifecycle(t *testing.T) {
 	out, _, err = runWithInput(t, "yes\n", "account", "remove", "work")
 	require.NoError(t, err)
 	require.Contains(t, out, "default")
+}
+
+func TestConfigAccountSelection(t *testing.T) {
+	path := isolate(t)
+	require.NoError(t, os.WriteFile(path, []byte("token: default-secret-value\naccounts: {work: {token: work-secret-value, api_base_url: https://work.example}}\n"), 0o600))
+	t.Setenv("ANEXIA_ACCOUNT", "work")
+	out, _, err := run(t, "config", "get", "api_base_url")
+	require.NoError(t, err)
+	require.Empty(t, strings.TrimSpace(out))
+	out, _, err = run(t, "config", "get", "api_base_url", "--account", "work")
+	require.NoError(t, err)
+	require.Equal(t, "https://work.example\n", out)
+	_, _, err = run(t, "config", "set", "token", "changed-secret-value", "--account", "work")
+	require.NoError(t, err)
+	cfg, err := config.Load(path)
+	require.NoError(t, err)
+	require.Equal(t, "default-secret-value", cfg.Token)
+	require.Equal(t, "changed-secret-value", cfg.Accounts["work"].Token)
+	_, _, err = run(t, "config", "set", "token", "other", "--account", "missing")
+	require.ErrorIs(t, err, errmap.ErrUsage)
+	require.ErrorContains(t, err, "default, work")
+}
+
+func TestRecoverMissingActiveAccount(t *testing.T) {
+	path := isolate(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"data":{"data":[]}}`)
+	}))
+	defer srv.Close()
+	for _, tt := range []struct {
+		name      string
+		args      []string
+		wantError bool
+	}{
+		{"list", []string{"account", "list"}, false},
+		{"use", []string{"account", "use", "default"}, false},
+		{"config set", []string{"config", "set", "active_account", "default"}, false},
+		{"explicit login", []string{"login", "--account", "new", "--token", "fake"}, false},
+		{"explicit token", []string{"location", "list", "--token", "fake"}, false},
+		{"explicit account", []string{"location", "list", "--account", "default"}, false},
+		{"implicit login", []string{"login", "--token", "fake"}, true},
+		{"implicit location list", []string{"location", "list"}, true},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			require.NoError(t, os.WriteFile(path, []byte("active_account: missing\ntoken: fake\napi_base_url: "+srv.URL+"\n"), 0o600))
+			_, _, err := run(t, append(tt.args, "--api-base-url", srv.URL)...)
+			if tt.wantError {
+				require.ErrorIs(t, err, errmap.ErrUsage)
+				require.ErrorContains(t, err, "active_account")
+				require.ErrorContains(t, err, "account use")
+			} else {
+				require.NoError(t, err)
+			}
+		})
+	}
 }

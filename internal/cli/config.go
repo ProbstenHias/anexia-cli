@@ -65,7 +65,7 @@ func newConfigSetCommand(opts *globalOptions) *cobra.Command {
 				return err
 			}
 
-			if err := cfg.Set(args[0], args[1]); err != nil {
+			if err := cfg.SetForAccount(args[0], args[1], explicitAccount(cmd)); err != nil {
 				return errmap.Usage(err)
 			}
 
@@ -92,7 +92,7 @@ func newConfigGetCommand(opts *globalOptions) *cobra.Command {
 				return err
 			}
 
-			value, err := cfg.Get(args[0])
+			value, err := cfg.GetForAccount(args[0], explicitAccount(cmd))
 			if err != nil {
 				return errmap.Usage(err)
 			}
@@ -145,4 +145,11 @@ func newConfigViewCommand(opts *globalOptions) *cobra.Command {
 			return w.Table([]string{"key", "value"}, rows)
 		},
 	}
+}
+
+func explicitAccount(cmd *cobra.Command) *string {
+	if !cmd.Flags().Changed("account") {
+		return nil
+	}
+	return new(cmd.Flags().Lookup("account").Value.String())
 }
