@@ -46,6 +46,12 @@ func newVMUpdate(opts *globalOptions) *cobra.Command {
 	flags.StringArrayVar(&in.ips, "ip", nil, "IP address or ID for the new NIC (repeatable)")
 	flags.StringVar(&in.nic, "nic-type", defaultVMNICType, "type for the new NIC")
 	flags.BoolVar(&in.reboot, "allow-reboot", false, "allow the Engine to reboot if necessary (confirmation required)")
+	registerCompletion(cmd, "cpu-type", vmCPUCompletion(opts))
+	registerCompletion(cmd, "nic-type", vmNICCompletion(opts))
+	registerCompletion(cmd, "ip", addressCompletion(opts))
+	for _, flag := range []string{"add-disk", "change-disk", "delete-disk"} {
+		registerCompletion(cmd, flag, vmUpdateDiskCompletion(opts, flag))
+	}
 	return cmd
 }
 
@@ -234,4 +240,40 @@ func vmUpdateDiskType(ctx context.Context, c client.Client, location, kind strin
 		return "", err
 	}
 	return resolveVMDiskType(ctx, c, path, kind)
+}
+
+func vmUpdateDiskCompletion(opts *globalOptions, flag string) cobra.CompletionFunc {
+	return command.CompleteIdentities(func(ctx context.Context, cmd *cobra.Command, args []string, prefix string) ([]command.Identity, error) {
+		if len(args) == 0 {
+			return nil, nil
+		}
+		segments := strings.Split(prefix, ":")
+		if (flag == "add-disk" && len(segments) != 2) || (flag == "change-disk" && len(segments) == 2) {
+			return nil, nil
+		}
+		id, err := vmPath(ctx, cmd, opts, args[0])
+		if err != nil {
+			return nil, err
+		}
+		c, err := opts.Client(cmd.Flags())
+		if err != nil {
+			return nil, err
+		}
+		item, err := info.NewAPI(c).Get(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		if flag == "delete-disk" || (flag == "change-disk" && len(segments) == 1) {
+			ids := make([]command.Identity, 0, len(item.DiskInfo))
+			for _, disk := range item.DiskInfo {
+				ids = append(ids, command.Identity{ID: strconv.Itoa(disk.DiskID)})
+			}
+			return ids, nil
+		}
+		path, err := command.PathID("VM location", item.LocationID)
+		if err != nil {
+			return nil, err
+		}
+		return vmDiskIdentities(ctx, c, path, prefix[:strings.LastIndexByte(prefix, ':')+1])
+	})
 }

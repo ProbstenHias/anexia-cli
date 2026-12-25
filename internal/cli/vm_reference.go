@@ -84,6 +84,8 @@ func newVMTemplate(opts *globalOptions) *cobra.Command {
 		registerCompletion(entry.cmd, "type", command.CompleteValues("templates", "from_scratch"))
 	}
 	get.Flags().StringVar(&build, "build", "", "template build (newest by default)")
+	get.ValidArgsFunction = firstCompletion(vmTemplateCompletion(opts, false))
+	registerCompletion(get, "build", vmTemplateCompletion(opts, true))
 	return resource.Noun("template", "templates", "Browse VM templates", list, get)
 }
 
@@ -202,4 +204,80 @@ func limitVMReferences[T any](items []T, limit int) []T {
 		return items[:limit]
 	}
 	return items
+}
+
+func vmTemplateCompletion(opts *globalOptions, builds bool) cobra.CompletionFunc {
+	return command.CompleteIdentities(func(ctx context.Context, cmd *cobra.Command, args []string, _ string) ([]command.Identity, error) {
+		location, err := cmd.Flags().GetString("location")
+		if err != nil || location == "" {
+			return nil, err
+		}
+		kind := string(vspherev1.TypeTemplate)
+		if cmd.Flags().Lookup("type") != nil {
+			kind, err = cmd.Flags().GetString("type")
+			if err != nil {
+				return nil, err
+			}
+		}
+		selector := ""
+		if builds {
+			if len(args) > 0 {
+				selector = args[0]
+			}
+			if cmd.Flags().Lookup("template") != nil {
+				selector, err = cmd.Flags().GetString("template")
+				if err != nil {
+					return nil, err
+				}
+			}
+			if selector == "" {
+				return nil, nil
+			}
+		}
+		items, err := listVMTemplates(ctx, cmd, opts, location, kind, 0)
+		if err != nil {
+			return nil, err
+		}
+		ids := make([]command.Identity, 0, len(items))
+		for _, item := range items {
+			if builds {
+				if strings.EqualFold(selector, item.Name) || strings.EqualFold(selector, item.Identifier) {
+					ids = append(ids, command.Identity{ID: item.Build, Name: item.Build})
+				}
+			} else {
+				ids = append(ids, command.Identity{ID: item.Identifier, Name: item.Name})
+			}
+		}
+		return ids, nil
+	})
+}
+
+func vmCPUCompletion(opts *globalOptions) cobra.CompletionFunc {
+	return command.CompleteIdentities(func(ctx context.Context, cmd *cobra.Command, _ []string, _ string) ([]command.Identity, error) {
+		c, err := opts.Client(cmd.Flags())
+		if err != nil {
+			return nil, err
+		}
+		types, err := cpuperformancetypes.NewAPI(c).List(ctx)
+		ids := make([]command.Identity, 0, len(types))
+		for _, kind := range types {
+			ids = append(ids, command.Identity{ID: kind.ID})
+		}
+		return ids, err
+	})
+}
+
+func vmNICCompletion(opts *globalOptions) cobra.CompletionFunc {
+	return command.CompleteIdentities(func(ctx context.Context, cmd *cobra.Command, _ []string, _ string) ([]command.Identity, error) {
+		c, err := opts.Client(cmd.Flags())
+		if err != nil {
+			return nil, err
+		}
+		types, err := nictype.NewAPI(c).List(ctx)
+		ids := make([]command.Identity, 0, len(types))
+		for _, kind := range types {
+			ids = append(ids, command.Identity{ID: kind})
+		}
+		return ids, err
+	})
 }

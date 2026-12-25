@@ -42,3 +42,42 @@ func TestNetworkSelectorCompletions(t *testing.T) {
 	}
 	visit(root)
 }
+
+func TestVMStorageCompletions(t *testing.T) {
+	root := cli.NewRootCommand(cli.Deps{})
+	free := map[string]string{
+		"name": "new name or arbitrary search", "tag": "arbitrary tag search", "dns": "literal DNS server address",
+		"description": "user text", "full-name": "user text", "expires": "date or duration",
+		"ssh-key": "file", "password-file": "file", "script": "file",
+	}
+	noFile := reflect.ValueOf(cobra.NoFileCompletions).Pointer()
+	var visit func(*cobra.Command)
+	visit = func(cmd *cobra.Command) {
+		if strings.Contains(cmd.Use, "<name-or-id>") && (cmd.ValidArgsFunction == nil || reflect.ValueOf(cmd.ValidArgsFunction).Pointer() == noFile) {
+			t.Errorf("%s: missing selector completion", cmd.CommandPath())
+		}
+		cmd.LocalFlags().VisitAll(func(f *pflag.Flag) {
+			completion, ok := cmd.GetFlagCompletionFunc(f.Name)
+			if !ok {
+				t.Errorf("%s --%s: no registration", cmd.CommandPath(), f.Name)
+				return
+			}
+			switch f.Value.Type() {
+			case "string", "stringArray", "stringSlice":
+				if free[f.Name] == "" && reflect.ValueOf(completion).Pointer() == noFile {
+					t.Errorf("%s --%s: missing value completion", cmd.CommandPath(), f.Name)
+				}
+			}
+		})
+		for _, child := range cmd.Commands() {
+			visit(child)
+		}
+	}
+	for _, noun := range []string{"vm", "storage"} {
+		cmd, _, err := root.Find([]string{noun})
+		if err != nil {
+			t.Fatal(err)
+		}
+		visit(cmd)
+	}
+}

@@ -99,6 +99,12 @@ func newVMCreate(opts *globalOptions) *cobra.Command {
 	flags.StringVar(&input.password, "password-file", "", "password file (- for stdin)")
 	flags.StringVar(&input.script, "script", "", "first-boot script file (- for stdin)")
 	flags.StringArrayVar(&input.dns, "dns", nil, "DNS server address (repeatable, up to four)")
+	registerCompletion(cmd, "template", vmTemplateCompletion(opts, false))
+	registerCompletion(cmd, "build", vmTemplateCompletion(opts, true))
+	registerCompletion(cmd, "disk-type", vmCreateDiskCompletion(opts))
+	registerCompletion(cmd, "cpu-type", vmCPUCompletion(opts))
+	registerCompletion(cmd, "nic-type", vmNICCompletion(opts))
+	registerCompletion(cmd, "ip", addressCompletion(opts))
 	command.Required(cmd, "name", "location", "template", "cpus", "memory", "disk", "vlan")
 	wait, timeout = command.WaitFlags(cmd)
 	return cmd
@@ -440,4 +446,31 @@ func waitVMProvisioning(cmd *cobra.Command, opts *globalOptions, c client.Client
 		return true, nil
 	})
 	return id, err
+}
+
+func vmCreateDiskCompletion(opts *globalOptions) cobra.CompletionFunc {
+	return command.CompleteIdentities(func(ctx context.Context, cmd *cobra.Command, _ []string, _ string) ([]command.Identity, error) {
+		location, err := cmd.Flags().GetString("location")
+		if err != nil || location == "" {
+			return nil, err
+		}
+		path, err := vmLocationPath(ctx, cmd, opts, location)
+		if err != nil {
+			return nil, err
+		}
+		c, err := opts.Client(cmd.Flags())
+		if err != nil {
+			return nil, err
+		}
+		return vmDiskIdentities(ctx, c, path, "")
+	})
+}
+
+func vmDiskIdentities(ctx context.Context, c client.Client, location, leading string) ([]command.Identity, error) {
+	types, err := disktype.NewAPI(c).List(ctx, location, 1, 1000)
+	ids := make([]command.Identity, 0, len(types))
+	for _, kind := range types {
+		ids = append(ids, command.Identity{ID: leading + kind.ID})
+	}
+	return ids, err
 }
