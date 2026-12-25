@@ -47,6 +47,13 @@ func newKubernetesClusterCommand(opts *globalOptions) *cobra.Command {
 			{Name: "name", Value: func(cluster *kubernetesv1.Cluster) string { return cluster.Name }},
 		},
 	})
+	for _, sub := range cmd.Commands() {
+		if sub.Name() == "create" {
+			opts.resolveClusterPlacement(sub)
+			opts.requirePlacementLocation(sub)
+			break
+		}
+	}
 	cmd.AddCommand(newKubernetesClusterUpdateCommand(opts))
 	for _, child := range cmd.Commands() {
 		if child.Name() == "create" {
@@ -61,11 +68,35 @@ func newKubernetesClusterCommand(opts *globalOptions) *cobra.Command {
 	return cmd
 }
 
+func (g *globalOptions) resolveClusterPlacement(cmd *cobra.Command) {
+	run := cmd.RunE
+	cmd.RunE = func(cmd *cobra.Command, args []string) error {
+		flags := cmd.Flags()
+		if flags.Lookup("name").Value.String() == "" {
+			return run(cmd, args)
+		}
+		sdk, err := g.SDK(flags)
+		if err != nil {
+			return err
+		}
+		ctx, cancel := g.Context(cmd.Context())
+		defer cancel()
+		id, err := command.CoreLocation(ctx, cmd.ErrOrStderr(), sdk, flags.Lookup("location").Value.String())
+		if err != nil {
+			return g.Fail(err)
+		}
+		if err := flags.Set("location", id); err != nil {
+			return err
+		}
+		return run(cmd, args)
+	}
+}
+
 // clusterCreateFlags builds the cluster payload and leaves omitted boolean
 // settings unset so the Engine can apply its own defaults.
 func clusterCreateFlags(flags *pflag.FlagSet) func(*kubernetesv1.Cluster) error {
 	name := flags.String("name", "", "cluster name")
-	location := flags.String("location", "", "location identifier where the cluster is created")
+	location := flags.String("location", "", "location name, code or identifier where the cluster is created")
 	version := flags.String("version", "", "Kubernetes version, empty uses the Engine default")
 	needsServiceVMs := flags.Bool("needs-service-vms", false, "create Service VMs")
 	natGateways := flags.Bool("enable-nat-gateways", false, "enable NAT gateways")

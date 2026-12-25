@@ -121,3 +121,8 @@ the reserved default account available for future login.
 saved token for `--account`, `ANEXIA_ACCOUNT`, or the active account, in that
 order. It keeps the endpoint and account selection, and does not revoke the
 token at the Engine.
+
+`config get/set location` reads or writes the selected account's placement
+location. Pass an empty value to clear it. Placement requires a location from
+`--location`, `ANEXIA_LOCATION`, or the selected account, in that order. The
+command reports a default it uses on stderr. List flags are not defaulted.

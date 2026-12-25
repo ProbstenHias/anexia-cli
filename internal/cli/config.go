@@ -53,11 +53,16 @@ func newConfigPathCommand(opts *globalOptions) *cobra.Command {
 
 func newConfigSetCommand(opts *globalOptions) *cobra.Command {
 	return &cobra.Command{
-		Use:               "set <key> <value>",
-		Short:             "Set a config value",
-		Long:              "Set a config value. Valid keys are " + strings.Join(config.Keys, ", ") + ".",
-		Args:              cobra.ExactArgs(2),
-		ValidArgsFunction: firstCompletion(command.CompleteValues(config.Keys...)),
+		Use:   "set <key> <value>",
+		Short: "Set a config value",
+		Long:  "Set a config value. Valid keys are " + strings.Join(config.Keys, ", ") + ".",
+		Args:  cobra.ExactArgs(2),
+		ValidArgsFunction: positionalCompletions(command.CompleteValues(config.Keys...), func(cmd *cobra.Command, args []string, prefix string) ([]string, cobra.ShellCompDirective) {
+			if args[0] == "location" {
+				return locationCompletion(opts)(cmd, args, prefix)
+			}
+			return cobra.NoFileCompletions(cmd, args, prefix)
+		}),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			path, err := config.Path(opts.configPath)
 			if err != nil {
@@ -142,6 +147,9 @@ func newConfigViewCommand(opts *globalOptions) *cobra.Command {
 
 			if w.Format().Structured() {
 				values := map[string]any{"token": redacted.Token, "api_base_url": redacted.APIBaseURL}
+				if redacted.Location != "" {
+					values["location"] = redacted.Location
+				}
 				if len(redacted.Accounts) > 0 {
 					values["accounts"] = redacted.Accounts
 				}
@@ -152,12 +160,18 @@ func newConfigViewCommand(opts *globalOptions) *cobra.Command {
 			}
 
 			rows := [][]string{{"token", redacted.Token}, {"api_base_url", redacted.APIBaseURL}}
+			if redacted.Location != "" {
+				rows = append(rows, []string{"location", redacted.Location})
+			}
 			if redacted.ActiveAccount != "" || len(redacted.Accounts) > 0 {
 				rows = append(rows, []string{"active_account", redacted.ActiveName()})
 			}
 			for _, name := range redacted.AccountNames() {
 				if a, ok := redacted.Accounts[name]; ok {
 					rows = append(rows, []string{"accounts." + name + ".token", a.Token}, []string{"accounts." + name + ".api_base_url", a.APIBaseURL})
+					if a.Location != "" {
+						rows = append(rows, []string{"accounts." + name + ".location", a.Location})
+					}
 				}
 			}
 			return w.Table(columns, rows)

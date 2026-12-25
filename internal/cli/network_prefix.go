@@ -254,11 +254,12 @@ func newNetworkPrefixCreateCommand(opts *globalOptions) *cobra.Command {
 		return networkCreateResult{object: info, name: info.Name, id: info.ID, description: info.CustomerDescription}, nil
 	})
 	f.register(cmd.Flags())
-	command.Required(cmd, "location", "ip-version", "size", "type")
 	registerCompletion(cmd, "location", locationCompletion(opts))
 	registerCompletion(cmd, "vlan", vlanCompletion(opts))
 	registerCompletion(cmd, "type", command.CompleteValues("public", "private"))
 	registerCompletion(cmd, "ip-version", command.CompleteValues("4", "6"))
+	command.Required(cmd, "ip-version", "size", "type")
+	opts.requirePlacementLocation(cmd)
 	wait, timeout = command.WaitFlags(cmd)
 	return reportNetworkCreateWaitError(cmd, opts)
 }

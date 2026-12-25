@@ -51,19 +51,19 @@ func TestKubernetesClusterCreateFlags(t *testing.T) {
 		wantFields  map[string]any
 		absentField string
 	}{
-		{name: "missing name", flags: []string{"--location", "l-1"}, wantError: "--name is required"},
+		{name: "missing name", flags: []string{"--location", "0123456789abcdef0123456789abcdef"}, wantError: "--name is required"},
 		{name: "missing location", flags: []string{"--name", "demo"}, wantError: "--location is required"},
 		{
 			name: "payload",
 			flags: []string{
-				"--name", "demo", "--location", "l-1", "--version", "1.29",
+				"--name", "demo", "--location", "0123456789abcdef0123456789abcdef", "--version", "1.29",
 				"--needs-service-vms=false", "--enable-nat-gateways", "--enable-lbaas=false", "--enable-autoscaling",
 				"--internal-ipv4-prefix", "p-in", "--external-ipv4-prefix", "p-out", "--external-ipv6-prefix", "p-v6",
 				"--api-server-allowlist", "10.0.0.0/8 192.0.2.0/24",
 			},
 			wantFields: map[string]any{
 				"name":                        "demo",
-				"location":                    "l-1",
+				"location":                    "0123456789abcdef0123456789abcdef",
 				"version":                     "1.29",
 				"needs_service_vms":           false,
 				"enable_nat_gateways":         true,
@@ -80,7 +80,7 @@ func TestKubernetesClusterCreateFlags(t *testing.T) {
 		},
 		{
 			name:        "engine defaults for omitted booleans",
-			flags:       []string{"--name", "demo", "--location", "l-1"},
+			flags:       []string{"--name", "demo", "--location", "0123456789abcdef0123456789abcdef"},
 			absentField: "needs_service_vms",
 		},
 	}
@@ -109,6 +109,52 @@ func TestKubernetesClusterCreateFlags(t *testing.T) {
 				_, present := body[tt.absentField]
 				require.False(t, present, "field %s: got present, want absent", tt.absentField)
 			}
+		})
+	}
+}
+
+func TestKubernetesCreateResolvesPlacementLocation(t *testing.T) {
+	for _, tt := range []struct {
+		name  string
+		flags []string
+		want  string
+	}{
+		{"saved code", nil, "default-id"},
+		{"explicit name", []string{"--location", "Vienna"}, "vienna-id"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			isolate(t)
+			_, _, err := run(t, "config", "set", "location", "ANX01")
+			require.NoError(t, err)
+			posted := make(chan string, 1)
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				switch {
+				case r.URL.Path == "/api/core/v1/location.json":
+					if r.URL.Query().Get("page") == "1" {
+						_, _ = io.WriteString(w, `{"data":{"data":[{"identifier":"default-id","code":"ANX01"},{"identifier":"vienna-id","name":"Vienna"}]}}`)
+						return
+					}
+					_, _ = io.WriteString(w, `{"data":{"data":[]}}`)
+				case r.Method == http.MethodPost:
+					var body struct {
+						Location string `json:"location"`
+					}
+					if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+						t.Error(err)
+						return
+					}
+					posted <- body.Location
+					_, _ = io.WriteString(w, `{"identifier":"c-1"}`)
+				default:
+					http.NotFound(w, r)
+				}
+			}))
+			defer srv.Close()
+			_, _, err = run(t, append([]string{"k8s", "cluster", "create", "--name", "demo", "--token", "tok", "--api-base-url", srv.URL}, tt.flags...)...)
+			require.NoError(t, err)
+			require.Len(t, posted, 1)
+			require.Equal(t, tt.want, <-posted)
 		})
 	}
 }

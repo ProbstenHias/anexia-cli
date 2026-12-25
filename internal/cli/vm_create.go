@@ -105,7 +105,8 @@ func newVMCreate(opts *globalOptions) *cobra.Command {
 	registerCompletion(cmd, "cpu-type", vmCPUCompletion(opts))
 	registerCompletion(cmd, "nic-type", vmNICCompletion(opts))
 	registerCompletion(cmd, "ip", vmFreeIPCompletion(opts))
-	command.Required(cmd, "name", "location", "template", "cpus", "memory", "disk", "vlan")
+	command.Required(cmd, "name", "template", "cpus", "memory", "disk", "vlan")
+	opts.requirePlacementLocation(cmd)
 	wait, timeout = command.WaitFlags(cmd)
 	return cmd
 }

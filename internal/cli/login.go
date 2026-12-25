@@ -51,7 +51,8 @@ func newLoginCommand(opts *globalOptions) *cobra.Command {
 			if _, err := sdk.V1().Core().Locations().List(ctx, paging.NewParams(1, 1), core.LocationListParams{}); err != nil {
 				return opts.Fail(loginVerificationError{cause: err, token: token})
 			}
-			stored.PutAccount(name, config.Account{Token: token, APIBaseURL: endpoint})
+			account.Token, account.APIBaseURL = token, endpoint
+			stored.PutAccount(name, account)
 			if err := config.Save(path, stored); err != nil {
 				return err
 			}
