@@ -13,6 +13,7 @@ import (
 	"github.com/ProbstenHias/anexia-cli/internal/command"
 	"github.com/ProbstenHias/anexia-cli/internal/confirm"
 	"github.com/ProbstenHias/anexia-cli/internal/errmap"
+	"github.com/ProbstenHias/anexia-cli/internal/output"
 	"github.com/ProbstenHias/anexia-cli/internal/resource"
 )
 
@@ -38,6 +39,7 @@ func confirmDocument(cmd *cobra.Command, opts *globalOptions, path, question str
 // because it is neither: the zone already exists and what arrives is a
 // document, not a set of fields.
 func newDNSZoneImportCommand(opts *globalOptions) *cobra.Command {
+	columns := []string{"identifier", "serial", "state", "records"}
 	var file string
 
 	cmd := &cobra.Command{
@@ -82,7 +84,7 @@ func newDNSZoneImportCommand(opts *globalOptions) *cobra.Command {
 				return w.Object(revision)
 			}
 
-			return w.Table([]string{"identifier", "serial", "state", "records"}, [][]string{{
+			return w.Table(columns, [][]string{{
 				revision.Identifier.String(),
 				strconv.Itoa(revision.Serial),
 				revision.State,
@@ -94,12 +96,13 @@ func newDNSZoneImportCommand(opts *globalOptions) *cobra.Command {
 	cmd.Flags().StringVar(&file, "file", "", "path to a BIND zone file, or - for standard input")
 	command.Required(cmd, "file")
 
-	return cmd
+	return output.Selectable(cmd, true, columns...)
 }
 
 // newDNSZoneApplyCommand builds "dns zone apply <name>", which applies a
 // changeset of records to create and records to delete in one request.
 func newDNSZoneApplyCommand(opts *globalOptions) *cobra.Command {
+	columns := []string{"identifier", "name", "type", "rdata", "ttl"}
 	var file string
 
 	cmd := &cobra.Command{
@@ -170,7 +173,7 @@ create and a list to delete:
 			}
 
 			return resource.RenderList(cmd, w, "records", applied,
-				[]string{"identifier", "name", "type", "rdata", "ttl"},
+				columns,
 				func(r *zone.Record) []string {
 					ttl := ""
 					if r.TTL != nil {
@@ -186,5 +189,5 @@ create and a list to delete:
 	cmd.Flags().StringVar(&file, "file", "", "path to a JSON changeset, or - for standard input")
 	command.Required(cmd, "file")
 
-	return cmd
+	return output.Selectable(cmd, true, columns...)
 }

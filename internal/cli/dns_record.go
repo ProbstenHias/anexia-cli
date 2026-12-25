@@ -83,17 +83,16 @@ func newDNSRecordListCommand(opts *globalOptions) *cobra.Command {
 		if *limit > 0 && *limit < len(records) {
 			records = records[:*limit]
 		}
-		headers, _ := recordTable(&clouddnsv1.Record{})
+		headers := recordHeaders()
 		return resource.RenderList(cmd, w, "records", records, headers, func(r *clouddnsv1.Record) []string {
-			_, row := recordTable(r)
-			return row
+			return recordRow(r)
 		})
 	}
-	return cmd
+	return output.Selectable(cmd, false, recordHeaders()...)
 }
 
 func newDNSRecordGetCommand(opts *globalOptions) *cobra.Command {
-	return &cobra.Command{
+	cmd := &cobra.Command{
 		Use: "get <zone> <record-id> | <zone> <name> <type>", Short: "Get a record",
 		Args: recordSelectorArgs, ValidArgsFunction: cobra.NoFileCompletions,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -117,6 +116,7 @@ func newDNSRecordGetCommand(opts *globalOptions) *cobra.Command {
 			return renderRecord(w, r)
 		},
 	}
+	return output.Selectable(cmd, false, recordHeaders()...)
 }
 
 func recordSelectorArgs(cmd *cobra.Command, args []string) error {
@@ -228,7 +228,7 @@ func newDNSRecordCreateCommand(opts *globalOptions) *cobra.Command {
 		}
 		return renderRecord(w, &r)
 	}
-	return cmd
+	return output.Selectable(cmd, true, recordHeaders()...)
 }
 
 func newDNSRecordUpdateCommand(opts *globalOptions) *cobra.Command {
@@ -289,7 +289,7 @@ func newDNSRecordUpdateCommand(opts *globalOptions) *cobra.Command {
 		return renderRecord(w, found)
 	}
 
-	return cmd
+	return output.Selectable(cmd, true, recordHeaders()...)
 }
 
 func newDNSRecordDeleteCommand(opts *globalOptions) *cobra.Command {
@@ -453,19 +453,25 @@ func renderRecord(w *output.Writer, r *clouddnsv1.Record) error {
 		return w.Object(r)
 	}
 
-	headers, row := recordTable(r)
-	return w.Table(headers, [][]string{row})
+	return w.Table(recordHeaders(), [][]string{recordRow(r)})
 }
 
-func recordTable(r *clouddnsv1.Record) (headers, row []string) {
+func recordHeaders() []string {
 	columns := recordColumns()
-	headers = make([]string, len(columns))
-	row = make([]string, len(columns))
-
+	headers := make([]string, len(columns))
 	for i, c := range columns {
 		headers[i] = c.Name
+	}
+	return headers
+}
+
+func recordRow(r *clouddnsv1.Record) []string {
+	columns := recordColumns()
+	row := make([]string, len(columns))
+
+	for i, c := range columns {
 		row[i] = c.Value(r)
 	}
 
-	return headers, row
+	return row
 }

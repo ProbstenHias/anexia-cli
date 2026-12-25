@@ -46,7 +46,7 @@ resolves a code against the list its endpoint expects.
 
 ## Flags
 
-Global: `--config`, `--token`, `--api-base-url`, `-o/--output`, `--no-headers`, `-y/--yes`, `--timeout`.
+Global: `--config`, `--token`, `--api-base-url`, `-o/--output`, `--no-headers`, `--query`, `--columns`, `-y/--yes`, `--timeout`.
 
 `--timeout` limits each HTTP request, including reading its response body, not the whole command.
 The usual default is 30s; a command can set a longer default.
@@ -65,6 +65,9 @@ The usual default is 30s; a command can set a longer default.
 - Data goes to stdout. Prompts, notes and progress go to stderr.
 - `table` and `tsv` show the columns people need, names before identifiers where both fit.
 - `json` and `yaml` print the full API object with the API's field names.
+- `--query` takes a jq expression with `-o json` or `-o yaml`. It uses the same field names as JSON, encodes one result directly, wraps multiple results in an array, and prints `null` for no result.
+- `--columns` takes comma-separated column names with `-o table` or `-o tsv`. Names are case-insensitive and can contain spaces.
+- Commands without selectable results reject both flags. Query compilation and column validation happen before any API call. If evaluation fails after a successful write, the CLI prints the full result and the error says the request succeeded.
 - An empty list prints `[]` in structured formats and a note on stderr in tables.
 
 ## Safety and errors
@@ -91,3 +94,6 @@ new SDK lacks an operation the CLI offers. Use one library per resource, not a m
 
 The new SDK puts identifiers into URL paths unescaped, so validate and escape them first. Errors
 from both libraries go through `internal/errmap`, so exit codes do not depend on the library.
+
+When neither library has a usable call, call the endpoint directly and add it to
+[Engine API](engine-api.md#endpoints-the-cli-calls-itself).
