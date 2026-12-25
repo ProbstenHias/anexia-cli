@@ -127,6 +127,8 @@ Output formats are `table` (default), `tsv`, `json`, and `yaml`. Use JSON for pa
 
 Use `--query` with JSON or YAML to select API fields with [jq syntax](https://jqlang.org/manual/). Use `--columns` with tables or TSV to choose column names in order. Quote names that contain spaces, for example `--columns 'name,power state'`.
 
+Use `api <method> <path>` for endpoints without a dedicated command. It uses the configured Engine and token, streams successful responses unchanged, and does not follow redirects. Use `--input <file|->` for a request body. POST, PUT, PATCH and DELETE ask for confirmation; use `--yes` when supplying their request body on stdin.
+
 Check the exit code before using the output or starting the next step:
 
 | Code | Meaning |
