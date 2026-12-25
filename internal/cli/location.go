@@ -79,19 +79,23 @@ func listLocations(ctx context.Context, cmd *cobra.Command, sdk *anxsdk.Client, 
 	return command.Walk(ctx, cmd.ErrOrStderr(), limit, command.SDKPage(fetch))
 }
 
-func getLocation(ctx context.Context, cmd *cobra.Command, sdk *anxsdk.Client, input string) (locationDetails, error) {
-	// The SDK only lists core locations, so even a known ID needs the list to load its details.
-	items, err := listLocations(ctx, cmd, sdk, 0)
-	if err != nil {
-		return locationDetails{}, err
-	}
-	id, err := command.Resolve(ctx, "location", input, func(context.Context) ([]command.Identity, error) {
+func resolveLocation(ctx context.Context, items []core.LocationListItem, input string) (string, error) {
+	return command.Resolve(ctx, "location", input, func(context.Context) ([]command.Identity, error) {
 		identities := make([]command.Identity, 0, len(items))
 		for _, l := range items {
 			identities = append(identities, command.Identity{ID: l.Identifier, Name: l.Name, Code: l.Code})
 		}
 		return identities, nil
 	})
+}
+
+func getLocation(ctx context.Context, cmd *cobra.Command, sdk *anxsdk.Client, input string) (locationDetails, error) {
+	// The SDK only lists core locations, so even a known ID needs the list to load its details.
+	items, err := listLocations(ctx, cmd, sdk, 0)
+	if err != nil {
+		return locationDetails{}, err
+	}
+	id, err := resolveLocation(ctx, items, input)
 	if err != nil {
 		return locationDetails{}, err
 	}

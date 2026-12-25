@@ -5,8 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"slices"
 	"strings"
 
+	"github.com/anexia/go-anxsdk/v1/core"
 	"github.com/spf13/cobra"
 	"go.anx.io/go-anxcloud/pkg/api"
 	"go.anx.io/go-anxcloud/pkg/api/types"
@@ -62,7 +64,7 @@ func (v *virtualMachine) EndpointURL(ctx context.Context) (*url.URL, error) {
 }
 
 func newVMList(opts *globalOptions) *cobra.Command {
-	var name, tag string
+	var name, tag, location string
 	columns := []resource.Column[virtualMachine]{
 		{Name: "name", Value: func(v *virtualMachine) string { return v.Name }},
 		{Name: "location", Value: func(v *virtualMachine) string { return v.LocationCode }},
@@ -71,17 +73,51 @@ func newVMList(opts *globalOptions) *cobra.Command {
 		{Name: "identifier", Value: func(v *virtualMachine) string { return v.Identifier }},
 	}
 	cmd := command.List(opts, "VMs", columns, func(ctx context.Context, cmd *cobra.Command, limit int) ([]virtualMachine, error) {
-		for _, filter := range []struct{ flag, value string }{{"name", name}, {"tag", tag}} {
+		for _, filter := range []struct{ flag, value string }{{"name", name}, {"tag", tag}, {"location", location}} {
 			if cmd.Flags().Changed(filter.flag) && strings.TrimSpace(filter.value) == "" {
 				return nil, errmap.Usagef("--%s must not be empty", filter.flag)
 			}
 		}
-		return listVMs(ctx, cmd, opts, name, tag, limit)
+		if location == "" {
+			return listVMs(ctx, cmd, opts, name, tag, limit)
+		}
+		return listVMsAt(ctx, cmd, opts, location, name, tag, limit)
 	})
 	cmd.Flags().StringVar(&name, "name", "", "match part of the VM name, ignoring case")
 	cmd.Flags().StringVar(&tag, "tag", "", "match a tag")
+	cmd.Flags().StringVar(&location, "location", "", "location code, name or ID")
 	cmd.MarkFlagsMutuallyExclusive("name", "tag")
 	return cmd
+}
+
+// listVMsAt filters here because the Engine's VM search cannot filter by location.
+// It compares codes, because the VM search names locations differently than the location list.
+func listVMsAt(ctx context.Context, cmd *cobra.Command, opts *globalOptions, location, name, tag string, limit int) ([]virtualMachine, error) {
+	sdk, err := opts.SDK(cmd.Flags())
+	if err != nil {
+		return nil, err
+	}
+	locations, err := listLocations(ctx, cmd, sdk, 0)
+	if err != nil {
+		return nil, fmt.Errorf("listing locations: %w", err)
+	}
+	id, err := resolveLocation(ctx, locations, location)
+	if err != nil {
+		return nil, err
+	}
+	at := slices.IndexFunc(locations, func(l core.LocationListItem) bool { return strings.EqualFold(l.Identifier, id) })
+	if at < 0 {
+		return nil, fmt.Errorf("location %q: %w", location, api.ErrNotFound)
+	}
+	items, err := listVMs(ctx, cmd, opts, name, tag, 0)
+	if err != nil {
+		return nil, err
+	}
+	items = slices.DeleteFunc(items, func(v virtualMachine) bool { return !strings.EqualFold(v.LocationCode, locations[at].Code) })
+	if limit > 0 && len(items) > limit {
+		items = items[:limit]
+	}
+	return items, nil
 }
 
 func listVMs(ctx context.Context, cmd *cobra.Command, opts *globalOptions, name, tag string, limit int) ([]virtualMachine, error) {
