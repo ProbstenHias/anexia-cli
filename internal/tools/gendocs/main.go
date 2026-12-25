@@ -1,7 +1,9 @@
-// Command gendocs generates the documentation shipped with anexia releases.
+// Command gendocs generates the anexia command reference and release documentation.
 package main
 
 import (
+	"bytes"
+	"flag"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -15,15 +17,30 @@ import (
 )
 
 func main() {
+	markdown := flag.Bool("markdown", false, "generate the Markdown command reference")
+	flag.Parse()
+	if err := run(*markdown); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}
+
+func run(markdown bool) error {
+	if markdown {
+		var reference bytes.Buffer
+		if err := writeReference(&reference); err != nil {
+			return err
+		}
+		if err := os.WriteFile("docs/commands.md", append(bytes.TrimRight(reference.Bytes(), "\n"), '\n'), 0o600); err != nil {
+			return fmt.Errorf("writing docs/commands.md: %w", err)
+		}
+		return nil
+	}
 	const dir = "bin/release-docs"
 	if err := os.RemoveAll(dir); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
+		return fmt.Errorf("clearing release docs: %w", err)
 	}
-	if err := generate(dir); err != nil {
-		fmt.Fprintln(os.Stderr, err)
-		os.Exit(1)
-	}
+	return generate(dir)
 }
 
 func generate(dir string) error {
