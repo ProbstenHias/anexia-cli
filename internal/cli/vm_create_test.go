@@ -100,6 +100,9 @@ func TestVMCreate(t *testing.T) {
 					}
 				case "POST " + base + "provisioning/vm.json/loc/templates/new", "POST " + base + "provisioning/vm.json/loc/templates/old":
 					status = tt.postStatus
+					if status == http.StatusTooManyRequests {
+						w.Header().Set("Retry-After", "30")
+					}
 					wantTemplate := "new"
 					if tt.name == "selects explicit build" {
 						wantTemplate = "old"

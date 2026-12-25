@@ -122,3 +122,31 @@ func TestInvalidStoredAccountNameReportsConfigPath(t *testing.T) {
 	require.Equal(t, errmap.ExitError, errmap.ExitCode(err))
 	require.ErrorContains(t, err, path)
 }
+
+func TestAccountOutputSelectionAndRawAPI(t *testing.T) {
+	path := isolate(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Token work-secret" {
+			t.Error("wrong account credential")
+		}
+		_, _ = io.WriteString(w, `{"ok":true}`)
+	}))
+	defer srv.Close()
+	require.NoError(t, config.Save(path, config.Config{Accounts: map[string]config.Account{"work": {Token: "work-secret", APIBaseURL: srv.URL}}}))
+	for _, tt := range []struct {
+		name string
+		args []string
+		want string
+	}{
+		{"account list", []string{"account", "list", "--columns", "name", "--no-headers"}, "default\nwork\n"},
+		{"config view", []string{"config", "view", "-o", "json", "--query", `.accounts.work.token`}, `"*******cret"` + "\n"},
+		{"config get", []string{"config", "get", "token", "--account", "work", "-o", "json", "--query", ".value"}, `"*******cret"` + "\n"},
+		{"raw API", []string{"api", "GET", "/test", "--account", "work"}, `{"ok":true}`},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			out, _, err := run(t, tt.args...)
+			require.NoError(t, err)
+			require.Equal(t, tt.want, out)
+		})
+	}
+}

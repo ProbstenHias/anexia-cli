@@ -73,6 +73,9 @@ func server(t *testing.T, status int, body string) (srv *httptest.Server, last *
 		}
 
 		w.Header().Set("Content-Type", "application/json")
+		if status == http.StatusTooManyRequests {
+			w.Header().Set("Retry-After", "0")
+		}
 		w.WriteHeader(status)
 		_, _ = w.Write([]byte(body))
 	}))

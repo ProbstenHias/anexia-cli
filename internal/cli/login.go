@@ -42,7 +42,7 @@ func newLoginCommand(opts *globalOptions) *cobra.Command {
 				return err
 			}
 			endpoint := config.OverrideBaseURL(account.APIBaseURL, os.Getenv("ANEXIA_API_BASE_URL"), cmd.Flags())
-			sdk, err := anx.NewSDK(anx.Options{Token: token, BaseURL: endpoint, Timeout: opts.timeout})
+			sdk, err := anx.NewSDK(opts.engineOptions(token, endpoint))
 			if err != nil {
 				return explicitBaseURLError(cmd.Flags(), err)
 			}

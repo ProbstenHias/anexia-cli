@@ -39,7 +39,7 @@ func Whoami(ctx context.Context, opts Options) (Identity, error) {
 	if err != nil {
 		return Identity{}, err
 	}
-	c, err := client.New(append(options, client.WithClient(engineHTTPClient(true, opts.Timeout)))...)
+	c, err := client.New(append(options, client.WithClient(engineHTTPClient(true, opts)))...)
 	if err != nil {
 		return Identity{}, opts.wrap(err)
 	}

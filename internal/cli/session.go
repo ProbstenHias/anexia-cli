@@ -9,10 +9,12 @@ import (
 
 	"github.com/ProbstenHias/anexia-cli/internal/anx"
 	"github.com/ProbstenHias/anexia-cli/internal/config"
+	"github.com/ProbstenHias/anexia-cli/internal/output"
 )
 
 func newWhoamiCommand(opts *globalOptions) *cobra.Command {
-	return &cobra.Command{
+	columns := []string{"name", "email", "organization", "identifier"}
+	cmd := &cobra.Command{
 		Use: "whoami", Short: "Show the identity of the current API token", Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			settings, err := opts.options(cmd.Flags())
@@ -33,9 +35,10 @@ func newWhoamiCommand(opts *globalOptions) *cobra.Command {
 				return w.Object(identity)
 			}
 			name := strings.TrimSpace(identity.FirstName + " " + identity.LastName)
-			return w.Table([]string{"name", "email", "organization", "identifier"}, [][]string{{name, identity.Email, identity.OrganizationName, identity.Identifier}})
+			return w.Table(columns, [][]string{{name, identity.Email, identity.OrganizationName, identity.Identifier}})
 		},
 	}
+	return output.Selectable(cmd, false, columns...)
 }
 
 func newLogoutCommand(opts *globalOptions) *cobra.Command {

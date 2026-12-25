@@ -13,6 +13,7 @@ anexia <group> <noun> <verb> [<name-or-id>] [flags]
 | Command | Contents |
 | --- | --- |
 | `login`, `logout`, `whoami`, `account`, `config`, `version`, `completion` | local setup |
+| `api <method> <path>` | raw Engine requests; `--input <file&#124;->` supplies a body |
 | `location` | `list`, `get`; `get` also shows availability zones and disk types |
 | `vm` | `list`, `get`, `create`, `update`, `delete`, `start`, `stop`, `restart`; `template`, `cpu-type`, `nic-type`, `free-ip`: what you choose from when creating one |
 | `vlan`, `prefix`, `address` | CRUD; `address reserve` |
@@ -46,7 +47,7 @@ resolves a code against the list its endpoint expects.
 
 ## Flags
 
-Global: `--config`, `--token`, `--account`, `--api-base-url`, `-o/--output`, `--no-headers`, `-y/--yes`, `--timeout`.
+Global: `--config`, `--token`, `--account`, `--api-base-url`, `-o/--output`, `--no-headers`, `--query`, `--columns`, `-y/--yes`, `--debug`, `--timeout`.
 
 `--timeout` limits each HTTP request, including reading its response body, not the whole command.
 The usual default is 30s; a command can set a longer default.
@@ -62,14 +63,20 @@ The usual default is 30s; a command can set a longer default.
 
 ## Output
 
+- `api` streams successful responses to stdout unchanged, regardless of `--output`.
 - Data goes to stdout. Prompts, notes and progress go to stderr.
 - `table` and `tsv` show the columns people need, names before identifiers where both fit.
 - `json` and `yaml` print the full API object with the API's field names.
+- `--query` takes a jq expression with `-o json` or `-o yaml`. It uses the same field names as JSON, encodes one result directly, wraps multiple results in an array, and prints `null` for no result.
+- `--columns` takes comma-separated column names with `-o table` or `-o tsv`. Names are case-insensitive and can contain spaces.
+- Commands without selectable results reject both flags. Query compilation and column validation happen before any API call. If evaluation fails after a successful write, the CLI prints the full result and the error says the request succeeded.
 - An empty list prints `[]` in structured formats and a note on stderr in tables.
 
 ## Safety and errors
 
 - `delete`, and anything else that cannot be undone, asks first. `--yes` skips the question.
+- `api` confirms POST, PUT, PATCH and DELETE because it cannot infer whether an endpoint is reversible.
+  Use `--yes` when one of these requests reads its body from stdin.
 - With no stdin to answer from, the command fails and names `--yes`.
 - Errors read as `<what failed>: <why>`. Usage errors say how to fix the call.
 
@@ -91,6 +98,9 @@ new SDK lacks an operation the CLI offers. Use one library per resource, not a m
 
 The new SDK puts identifiers into URL paths unescaped, so validate and escape them first. Errors
 from both libraries go through `internal/errmap`, so exit codes do not depend on the library.
+
+When neither library has a usable call, call the endpoint directly and add it to
+[Engine API](engine-api.md#endpoints-the-cli-calls-itself).
 
 ### Saved accounts
 

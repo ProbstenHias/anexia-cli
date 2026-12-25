@@ -9,6 +9,7 @@ import (
 
 	"github.com/ProbstenHias/anexia-cli/internal/config"
 	"github.com/ProbstenHias/anexia-cli/internal/errmap"
+	"github.com/ProbstenHias/anexia-cli/internal/output"
 )
 
 func newConfigCommand(opts *globalOptions) *cobra.Command {
@@ -82,7 +83,8 @@ func newConfigSetCommand(opts *globalOptions) *cobra.Command {
 }
 
 func newConfigGetCommand(opts *globalOptions) *cobra.Command {
-	return &cobra.Command{
+	columns := []string{"key", "value"}
+	cmd := &cobra.Command{
 		Use:   "get <key>",
 		Short: "Print a config value, with the token masked",
 		Long:  "Print a config value. Valid keys are " + strings.Join(config.Keys, ", ") + ". The token is masked.",
@@ -98,15 +100,27 @@ func newConfigGetCommand(opts *globalOptions) *cobra.Command {
 				return configUsage(err)
 			}
 
+			if cmd.Flags().Changed("query") || cmd.Flags().Changed("columns") {
+				w, err := opts.Writer(cmd.OutOrStdout())
+				if err != nil {
+					return err
+				}
+				if w.Format().Structured() {
+					return w.Object(map[string]string{"key": args[0], "value": value})
+				}
+				return w.Table(columns, [][]string{{args[0], value}})
+			}
 			_, err = fmt.Fprintln(cmd.OutOrStdout(), value)
 
 			return err
 		},
 	}
+	return output.Selectable(cmd, false, columns...)
 }
 
 func newConfigViewCommand(opts *globalOptions) *cobra.Command {
-	return &cobra.Command{
+	columns := []string{"key", "value"}
+	cmd := &cobra.Command{
 		Use:   "view",
 		Short: "Show the stored config with the token masked",
 		Args:  cobra.NoArgs,
@@ -143,9 +157,10 @@ func newConfigViewCommand(opts *globalOptions) *cobra.Command {
 					rows = append(rows, []string{"accounts." + name + ".token", a.Token}, []string{"accounts." + name + ".api_base_url", a.APIBaseURL})
 				}
 			}
-			return w.Table([]string{"key", "value"}, rows)
+			return w.Table(columns, rows)
 		},
 	}
+	return output.Selectable(cmd, false, columns...)
 }
 
 func explicitAccount(cmd *cobra.Command) *string {

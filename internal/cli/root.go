@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"runtime/debug"
 	"strings"
 	"time"
 
@@ -49,9 +50,15 @@ func (d Deps) stderr() io.Writer {
 // globalOptions holds the values of the persistent flags and implements the
 // resource.Env interface the generated commands run against.
 type globalOptions struct {
+	debug        bool
+	version      string
+	notices      io.Writer
 	configPath   string
 	outputFormat string
 	noHeaders    bool
+	query        string
+	columns      string
+	selection    output.Selection
 	assumeYes    bool
 	timeout      time.Duration
 }
@@ -95,7 +102,11 @@ func (g *globalOptions) options(flags *pflag.FlagSet) (anx.Options, error) {
 		return anx.Options{}, err
 	}
 
-	return anx.Options{Token: cfg.Token, BaseURL: cfg.APIBaseURL, Timeout: g.timeout}, nil
+	return g.engineOptions(cfg.Token, cfg.APIBaseURL), nil
+}
+
+func (g *globalOptions) engineOptions(token, baseURL string) anx.Options {
+	return anx.Options{Token: token, BaseURL: baseURL, Timeout: g.timeout, Version: g.version, Debug: g.debug, Notices: g.notices}
 }
 
 // Writer builds an output writer for the requested format.
@@ -108,6 +119,7 @@ func (g *globalOptions) Writer(out io.Writer) (*output.Writer, error) {
 
 	w := output.NewWriter(out, f)
 	w.SetNoHeaders(g.noHeaders)
+	w.SetSelection(g.selection)
 
 	return w, nil
 }
@@ -196,7 +208,8 @@ func (g *globalOptions) Fail(err error) error {
 
 // NewRootCommand builds the anexia command tree.
 func NewRootCommand(d Deps) *cobra.Command {
-	opts := &globalOptions{}
+	info, _ := debug.ReadBuildInfo()
+	opts := &globalOptions{version: resolveVersion(version, info), notices: d.stderr()}
 
 	root := &cobra.Command{
 		Use:   "anexia",
@@ -212,7 +225,17 @@ func NewRootCommand(d Deps) *cobra.Command {
 				return errmap.Usagef("--token and --account cannot be used together except with login")
 			}
 			opts.timeout = requestTimeout(cmd, opts.timeout)
-			return opts.validate()
+			if err := opts.validate(); err != nil {
+				return err
+			}
+			opts.selection = output.Selection{}
+			if !cmd.Flags().Changed("query") && !cmd.Flags().Changed("columns") {
+				return nil
+			}
+			f := output.Format(opts.outputFormat)
+			selection, err := output.Select(cmd, f, opts.query, opts.columns)
+			opts.selection = selection
+			return errmap.Usage(err)
 		},
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return cmd.Help()
@@ -232,10 +255,13 @@ func NewRootCommand(d Deps) *cobra.Command {
 
 	flags := root.PersistentFlags()
 	flags.StringVar(&opts.configPath, "config", "", "path to the config file")
+	flags.BoolVar(&opts.debug, "debug", false, "log API request attempts to stderr")
 	flags.String("token", "", "Anexia API token")
 	flags.String("account", "", "Anexia account for this command")
 	flags.String("api-base-url", "", "Anexia Engine base URL")
 	flags.StringVarP(&opts.outputFormat, "output", "o", string(output.FormatTable), "output format: "+output.FormatNames())
+	flags.StringVar(&opts.query, "query", "", "jq expression for json or yaml output")
+	flags.StringVar(&opts.columns, "columns", "", "comma-separated columns for table or tsv output")
 	flags.BoolVar(&opts.noHeaders, "no-headers", false, "omit the header row in table and tsv output")
 	flags.BoolVarP(&opts.assumeYes, "yes", "y", false, "skip confirmation prompts")
 	flags.DurationVar(&opts.timeout, "timeout", 30*time.Second, "timeout per API request (default 30s unless the command sets a longer default)")
@@ -247,7 +273,7 @@ func NewRootCommand(d Deps) *cobra.Command {
 	addGroup(root, "network", "Networking:", append(newNetworkCommands(opts), newDNSCommand(opts), newLBCommand(opts), newAPIGatewayCommand(opts))...)
 	addGroup(root, "inventory", "Inventory and accounts:", append(newInventoryCommands(opts), newAccountCommands(opts)...)...)
 	addGroup(root, "storage", "Storage:", newStorageCommand(opts))
-	addGroup(root, "local", "Local setup:", newLoginCommand(opts), newLogoutCommand(opts), newWhoamiCommand(opts), newAccountCommand(opts), newConfigCommand(opts), newVersionCommand(), newCompletionCommand(root), help)
+	addGroup(root, "local", "Local setup:", newLoginCommand(opts), newLogoutCommand(opts), newWhoamiCommand(opts), newAccountCommand(opts), newConfigCommand(opts), newRawAPICommand(opts), newVersionCommand(), newCompletionCommand(root), help)
 
 	markUsageErrors(root)
 

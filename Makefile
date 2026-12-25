@@ -12,7 +12,7 @@ GOLANGCI_LINT := github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
 GORELEASER    := github.com/goreleaser/goreleaser/v2@v2.20.7
 INSTALL_DIR   := $(or $(GOBIN),$(shell go env GOPATH)/bin)
 
-.PHONY: help build install test cover lint fmt tidy ci release-snapshot clean
+.PHONY: help build install test cover lint fmt tidy ci docs release-snapshot clean
 
 help:
 	@printf '%s\n' 'build             Build bin/anexia' \
@@ -20,6 +20,7 @@ help:
 	  'test              Run tests with the race detector' \
 	  'cover             Run race tests and write coverage reports' \
 	  'lint              Check Go code and formatting' \
+	  'docs              Regenerate the command reference' \
 	  'fmt               Format Go code' \
 	  'tidy              Update go.mod and go.sum' \
 	  'ci                Run lint and coverage with the 80% minimum' \
@@ -52,6 +53,9 @@ tidy:
 	go mod tidy
 
 ci: lint cover
+
+docs:
+	go run ./internal/tools/gendocs -markdown
 
 release-snapshot:
 	go run $(GORELEASER) release --snapshot --clean

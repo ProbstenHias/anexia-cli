@@ -8,6 +8,7 @@ import (
 
 	"github.com/ProbstenHias/anexia-cli/internal/config"
 	"github.com/ProbstenHias/anexia-cli/internal/confirm"
+	"github.com/ProbstenHias/anexia-cli/internal/output"
 	"github.com/ProbstenHias/anexia-cli/internal/resource"
 )
 
@@ -17,9 +18,11 @@ type accountRow struct {
 	config.Account `yaml:",inline"`
 }
 
+func accountListColumns() []string { return []string{"name", "active", "token", "api_base_url"} }
+
 func newAccountCommand(opts *globalOptions) *cobra.Command {
 	return resource.Noun("account", "accounts", "Manage saved Anexia accounts",
-		&cobra.Command{Use: "list", Short: "List saved accounts", Args: cobra.NoArgs, RunE: opts.listAccounts},
+		output.Selectable(&cobra.Command{Use: "list", Short: "List saved accounts", Args: cobra.NoArgs, RunE: opts.listAccounts}, false, accountListColumns()...),
 		&cobra.Command{Use: "use <name>", Short: "Set the active account", Args: cobra.ExactArgs(1), RunE: opts.useAccount},
 		&cobra.Command{Use: "remove <name>", Short: "Remove a saved account", Args: cobra.ExactArgs(1), RunE: opts.removeAccount},
 	)
@@ -50,7 +53,7 @@ func (g *globalOptions) listAccounts(cmd *cobra.Command, _ []string) error {
 	for _, a := range accounts {
 		rows = append(rows, []string{a.Name, strconv.FormatBool(a.Active), a.Token, a.APIBaseURL})
 	}
-	return w.Table([]string{"name", "active", "token", "api_base_url"}, rows)
+	return w.Table(accountListColumns(), rows)
 }
 
 func (g *globalOptions) useAccount(cmd *cobra.Command, args []string) error {

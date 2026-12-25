@@ -5,6 +5,8 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -73,4 +75,29 @@ func TestWhoamiRejectsMalformedExplicitBaseURL(t *testing.T) {
 	isolate(t)
 	_, _, err := run(t, "whoami", "--token", "fake", "--api-base-url", ":invalid")
 	require.Equal(t, errmap.ExitUsage, errmap.ExitCode(err))
+}
+
+func TestWhoamiSharedTransportAndSelection(t *testing.T) {
+	isolate(t)
+	var attempts atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !strings.HasPrefix(r.UserAgent(), "anexia-cli/") {
+			t.Error("missing CLI User-Agent")
+		}
+		if attempts.Add(1) == 1 {
+			w.Header().Set("Retry-After", "0")
+			w.WriteHeader(http.StatusTooManyRequests)
+		}
+		_, _ = io.WriteString(w, `{"first_name":"Ada","api_access":{"token":"hidden-response-token","signature":"hidden-signature"}}`)
+	}))
+	defer srv.Close()
+	out, notes, err := run(t, "whoami", "--debug", "--token", "sent-credential", "--api-base-url", srv.URL, "-o", "json", "--query", ".first_name")
+	require.NoError(t, err)
+	require.JSONEq(t, `"Ada"`, out)
+	require.EqualValues(t, 2, attempts.Load())
+	require.Contains(t, notes, "GET ")
+	require.Contains(t, notes, "429")
+	for _, secret := range []string{"sent-credential", "hidden-response-token", "hidden-signature"} {
+		require.NotContains(t, out+notes, secret)
+	}
 }
