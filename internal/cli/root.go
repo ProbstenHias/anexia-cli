@@ -56,6 +56,9 @@ type globalOptions struct {
 	configPath   string
 	outputFormat string
 	noHeaders    bool
+	query        string
+	columns      string
+	selection    output.Selection
 	assumeYes    bool
 	timeout      time.Duration
 }
@@ -116,6 +119,7 @@ func (g *globalOptions) Writer(out io.Writer) (*output.Writer, error) {
 
 	w := output.NewWriter(out, f)
 	w.SetNoHeaders(g.noHeaders)
+	w.SetSelection(g.selection)
 
 	return w, nil
 }
@@ -218,7 +222,17 @@ func NewRootCommand(d Deps) *cobra.Command {
 		// tree and global flag values are checked exactly once.
 		PersistentPreRunE: func(cmd *cobra.Command, _ []string) error {
 			opts.timeout = requestTimeout(cmd, opts.timeout)
-			return opts.validate()
+			if err := opts.validate(); err != nil {
+				return err
+			}
+			opts.selection = output.Selection{}
+			if !cmd.Flags().Changed("query") && !cmd.Flags().Changed("columns") {
+				return nil
+			}
+			f := output.Format(opts.outputFormat)
+			selection, err := output.Select(cmd, f, opts.query, opts.columns)
+			opts.selection = selection
+			return errmap.Usage(err)
 		},
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return cmd.Help()
@@ -242,6 +256,8 @@ func NewRootCommand(d Deps) *cobra.Command {
 	flags.String("token", "", "Anexia API token")
 	flags.String("api-base-url", "", "Anexia Engine base URL")
 	flags.StringVarP(&opts.outputFormat, "output", "o", string(output.FormatTable), "output format: "+output.FormatNames())
+	flags.StringVar(&opts.query, "query", "", "jq expression for json or yaml output")
+	flags.StringVar(&opts.columns, "columns", "", "comma-separated columns for table or tsv output")
 	flags.BoolVar(&opts.noHeaders, "no-headers", false, "omit the header row in table and tsv output")
 	flags.BoolVarP(&opts.assumeYes, "yes", "y", false, "skip confirmation prompts")
 	flags.DurationVar(&opts.timeout, "timeout", 30*time.Second, "timeout per API request (default 30s unless the command sets a longer default)")

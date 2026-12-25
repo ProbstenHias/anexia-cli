@@ -41,7 +41,7 @@ func List[T any](env Env, plural string, columns []resource.Column[T], fetch fun
 		return resource.RenderList(cmd, w, plural, items, headers(columns), func(item *T) []string { return row(columns, item) })
 	})
 	cmd.Flags().IntVar(&limit, "limit", 0, "maximum results (0 means all)")
-	return cmd
+	return output.Selectable(cmd, false, headers(columns)...)
 }
 
 // Get builds a command that reads and renders one resource.
@@ -88,7 +88,7 @@ func Delete(env Env, noun string, async bool, identify func(context.Context, *co
 }
 
 func objectVerb[T any](env Env, name, help, action string, takesID bool, columns []resource.Column[T], call func(context.Context, *cobra.Command, string) (T, error)) *cobra.Command {
-	return verb(name, help, takesID, func(cmd *cobra.Command, args []string) error {
+	cmd := verb(name, help, takesID, func(cmd *cobra.Command, args []string) error {
 		w, err := env.Writer(cmd.OutOrStdout())
 		if err != nil {
 			return err
@@ -111,6 +111,7 @@ func objectVerb[T any](env Env, name, help, action string, takesID bool, columns
 		}
 		return w.Table(headers(columns), [][]string{row(columns, &item)})
 	})
+	return output.Selectable(cmd, name == "create" || name == "update", headers(columns)...)
 }
 
 func verb(name, help string, takesID bool, run func(*cobra.Command, []string) error) *cobra.Command {
