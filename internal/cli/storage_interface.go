@@ -26,14 +26,7 @@ func interfaceAPI(opts *globalOptions, cmd *cobra.Command) (ssi.API, error) {
 }
 
 func interfaceGet(ctx context.Context, cmd *cobra.Command, a ssi.API, input string) (ssi.StorageServerInterface, error) {
-	id, err := command.Resolve(ctx, interfaceNoun, input, func(ctx context.Context) ([]command.Identity, error) {
-		items, err := command.Walk(ctx, cmd.ErrOrStderr(), 0, a.Get)
-		ids := make([]command.Identity, 0, len(items))
-		for _, item := range items {
-			ids = append(ids, command.Identity{ID: item.Identifier, Name: item.Name})
-		}
-		return ids, err
-	})
+	id, err := command.Resolve(ctx, interfaceNoun, input, func(ctx context.Context) ([]command.Identity, error) { return interfaceIdentities(ctx, cmd, a) })
 	if err != nil {
 		return ssi.StorageServerInterface{}, err
 	}
@@ -53,19 +46,7 @@ func interfaceGetID(ctx context.Context, a ssi.API, id string) (ssi.StorageServe
 
 func interfaceAddress(ctx context.Context, cmd *cobra.Command, opts *globalOptions, input string) (string, error) {
 	return command.Resolve(ctx, "IP address", input, func(ctx context.Context) ([]command.Identity, error) {
-		c, err := opts.Client(cmd.Flags())
-		if err != nil {
-			return nil, err
-		}
-		a := address.NewAPI(c)
-		items, err := command.Walk(ctx, cmd.ErrOrStderr(), 0, func(ctx context.Context, page, limit int) ([]address.Summary, error) {
-			return a.List(ctx, page, limit, "")
-		})
-		ids := make([]command.Identity, 0, len(items))
-		for _, item := range items {
-			ids = append(ids, command.Identity{ID: item.ID, Name: item.Name})
-		}
-		return ids, err
+		return interfaceAddressIdentities(ctx, cmd, opts, input)
 	})
 }
 
@@ -115,7 +96,15 @@ func newStorageInterface(opts *globalOptions) *cobra.Command {
 		}
 		return a.DeleteByID(ctx, id)
 	})
-	return resource.Noun(interfaceNoun, "server-interfaces", "Work with storage server interfaces", list, command.Get(opts, interfaceNoun, columns, get), interfaceCreate(opts, columns), interfaceUpdate(opts, columns), remove)
+	group := resource.Noun(interfaceNoun, "server-interfaces", "Work with storage server interfaces", list, command.Get(opts, interfaceNoun, columns, get), interfaceCreate(opts, columns), interfaceUpdate(opts, columns), remove)
+	completeStorageSelectors(group, command.CompleteIdentities(func(ctx context.Context, cmd *cobra.Command, _ []string, _ string) ([]command.Identity, error) {
+		a, err := interfaceAPI(opts, cmd)
+		if err != nil {
+			return nil, err
+		}
+		return interfaceIdentities(ctx, cmd, a)
+	}))
+	return group
 }
 
 func interfaceCreate(opts *globalOptions, columns []resource.Column[ssi.StorageServerInterface]) *cobra.Command {
@@ -138,6 +127,9 @@ func interfaceCreate(opts *globalOptions, columns []resource.Column[ssi.StorageS
 	})
 	create.Flags().StringVar(&name, "name", "", "server interface name")
 	create.Flags().StringVar(&ip, "ip-address", "", "IP address name or identifier")
+	registerCompletion(create, "ip-address", command.CompleteIdentities(func(ctx context.Context, cmd *cobra.Command, _ []string, prefix string) ([]command.Identity, error) {
+		return interfaceAddressIdentities(ctx, cmd, opts, prefix)
+	}))
 	command.Required(create, "name", "ip-address")
 	return create
 }
@@ -180,5 +172,33 @@ func interfaceUpdate(opts *globalOptions, columns []resource.Column[ssi.StorageS
 	})
 	update.Flags().StringVar(&name, "name", "", "new server interface name")
 	update.Flags().StringVar(&ip, "ip-address", "", "new IP address name or identifier")
+	registerCompletion(update, "ip-address", command.CompleteIdentities(func(ctx context.Context, cmd *cobra.Command, _ []string, prefix string) ([]command.Identity, error) {
+		return interfaceAddressIdentities(ctx, cmd, opts, prefix)
+	}))
 	return update
+}
+
+func interfaceIdentities(ctx context.Context, cmd *cobra.Command, a ssi.API) ([]command.Identity, error) {
+	items, err := command.Walk(ctx, cmd.ErrOrStderr(), 0, a.Get)
+	ids := make([]command.Identity, 0, len(items))
+	for _, item := range items {
+		ids = append(ids, command.Identity{ID: item.Identifier, Name: item.Name})
+	}
+	return ids, err
+}
+
+func interfaceAddressIdentities(ctx context.Context, cmd *cobra.Command, opts *globalOptions, search string) ([]command.Identity, error) {
+	c, err := opts.Client(cmd.Flags())
+	if err != nil {
+		return nil, err
+	}
+	a := address.NewAPI(c)
+	items, err := command.Walk(ctx, cmd.ErrOrStderr(), 0, func(ctx context.Context, page, limit int) ([]address.Summary, error) {
+		return a.List(ctx, page, limit, search)
+	})
+	ids := make([]command.Identity, 0, len(items))
+	for _, item := range items {
+		ids = append(ids, command.Identity{ID: item.ID, Name: item.Name})
+	}
+	return ids, err
 }

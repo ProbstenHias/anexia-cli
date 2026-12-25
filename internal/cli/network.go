@@ -20,8 +20,12 @@ func newNetworkCommands(opts *globalOptions) []*cobra.Command {
 }
 
 func newVLANCommand(opts *globalOptions) *cobra.Command {
+	get, update, remove := newVLANGet(opts), newVLANUpdate(opts), newVLANDelete(opts)
+	for _, cmd := range []*cobra.Command{get, update, remove} {
+		cmd.ValidArgsFunction = firstCompletion(vlanCompletion(opts))
+	}
 	return resource.Noun("vlan", "vlans", "Work with Anexia VLANs",
-		newVLANList(opts), newVLANGet(opts), newVLANCreate(opts), newVLANUpdate(opts), newVLANDelete(opts),
+		newVLANList(opts), get, newVLANCreate(opts), update, remove,
 	)
 }
 
@@ -59,6 +63,7 @@ func newVLANList(opts *globalOptions) *cobra.Command {
 	})
 	cmd.Flags().StringVar(&status, "status", "", "filter VLANs by status")
 	cmd.Flags().StringVar(&location, "location", "", "filter by location name, code or identifier")
+	registerCompletion(cmd, "location", locationCompletion(opts))
 	return cmd
 }
 
@@ -116,6 +121,7 @@ func newVLANCreate(opts *globalOptions) *cobra.Command {
 		return sdk.V1().Vlans().Create(ctx, request)
 	})
 	cmd.Flags().StringVar(&location, "location", "", "location name, code or identifier")
+	registerCompletion(cmd, "location", locationCompletion(opts))
 	cmd.Flags().StringVar(&payload.DescriptionCustomer, "description", "", "customer description")
 	cmd.Flags().BoolVar(&payload.VMProvisioning, "vm-provisioning", false, "allow VM provisioning")
 	opts.requirePlacementLocation(cmd)
@@ -171,14 +177,7 @@ func newVLANDelete(opts *globalOptions) *cobra.Command {
 }
 
 func vlanPath(ctx context.Context, cmd *cobra.Command, vlans v1.VlansAPI, input string) (string, error) {
-	id, err := command.Resolve(ctx, "VLAN", input, func(ctx context.Context) ([]command.Identity, error) {
-		items, err := command.Walk(ctx, cmd.ErrOrStderr(), 0, command.SDKPage(vlans.ListPageFetcher(v1.VlanListParams{})))
-		identities := make([]command.Identity, 0, len(items))
-		for _, v := range items {
-			identities = append(identities, command.Identity{ID: v.Identifier, Name: v.Name})
-		}
-		return identities, err
-	})
+	id, err := command.Resolve(ctx, "VLAN", input, func(ctx context.Context) ([]command.Identity, error) { return vlanIdentities(ctx, cmd, vlans) })
 	if err != nil {
 		return "", err
 	}
@@ -219,4 +218,23 @@ func (r networkCreateResult) MarshalJSON() ([]byte, error) { return json.Marshal
 
 func networkCreateColumns() []resource.Column[networkCreateResult] {
 	return vlanColumns(func(r *networkCreateResult) string { return r.name }, func(r *networkCreateResult) string { return r.id }, func(r *networkCreateResult) string { return r.description })
+}
+
+func vlanIdentities(ctx context.Context, cmd *cobra.Command, vlans v1.VlansAPI) ([]command.Identity, error) {
+	items, err := command.Walk(ctx, cmd.ErrOrStderr(), 0, command.SDKPage(vlans.ListPageFetcher(v1.VlanListParams{})))
+	identities := make([]command.Identity, 0, len(items))
+	for _, v := range items {
+		identities = append(identities, command.Identity{ID: v.Identifier, Name: v.Name})
+	}
+	return identities, err
+}
+
+func vlanCompletion(opts *globalOptions) cobra.CompletionFunc {
+	return command.CompleteIdentities(func(ctx context.Context, cmd *cobra.Command, _ []string, _ string) ([]command.Identity, error) {
+		sdk, err := opts.SDK(cmd.Flags())
+		if err != nil {
+			return nil, err
+		}
+		return vlanIdentities(ctx, cmd, sdk.V1().Vlans())
+	})
 }

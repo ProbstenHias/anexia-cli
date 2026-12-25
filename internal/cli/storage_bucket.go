@@ -72,7 +72,9 @@ func newStorageBucket(opts *globalOptions) *cobra.Command {
 		err = a.Get(ctx, &b)
 		return b, err
 	})
-	return resource.Noun("bucket", "buckets", "Work with storage buckets", list, get, bucketCreate(opts, columns), bucketUpdate(opts, columns), bucketDelete(opts))
+	group := resource.Noun("bucket", "buckets", "Work with storage buckets", list, get, bucketCreate(opts, columns), bucketUpdate(opts, columns), bucketDelete(opts))
+	completeStorageSelectors(group, storageCompletion(opts, &storageBucket{}, bucketIdentity))
+	return group
 }
 
 func bucketSize(n float64) string {
@@ -112,15 +114,15 @@ func bucketCreate(opts *globalOptions, columns []resource.Column[storageBucket])
 		if err != nil {
 			return storageBucket{}, err
 		}
-		regionID, err := storageResolve(ctx, cmd, a, "region", region, &storage.Region{}, func(r *storage.Region) command.Identity { return command.Identity{ID: r.Identifier, Name: r.Name} })
+		regionID, err := storageResolve(ctx, cmd, a, "region", region, &storage.Region{}, storageRegionIdentity)
 		if err != nil {
 			return storageBucket{}, err
 		}
-		backendID, err := storageResolve(ctx, cmd, a, "backend", backend, &storage.S3Backend{}, func(b *storage.S3Backend) command.Identity { return command.Identity{ID: b.Identifier, Name: b.Name} })
+		backendID, err := storageResolve(ctx, cmd, a, "backend", backend, &storage.S3Backend{}, storageBackendIdentity)
 		if err != nil {
 			return storageBucket{}, err
 		}
-		tenantID, err := storageResolve(ctx, cmd, a, "tenant", tenant, &storage.Tenant{}, func(t *storage.Tenant) command.Identity { return command.Identity{ID: t.Identifier, Name: t.Name} })
+		tenantID, err := storageResolve(ctx, cmd, a, "tenant", tenant, &storage.Tenant{}, tenantIdentity)
 		if err != nil {
 			return storageBucket{}, err
 		}
@@ -146,6 +148,9 @@ func bucketCreate(opts *globalOptions, columns []resource.Column[storageBucket])
 	create.Flags().StringVar(&region, "region", "", "region name or identifier")
 	create.Flags().StringVar(&backend, "backend", "", "backend name or identifier")
 	create.Flags().StringVar(&tenant, "tenant", "", "tenant name or identifier")
+	registerCompletion(create, "backend", storageCompletion(opts, &storage.S3Backend{}, storageBackendIdentity))
+	registerCompletion(create, "tenant", storageCompletion(opts, &storage.Tenant{}, tenantIdentity))
+	registerCompletion(create, "region", storageCompletion(opts, &storage.Region{}, storageRegionIdentity))
 	flags.register(create)
 	command.Required(create, "name", "region", "backend", "tenant")
 	return create

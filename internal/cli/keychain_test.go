@@ -9,11 +9,13 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"sync/atomic"
 	"testing"
 
 	"github.com/stretchr/testify/require"
 
 	"github.com/ProbstenHias/anexia-cli/internal/cli"
+	"github.com/ProbstenHias/anexia-cli/internal/config"
 	"github.com/ProbstenHias/anexia-cli/internal/errmap"
 )
 
@@ -282,4 +284,63 @@ func TestKeychainRemoveRetriesDelete(t *testing.T) {
 	k.deleteErr = cli.ErrKeychainMissing
 	_, _, err = runKeychain(t, k, "account", "remove", "work", "--yes")
 	require.NoError(t, err)
+}
+
+func TestKeychainCompletionNeverReadsStoredSecret(t *testing.T) {
+	path := isolate(t)
+	var requests atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Query().Get("page") == "1" {
+			_, _ = io.WriteString(w, `{"data":{"data":[{"identifier":"loc1","name":"Berlin","code":"ANX04"}]}}`)
+			return
+		}
+		_, _ = io.WriteString(w, `{"data":{"data":[]}}`)
+	}))
+	defer srv.Close()
+	cfg := config.Config{ActiveAccount: "work", TokenKeychain: "default-marker", APIBaseURL: srv.URL, Accounts: map[string]config.Account{
+		"work": {TokenKeychain: "work-marker", APIBaseURL: srv.URL}, "file": {Token: "file-token", APIBaseURL: srv.URL},
+	}}
+	require.NoError(t, config.Save(path, cfg))
+	for _, tc := range []struct {
+		name, env string
+		args      []string
+		remote    bool
+	}{
+		{"keychain only", "", nil, false},
+		{"explicit token", "", []string{"--token", "flag-token"}, true},
+		{"environment token", "env-token", nil, true},
+		{"file token", "", []string{"--account", "file"}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("ANEXIA_TOKEN", tc.env)
+			requests.Store(0)
+			k := &fakeKeychain{entries: map[string]string{}}
+			args := append([]string{"__complete", "location", "get"}, tc.args...)
+			out, notes, err := runKeychain(t, k, append(args, "ber")...)
+			require.NoError(t, err)
+			require.Empty(t, notes)
+			require.Zero(t, k.reads+k.writes+k.deletes)
+			if tc.remote {
+				require.Equal(t, "Berlin\tANX04\n:4\n", out)
+				require.Positive(t, requests.Load())
+			} else {
+				require.Equal(t, ":4\n", out)
+				require.Zero(t, requests.Load())
+			}
+		})
+	}
+	k := &fakeKeychain{entries: map[string]string{}}
+	requests.Store(0)
+	out, notes, err := runKeychain(t, k, "__complete", "location", "get", "--account", "wor")
+	require.NoError(t, err)
+	require.Equal(t, "work\n:4\n", out)
+	require.Empty(t, notes)
+	out, notes, err = runKeychain(t, k, "__complete", "location", "get", "--output", "j")
+	require.NoError(t, err)
+	require.Equal(t, "json\n:4\n", out)
+	require.Empty(t, notes)
+	require.Zero(t, k.reads+k.writes+k.deletes)
+	require.Zero(t, requests.Load())
 }

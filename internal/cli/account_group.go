@@ -64,8 +64,10 @@ func newAccountGroupCommand(opts *globalOptions) *cobra.Command {
 		}
 		return a.Delete(ctx, path)
 	})
-	return resource.Noun("permission-group", "permission-groups", "Manage permission groups", list, get,
+	group := resource.Noun("permission-group", "permission-groups", "Manage permission groups", list, get,
 		newAccountGroupCreate(opts), newAccountGroupUpdate(opts, columns), remove, newAccountPermissionCommand(opts))
+	completeStorageSelectors(group, accountGroupCompletion(opts))
+	return group
 }
 
 func accountGroupAPI(opts *globalOptions, cmd *cobra.Command) (core.PermissionGroupAPI, error) {
@@ -120,6 +122,7 @@ func newAccountGroupCreate(opts *globalOptions) *cobra.Command {
 	flags.StringVar(&req.OrganizationIdentifier, "organization", "", "organization identifier")
 	flags.StringArrayVar(&permissions, "permission", nil, "permission name or identifier (repeatable)")
 	command.Required(create, "name")
+	registerCompletion(create, "permission", permissionCompletion(opts, false))
 	return create
 }
 
@@ -177,6 +180,8 @@ func newAccountGroupUpdate(opts *globalOptions, columns []resource.Column[core.P
 	flags.BoolVar(&visible, "visible", false, "set group visibility")
 	flags.StringArrayVar(&add, "add-permission", nil, "permission name or identifier to add (repeatable)")
 	flags.StringArrayVar(&remove, "remove-permission", nil, "permission name or identifier to remove (repeatable)")
+	registerCompletion(update, "add-permission", permissionCompletion(opts, false))
+	registerCompletion(update, "remove-permission", permissionCompletion(opts, true))
 	return update
 }
 
@@ -220,15 +225,9 @@ func accountPermissionResolver(ctx context.Context, a core.PermissionGroupAPI, o
 			if identities != nil {
 				return identities, nil
 			}
-			permissions, err := a.ListPermissions(ctx, core.PermissionListParams{OrganizationIdentifier: organization})
-			if err != nil {
-				return nil, err
-			}
-			identities = make([]command.Identity, 0, len(permissions))
-			for _, p := range permissions {
-				identities = append(identities, command.Identity{ID: p.Identifier, Name: p.Name})
-			}
-			return identities, nil
+			var err error
+			identities, err = permissionIdentities(ctx, a, organization)
+			return identities, err
 		})
 		if err != nil {
 			return common.Resource{}, err
@@ -268,5 +267,53 @@ func newAccountPermissionCommand(opts *globalOptions) *cobra.Command {
 	})
 	list.Flags().StringVar(&organization, "organization", "", "filter by organization identifier")
 	list.Flags().StringVar(&service, "service", "", "filter by service name or identifier")
+	registerCompletion(list, "service", serviceCompletion(opts))
 	return resource.Noun("permission", "permissions", "Browse available permissions", list)
+}
+
+func permissionIdentities(ctx context.Context, a core.PermissionGroupAPI, organization string) ([]command.Identity, error) {
+	permissions, err := a.ListPermissions(ctx, core.PermissionListParams{OrganizationIdentifier: organization})
+	if err != nil {
+		return nil, err
+	}
+	identities := make([]command.Identity, 0, len(permissions))
+	for _, p := range permissions {
+		identities = append(identities, command.Identity{ID: p.Identifier, Name: p.Name})
+	}
+	return identities, nil
+}
+
+func permissionCompletion(opts *globalOptions, assigned bool) cobra.CompletionFunc {
+	return command.CompleteIdentities(func(ctx context.Context, cmd *cobra.Command, args []string, _ string) ([]command.Identity, error) {
+		a, err := accountGroupAPI(opts, cmd)
+		if err != nil {
+			return nil, err
+		}
+		if cmd.Flags().Lookup("organization") != nil {
+			org, err := cmd.Flags().GetString("organization")
+			if err != nil {
+				return nil, err
+			}
+			return permissionIdentities(ctx, a, org)
+		}
+		if len(args) == 0 {
+			return nil, nil
+		}
+		_, path, err := accountGroupPath(ctx, cmd, opts, args[0])
+		if err != nil {
+			return nil, err
+		}
+		group, err := a.Get(ctx, path)
+		if err != nil {
+			return nil, err
+		}
+		if !assigned {
+			return permissionIdentities(ctx, a, group.OrganizationIdentifier)
+		}
+		ids := make([]command.Identity, 0, len(group.Permissions))
+		for _, p := range group.Permissions {
+			ids = append(ids, command.Identity{ID: p.Identifier, Name: p.Name})
+		}
+		return ids, nil
+	})
 }

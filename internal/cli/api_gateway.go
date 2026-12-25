@@ -94,14 +94,7 @@ func (r frontierResource[T, P]) list(ctx context.Context, cmd *cobra.Command, sc
 }
 
 func (r frontierResource[T, P]) resolve(ctx context.Context, cmd *cobra.Command, input, scope string) (string, error) {
-	id, err := command.Resolve(ctx, r.noun, input, func(ctx context.Context) ([]command.Identity, error) {
-		items, err := r.list(ctx, cmd, scope, 0)
-		ids := make([]command.Identity, 0, len(items))
-		for i := range items {
-			ids = append(ids, r.identity(&items[i]))
-		}
-		return ids, err
-	})
+	id, err := command.Resolve(ctx, r.noun, input, func(ctx context.Context) ([]command.Identity, error) { return r.identities(ctx, cmd, scope) })
 	if err != nil {
 		return "", err
 	}
@@ -208,6 +201,16 @@ func (r frontierResource[T, P]) group(help string, verbs ...*cobra.Command) *cob
 		for _, cmd := range children {
 			cmd.Flags().String(r.scopeFlag, "", r.scopeFlag+" name or identifier")
 			command.Required(cmd, r.scopeFlag)
+			if r.scopeFlag == "api" {
+				registerCompletion(cmd, r.scopeFlag, frontierAPIs(r.opts).completion(false))
+			} else {
+				registerCompletion(cmd, r.scopeFlag, frontierEndpoints(r.opts).completion(false))
+			}
+		}
+	}
+	for _, cmd := range children {
+		if cmd.Name() != "list" && cmd.Name() != "create" {
+			cmd.ValidArgsFunction = firstCompletion(r.completion(true))
 		}
 	}
 	return resource.Noun(r.noun, r.plural, help, children...)
@@ -261,4 +264,27 @@ func newFrontierAPI(opts *globalOptions) *cobra.Command {
 	}
 	command.Required(create, "name")
 	return r.group("Manage Frontier APIs", create, update)
+}
+
+func (r frontierResource[T, P]) identities(ctx context.Context, cmd *cobra.Command, scope string) ([]command.Identity, error) {
+	items, err := r.list(ctx, cmd, scope, 0)
+	ids := make([]command.Identity, 0, len(items))
+	for i := range items {
+		ids = append(ids, r.identity(&items[i]))
+	}
+	return ids, err
+}
+
+func (r frontierResource[T, P]) completion(scoped bool) cobra.CompletionFunc {
+	return command.CompleteIdentities(func(ctx context.Context, cmd *cobra.Command, _ []string, _ string) ([]command.Identity, error) {
+		scope := ""
+		if scoped {
+			var err error
+			scope, err = r.scope(ctx, cmd)
+			if err != nil {
+				return nil, err
+			}
+		}
+		return r.identities(ctx, cmd, scope)
+	})
 }

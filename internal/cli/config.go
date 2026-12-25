@@ -7,6 +7,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/ProbstenHias/anexia-cli/internal/command"
 	"github.com/ProbstenHias/anexia-cli/internal/config"
 	"github.com/ProbstenHias/anexia-cli/internal/errmap"
 	"github.com/ProbstenHias/anexia-cli/internal/output"
@@ -56,6 +57,12 @@ func newConfigSetCommand(opts *globalOptions) *cobra.Command {
 		Short: "Set a config value",
 		Long:  "Set a config value. Valid keys are " + strings.Join(config.Keys, ", ") + ".",
 		Args:  cobra.ExactArgs(2),
+		ValidArgsFunction: positionalCompletions(command.CompleteValues(config.Keys...), func(cmd *cobra.Command, args []string, prefix string) ([]string, cobra.ShellCompDirective) {
+			if args[0] == "location" {
+				return locationCompletion(opts)(cmd, args, prefix)
+			}
+			return cobra.NoFileCompletions(cmd, args, prefix)
+		}),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			path, err := config.Path(opts.configPath)
 			if err != nil {
@@ -95,10 +102,11 @@ func newConfigSetCommand(opts *globalOptions) *cobra.Command {
 func newConfigGetCommand(opts *globalOptions) *cobra.Command {
 	columns := []string{"key", "value"}
 	cmd := &cobra.Command{
-		Use:   "get <key>",
-		Short: "Print a config value, with the token masked",
-		Long:  "Print a config value. Valid keys are " + strings.Join(config.Keys, ", ") + ". The token is masked.",
-		Args:  cobra.ExactArgs(1),
+		Use:               "get <key>",
+		Short:             "Print a config value, with the token masked",
+		Long:              "Print a config value. Valid keys are " + strings.Join(config.Keys, ", ") + ". The token is masked.",
+		Args:              cobra.ExactArgs(1),
+		ValidArgsFunction: firstCompletion(command.CompleteValues(config.Keys...)),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			cfg, err := config.Load(opts.configPath)
 			if err != nil {

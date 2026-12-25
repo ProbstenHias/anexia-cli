@@ -135,3 +135,5 @@ plaintext tokens stay in the file until the next login. If the keychain is unava
 A timeout or other write failure leaves the previous config unchanged.
 `config set token` always writes to the file. Local config inspection shows
 `keychain` for a stored keychain token without reading it.
+
+Shell completion never opens the keychain; remote suggestions require a flag, environment, or config-file token.

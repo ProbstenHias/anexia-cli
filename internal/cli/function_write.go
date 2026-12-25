@@ -47,6 +47,10 @@ func newFunctionWriteCommand(opts *globalOptions, create bool) *cobra.Command {
 		cmd = command.Update(opts, r.noun, r.columns, save)
 	}
 	fields.register(cmd)
+	registerCompletion(cmd, "app", appResource(opts).completion())
+	if !create {
+		cmd.ValidArgsFunction = firstCompletion(r.completion())
+	}
 	if create {
 		command.Required(cmd, "name", "app", "runtime", "entrypoint")
 	} else {

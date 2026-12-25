@@ -5,6 +5,8 @@ import (
 	"github.com/spf13/pflag"
 	kubernetesv1 "go.anx.io/go-anxcloud/pkg/apis/kubernetes/v1"
 
+	"github.com/ProbstenHias/anexia-cli/internal/command"
+
 	"github.com/ProbstenHias/anexia-cli/internal/errmap"
 	"github.com/ProbstenHias/anexia-cli/internal/resource"
 )
@@ -22,7 +24,7 @@ const (
 // newKubernetesNodePoolCommand exposes node-pool lifecycle verbs. The library
 // says node pools do not support updates, so update is intentionally absent.
 func newKubernetesNodePoolCommand(opts *globalOptions) *cobra.Command {
-	return resource.Command(opts, resource.Spec[kubernetesv1.NodePool, *kubernetesv1.NodePool]{
+	group := resource.Command(opts, resource.Spec[kubernetesv1.NodePool, *kubernetesv1.NodePool]{
 		Noun:   "node-pool",
 		Short:  "Work with Kubernetes node pools",
 		List:   true,
@@ -45,6 +47,17 @@ func newKubernetesNodePoolCommand(opts *globalOptions) *cobra.Command {
 			{Name: "name", Value: func(nodePool *kubernetesv1.NodePool) string { return nodePool.Name }},
 		},
 	})
+	for _, child := range group.Commands() {
+		if child.Flags().Lookup("cluster") != nil {
+			registerCompletion(child, "cluster", kubernetesClusterCompletion(opts))
+		}
+		if child.Name() == "get" || child.Name() == "delete" {
+			child.ValidArgsFunction = firstCompletion(kubernetesCompletion(opts, &kubernetesv1.NodePool{}, func(item kubernetesv1.NodePool) command.Identity {
+				return command.Identity{ID: item.Identifier, Name: item.Name, CompleteID: true}
+			}))
+		}
+	}
+	return group
 }
 
 // nodePoolCreateFlags validates human-sized resource values and converts them
