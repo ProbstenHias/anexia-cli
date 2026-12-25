@@ -1,5 +1,29 @@
 # Changelog
 
+## [0.10.0](https://github.com/ProbstenHias/anexia-cli/compare/v0.9.0...v0.10.0) (2026-12-24)
+
+
+### ⚠ BREAKING CHANGES
+
+* **cli:** organize commands by task and add login ([#37](https://github.com/ProbstenHias/anexia-cli/issues/37))
+
+### Features
+
+* add function and api gateway commands ([#44](https://github.com/ProbstenHias/anexia-cli/issues/44)) ([418cd00](https://github.com/ProbstenHias/anexia-cli/commit/418cd0049114050406df5cfcb0f7c2ea9bc532ca))
+* add scoop and linux packages ([#62](https://github.com/ProbstenHias/anexia-cli/issues/62)) ([83c156f](https://github.com/ProbstenHias/anexia-cli/commit/83c156ff690b596523b7c705f3b9c721df4903cf))
+* add user and permission group commands and rework inventory ([#45](https://github.com/ProbstenHias/anexia-cli/issues/45)) ([f6ab2c3](https://github.com/ProbstenHias/anexia-cli/commit/f6ab2c3200db8691484a63ae5aaf8eae75edf8e4))
+* **cli:** organize commands by task and add login ([#37](https://github.com/ProbstenHias/anexia-cli/issues/37)) ([3036575](https://github.com/ProbstenHias/anexia-cli/commit/3036575ad6b635b1dd557ba9b30bbcc2acc58b1a))
+* **dns:** address zones and records by name ([#40](https://github.com/ProbstenHias/anexia-cli/issues/40)) ([66ea649](https://github.com/ProbstenHias/anexia-cli/commit/66ea64974c6073e6e2a54dcaa704c7b129a82e25))
+* **network:** rework prefix and address commands ([#39](https://github.com/ProbstenHias/anexia-cli/issues/39)) ([6b066a0](https://github.com/ProbstenHias/anexia-cli/commit/6b066a001da7b5fccbf8dc1d4fe543352faf4c14))
+* **storage:** add object storage commands ([#47](https://github.com/ProbstenHias/anexia-cli/issues/47)) ([de3e99f](https://github.com/ProbstenHias/anexia-cli/commit/de3e99f7bcce51b20e52e54601ba53878329bda6))
+* support go install ([#65](https://github.com/ProbstenHias/anexia-cli/issues/65)) ([5a9abdd](https://github.com/ProbstenHias/anexia-cli/commit/5a9abddb1343128ab78ae2bd9e5cddd9ed77fe92))
+* **vm:** manage the full virtual machine lifecycle ([#38](https://github.com/ProbstenHias/anexia-cli/issues/38)) ([ecd840a](https://github.com/ProbstenHias/anexia-cli/commit/ecd840a958d903c0747898c40d0593d21965c37e))
+
+
+### Bug Fixes
+
+* replace deprecated homebrew cask settings ([#63](https://github.com/ProbstenHias/anexia-cli/issues/63)) ([ecb0aef](https://github.com/ProbstenHias/anexia-cli/commit/ecb0aef056e8796976273ce464364d8885e67ba8))
+
 ## [0.9.0](https://github.com/ProbstenHias/anexia-cli/compare/v0.8.0...v0.9.0) (2026-12-23)
 
 

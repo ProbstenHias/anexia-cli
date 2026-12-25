@@ -8,6 +8,7 @@ import (
 
 	"github.com/ProbstenHias/anexia-cli/internal/config"
 	"github.com/ProbstenHias/anexia-cli/internal/errmap"
+	"github.com/ProbstenHias/anexia-cli/internal/output"
 )
 
 func newConfigCommand(opts *globalOptions) *cobra.Command {
@@ -105,7 +106,8 @@ func newConfigGetCommand(opts *globalOptions) *cobra.Command {
 }
 
 func newConfigViewCommand(opts *globalOptions) *cobra.Command {
-	return &cobra.Command{
+	columns := []string{"key", "value"}
+	cmd := &cobra.Command{
 		Use:   "view",
 		Short: "Show the stored config with the token masked",
 		Args:  cobra.NoArgs,
@@ -129,10 +131,11 @@ func newConfigViewCommand(opts *globalOptions) *cobra.Command {
 				})
 			}
 
-			return w.Table([]string{"key", "value"}, [][]string{
+			return w.Table(columns, [][]string{
 				{"token", redacted.Token},
 				{"api_base_url", redacted.APIBaseURL},
 			})
 		},
 	}
+	return output.Selectable(cmd, false, columns...)
 }

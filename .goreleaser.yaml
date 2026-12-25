@@ -8,9 +8,10 @@ release:
 before:
   hooks:
     - go mod tidy
+    - go run ./internal/tools/gendocs
 
 builds:
-  - main: .
+  - main: ./cmd/anexia
     binary: anexia
     env:
       - CGO_ENABLED=0
@@ -31,6 +32,16 @@ archives:
     format_overrides:
       - goos: windows
         formats: [zip]
+    files:
+      - LICENSE
+      - README.md
+      - CHANGELOG.md
+      - src: bin/release-docs/man/*.1
+        dst: man
+        strip_parent: true
+      - src: bin/release-docs/completions/*
+        dst: completions
+        strip_parent: true
 
 checksum:
   name_template: checksums.txt
@@ -39,6 +50,12 @@ homebrew_casks:
   - name: anexia
     binaries:
       - anexia
+    manpages:
+      - man/*.1
+    completions:
+      bash: completions/anexia
+      zsh: completions/_anexia
+      fish: completions/anexia.fish
     repository:
       owner: ProbstenHias
       name: homebrew-tap
@@ -50,16 +67,52 @@ homebrew_casks:
         private_key: '{{ .Env.HOMEBREW_TAP_DEPLOY_KEY }}'
     homepage: https://github.com/ProbstenHias/anexia-cli
     description: Command-line interface for the Anexia Engine API
-    url:
-      verified: github.com/ProbstenHias/anexia-cli/
     # The binary is neither signed nor notarized, so macOS quarantines it and
     # reports "anexia is damaged". Strip the quarantine bit on install instead.
     hooks:
       post:
-        install: |
-          if OS.mac?
-            system_command "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "#{staged_path}/anexia"]
+        install_steps: |
+          on_macos do
+            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/anexia"]
           end
+
+scoops:
+  - name: anexia
+    repository:
+      owner: ProbstenHias
+      name: scoop-bucket
+      branch: main
+      # Same approach as the Homebrew tap: a deploy key scoped to the bucket.
+      git:
+        url: git@github.com:ProbstenHias/scoop-bucket.git
+        private_key: '{{ .Env.SCOOP_BUCKET_DEPLOY_KEY }}'
+    homepage: https://github.com/ProbstenHias/anexia-cli
+    description: Command-line interface for the Anexia Engine API
+    license: MIT
+
+nfpms:
+  - package_name: anexia
+    formats: [deb, rpm, apk]
+    contents:
+      - src: bin/release-docs/man/*.1
+        dst: /usr/share/man/man1/
+      - src: bin/release-docs/completions/anexia
+        dst: /usr/share/bash-completion/completions/anexia
+      - src: bin/release-docs/completions/_anexia
+        dst: /usr/share/zsh/vendor-completions/_anexia
+        packager: deb
+      - src: bin/release-docs/completions/_anexia
+        dst: /usr/share/zsh/site-functions/_anexia
+        packager: rpm
+      - src: bin/release-docs/completions/_anexia
+        dst: /usr/share/zsh/site-functions/_anexia
+        packager: apk
+      - src: bin/release-docs/completions/anexia.fish
+        dst: /usr/share/fish/vendor_completions.d/anexia.fish
+    maintainer: Matthias Weilinger <19551301+ProbstenHias@users.noreply.github.com>
+    homepage: https://github.com/ProbstenHias/anexia-cli
+    description: Command-line interface for the Anexia Engine API
+    license: MIT
 
 # release-please owns the changelog. It writes CHANGELOG.md and the release notes
 # before goreleaser runs, so letting goreleaser generate its own notes would only

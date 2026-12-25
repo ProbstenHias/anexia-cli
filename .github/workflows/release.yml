@@ -43,6 +43,8 @@ jobs:
           args: release --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          # The default GITHUB_TOKEN cannot write to ProbstenHias/homebrew-tap,
-          # so the cask is pushed with a deploy key scoped to that repository.
+          # The default GITHUB_TOKEN cannot write to other repositories, so the
+          # cask and the Scoop manifest are each pushed with a deploy key scoped
+          # to the target repository.
           HOMEBREW_TAP_DEPLOY_KEY: ${{ secrets.HOMEBREW_TAP_DEPLOY_KEY }}
+          SCOOP_BUCKET_DEPLOY_KEY: ${{ secrets.SCOOP_BUCKET_DEPLOY_KEY }}

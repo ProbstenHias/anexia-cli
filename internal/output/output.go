@@ -4,6 +4,7 @@ package output
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"strconv"
@@ -59,6 +60,7 @@ type Writer struct {
 	out       io.Writer
 	format    Format
 	noHeaders bool
+	selection Selection
 }
 
 // NewWriter returns a Writer that renders to out using format f.
@@ -79,6 +81,14 @@ func (w *Writer) Format() Format {
 // Table writes rows in the writer's tabular format: aligned columns with
 // uppercased headers for table, raw tab-separated fields for tsv.
 func (w *Writer) Table(headers []string, rows [][]string) error {
+	if w.selection.columns != nil {
+		headers = selectCells(headers, w.selection.columns)
+		selected := make([][]string, len(rows))
+		for i, row := range rows {
+			selected[i] = selectCells(row, w.selection.columns)
+		}
+		rows = selected
+	}
 	if w.format == FormatTSV {
 		return w.tsv(headers, rows)
 	}
@@ -148,6 +158,21 @@ func flatten(fields []string) string {
 // Object writes v in the writer's structured format. Callers must only use it
 // when Format().Structured() reports true.
 func (w *Writer) Object(v any) error {
+	if w.selection.query != nil {
+		result, err := w.selection.evaluate(v)
+		if err != nil {
+			if w.selection.mutation {
+				// The response can hold values the API never returns again, such as secrets.
+				return errors.Join(err, w.encode(v))
+			}
+			return err
+		}
+		v = result
+	}
+	return w.encode(v)
+}
+
+func (w *Writer) encode(v any) error {
 	if w.format == FormatYAML {
 		return w.yaml(v)
 	}
