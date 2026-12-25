@@ -33,7 +33,7 @@ func (*k8sPatch) FilterAPIRequest(_ context.Context, r *http.Request) (*http.Req
 func newK8sClusterSettings(opts *globalOptions, columns []resource.Column[k8sv1.Cluster]) *cobra.Command {
 	texts := map[string]k8sSetting{
 		"name":                        {"name", "new cluster name"},
-		"api-server-allowlist":        {"apiserver_allowlist", "space-separated CIDRs allowed to reach the API server; empty removes restrictions"},
+		"api-server-allowlist":        {"apiserver_allowlist", "space-separated CIDRs allowed to reach the API server; replace the existing set"},
 		"maintenance-window-start":    {"maintenance_window_start_time", "start of the maintenance window as Engine text; use the format shown in the Engine"},
 		"maintenance-window-duration": {"maintenance_window_duration", "length of the maintenance window as Engine text; use the format shown in the Engine"},
 	}
@@ -68,6 +68,7 @@ func newK8sClusterSettings(opts *globalOptions, columns []resource.Column[k8sv1.
 		if err != nil {
 			return k8sv1.Cluster{}, err
 		}
+		c = k8sv1.Cluster{Identifier: c.Identifier}
 		if err := a.Get(ctx, &c); err != nil {
 			return c, fmt.Errorf("update was applied, but reading it back failed: %w", err)
 		}
@@ -123,10 +124,10 @@ func newK8sNodePoolUpdate(opts *globalOptions, columns []resource.Column[k8sv1.N
 		"dns-ipv4-secondary":    {"dns_v4_2", "secondary DNS server IPv4 address"},
 		"dns-ipv6-primary":      {"dns_v6_1", "primary DNS server IPv6 address"},
 		"dns-ipv6-secondary":    {"dns_v6_2", "secondary DNS server IPv6 address"},
-		"taints":                {"taints", "Kubernetes taints that control which workloads may run on these nodes"},
-		"labels":                {"labels", "Kubernetes labels to attach to nodes for selection and scheduling"},
-		"annotations":           {"annotations", "Kubernetes annotations to attach to nodes"},
-		"ssh-public-keys":       {"sshpubkeys", "SSH public keys allowed to log in to nodes"},
+		"taints":                {"taints", "Kubernetes taints in Engine text format (key=value:effect); replace the existing set"},
+		"labels":                {"labels", "Kubernetes labels in Engine text format (key=value); replace the existing set"},
+		"annotations":           {"annotations", "Kubernetes annotations in Engine text format (key=value); replace the existing set"},
+		"ssh-public-keys":       {"sshpubkeys", "OpenSSH public keys in Engine text format; replace the existing set"},
 	}
 	bools := map[string]k8sSetting{
 		"autoscaler-enabled": {"autoscaler_enabled", "let the Kubernetes autoscaler change the node count"},
@@ -193,6 +194,7 @@ func newK8sNodePoolUpdate(opts *globalOptions, columns []resource.Column[k8sv1.N
 		if err := a.Update(ctx, &k8sPatch{id: p.Identifier, collection: "node_pool", fields: fields}); err != nil {
 			return p, err
 		}
+		p = k8sv1.NodePool{Identifier: p.Identifier}
 		if err := a.Get(ctx, &p); err != nil {
 			return p, fmt.Errorf("update was applied, but reading it back failed: %w", err)
 		}

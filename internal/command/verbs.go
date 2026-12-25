@@ -61,6 +61,14 @@ func Update[T any](env Env, noun string, columns []resource.Column[T], update fu
 	return objectVerb(env, "update", "Update "+noun, "updating "+noun, true, columns, update)
 }
 
+// DeletionWaitError reports a polling failure after the delete request succeeded.
+func DeletionWaitError(err error) error {
+	if err == nil {
+		return nil
+	}
+	return fmt.Errorf("deletion was started, but completion could not be confirmed: %w", err)
+}
+
 // Delete confirms removal and reports either its completion or its start.
 func Delete(env Env, noun string, async bool, identify func(context.Context, *cobra.Command, string) (Identity, error), remove func(context.Context, *cobra.Command, string) error) *cobra.Command {
 	return verb("delete", "Delete "+noun, true, func(cmd *cobra.Command, args []string) error {

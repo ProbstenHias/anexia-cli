@@ -106,13 +106,13 @@ func newKubernetesClusterCommand(opts *globalOptions) *cobra.Command {
 		if wait, err := cmd.Flags().GetBool("wait"); err != nil || !wait {
 			return err
 		}
-		return k8sWait(cmd, opts, "cluster deletion", func(poll context.Context) (bool, error) {
+		return command.DeletionWaitError(k8sWait(cmd, opts, "cluster deletion", func(poll context.Context) (bool, error) {
 			err := a.Get(poll, &c)
 			if errmap.IsNotFound(err) {
 				return true, nil
 			}
 			return false, err
-		})
+		}))
 	})
 	command.WaitFlags(remove)
 	remove.PreRunE = func(cmd *cobra.Command, _ []string) error { return k8sValidateWait(cmd) }
