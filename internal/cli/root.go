@@ -261,6 +261,7 @@ func NewRootCommand(d Deps) *cobra.Command {
 		values = append(values, string(format))
 	}
 	registerCompletion(root, "output", command.CompleteValues(values...))
+	registerCompletion(root, "columns", output.CompleteColumns)
 
 	help := newHelpCommand(root)
 	root.SetHelpCommand(help)

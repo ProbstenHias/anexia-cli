@@ -17,7 +17,7 @@ func CompleteIdentities(list func(context.Context, *cobra.Command, []string, str
 		ctx, cancel := context.WithTimeout(context.WithValue(cmd.Context(), completionLookup{}, true), 2*time.Second)
 		defer cancel()
 		items, err := list(ctx, cmd, args, prefix)
-		if err != nil || ctx.Err() != nil {
+		if err != nil {
 			return nil, cobra.ShellCompDirectiveNoFileComp
 		}
 		return identitySuggestions(items, prefix), cobra.ShellCompDirectiveNoFileComp

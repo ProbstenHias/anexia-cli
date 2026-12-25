@@ -63,6 +63,7 @@ func newVLANList(opts *globalOptions) *cobra.Command {
 	})
 	cmd.Flags().StringVar(&status, "status", "", "filter VLANs by status")
 	cmd.Flags().StringVar(&location, "location", "", "filter by location name, code or identifier")
+	registerCompletion(cmd, "location", locationCompletion(opts))
 	return cmd
 }
 
@@ -120,6 +121,7 @@ func newVLANCreate(opts *globalOptions) *cobra.Command {
 		return sdk.V1().Vlans().Create(ctx, request)
 	})
 	cmd.Flags().StringVar(&location, "location", "", "location name, code or identifier")
+	registerCompletion(cmd, "location", locationCompletion(opts))
 	cmd.Flags().StringVar(&payload.DescriptionCustomer, "description", "", "customer description")
 	cmd.Flags().BoolVar(&payload.VMProvisioning, "vm-provisioning", false, "allow VM provisioning")
 	command.Required(cmd, "location")

@@ -83,6 +83,7 @@ func newVMCreate(opts *globalOptions) *cobra.Command {
 	flags := cmd.Flags()
 	flags.StringVar(&input.name, "name", "", "VM hostname")
 	flags.StringVar(&input.location, "location", "", "vSphere location code, name or ID")
+	registerCompletion(cmd, "location", provisioningLocationCompletion(opts))
 	flags.StringVar(&input.template, "template", "", "template name or ID")
 	flags.StringVar(&input.build, "build", "", "template build (newest by default)")
 	flags.IntVar(&input.cpus, "cpus", 0, "number of CPUs")

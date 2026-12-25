@@ -25,7 +25,11 @@ import (
 )
 
 func newNetworkAddressCommand(opts *globalOptions) *cobra.Command {
-	return resource.Noun("address", "addresses", "Work with Anexia IP addresses", addressList(opts), addressGet(opts), addressCreate(opts), addressUpdate(opts), addressDelete(opts), addressReserve(opts))
+	get, update, remove := addressGet(opts), addressUpdate(opts), addressDelete(opts)
+	for _, cmd := range []*cobra.Command{get, update, remove} {
+		cmd.ValidArgsFunction = firstCompletion(addressCompletion(opts))
+	}
+	return resource.Noun("address", "addresses", "Work with Anexia IP addresses", addressList(opts), get, addressCreate(opts), update, remove, addressReserve(opts))
 }
 
 func versionValue(version int) string {
@@ -77,8 +81,11 @@ func addressList(opts *globalOptions) *cobra.Command {
 	flags := cmd.Flags()
 	flags.StringVar(&filter.Search, "search", "", "filter by search term")
 	flags.StringVar(&filter.Prefix, "prefix", "", "prefix CIDR or identifier")
+	registerCompletion(cmd, "prefix", prefixCompletion(opts))
 	flags.StringVar(&filter.Vlan, "vlan", "", "VLAN name or identifier")
+	registerCompletion(cmd, "vlan", vlanCompletion(opts))
 	flags.StringVar(&filter.Location, "location", "", "location code, name or identifier")
+	registerCompletion(cmd, "location", locationCompletion(opts))
 	flags.StringVar(&filter.OrganizationIdentifier, "organization", "", "organization identifier")
 	flags.StringVar(&filter.Status, "status", "", "address status")
 	flags.StringVar(&filter.RdnsName, "rdns", "", "reverse DNS name")
@@ -161,18 +168,7 @@ func addressPath(ctx context.Context, cmd *cobra.Command, api ipam.AddressAPI, i
 	if ip, err := netip.ParseAddr(input); err == nil && ip.Zone() == "" {
 		input = ip.String()
 	}
-	id, err := command.Resolve(ctx, "address", input, func(ctx context.Context) ([]command.Identity, error) {
-		items, err := command.Walk(ctx, cmd.ErrOrStderr(), 0, command.SDKPage(api.ListPageFetcher(ipam.AddressListParams{Search: input})))
-		ids := make([]command.Identity, 0, len(items))
-		for _, a := range items {
-			name := a.Name
-			if ip, err := netip.ParseAddr(name); err == nil {
-				name = ip.String()
-			}
-			ids = append(ids, command.Identity{ID: a.Identifier, Name: name})
-		}
-		return ids, err
-	})
+	id, err := command.Resolve(ctx, "address", input, func(ctx context.Context) ([]command.Identity, error) { return addressIdentities(ctx, cmd, api, input) })
 	if err != nil {
 		return "", err
 	}
@@ -285,6 +281,7 @@ func addressCreate(opts *globalOptions) *cobra.Command {
 	})
 	flags := cmd.Flags()
 	flags.StringVar(&request.Prefix, "prefix", "", "prefix CIDR or identifier")
+	registerCompletion(cmd, "prefix", prefixCompletion(opts))
 	flags.StringVar(&request.Name, "address", "", "IP address to create")
 	flags.StringVar(&request.DescriptionCustomer, "description", "", "customer description")
 	flags.StringVar(&request.RdnsName, "rdns", "", "reverse DNS name")
@@ -431,8 +428,11 @@ func addressReserve(opts *globalOptions) *cobra.Command {
 	}}
 	flags := cmd.Flags()
 	flags.StringVar(&location, "location", "", "location code, name or identifier")
+	registerCompletion(cmd, "location", locationCompletion(opts))
 	flags.StringVar(&vlan, "vlan", "", "VLAN name or identifier")
+	registerCompletion(cmd, "vlan", vlanCompletion(opts))
 	flags.StringVar(&prefix, "prefix", "", "prefix CIDR or identifier")
+	registerCompletion(cmd, "prefix", prefixCompletion(opts))
 	flags.IntVar(&count, "count", 1, "number of random addresses")
 	flags.IntVar(&version, "ip-version", 0, "IP version, 4 or 6")
 	registerCompletion(cmd, "ip-version", command.CompleteValues("4", "6"))
@@ -440,4 +440,27 @@ func addressReserve(opts *globalOptions) *cobra.Command {
 	flags.StringSliceVar(&ips, "ip", nil, "specific IP addresses to reserve (repeat or comma-separate)")
 	command.Required(cmd, "location", "vlan")
 	return output.Selectable(cmd, true, columns...)
+}
+
+func addressIdentities(ctx context.Context, cmd *cobra.Command, api ipam.AddressAPI, input string) ([]command.Identity, error) {
+	items, err := command.Walk(ctx, cmd.ErrOrStderr(), 0, command.SDKPage(api.ListPageFetcher(ipam.AddressListParams{Search: input})))
+	ids := make([]command.Identity, 0, len(items))
+	for _, a := range items {
+		name := a.Name
+		if ip, err := netip.ParseAddr(name); err == nil {
+			name = ip.String()
+		}
+		ids = append(ids, command.Identity{ID: a.Identifier, Name: name})
+	}
+	return ids, err
+}
+
+func addressCompletion(opts *globalOptions) cobra.CompletionFunc {
+	return command.CompleteIdentities(func(ctx context.Context, cmd *cobra.Command, _ []string, input string) ([]command.Identity, error) {
+		c, err := opts.SDK(cmd.Flags())
+		if err != nil {
+			return nil, err
+		}
+		return addressIdentities(ctx, cmd, c.V1().Ipam().Addresses(), input)
+	})
 }

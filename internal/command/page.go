@@ -50,6 +50,9 @@ func WalkPages[T any](ctx context.Context, notices io.Writer, limit, size int, f
 			return items, nil
 		}
 		if err := ctx.Err(); err != nil {
+			if completing && errors.Is(err, context.DeadlineExceeded) {
+				return items, nil
+			}
 			return nil, err
 		}
 		if page > 1 && interactive && len(items) >= (page-1)*size {
@@ -59,6 +62,9 @@ func WalkPages[T any](ctx context.Context, notices io.Writer, limit, size int, f
 		}
 		batch, err := fetch(ctx, page, size)
 		if err != nil {
+			if completing && errors.Is(ctx.Err(), context.DeadlineExceeded) {
+				return items, nil
+			}
 			if page == 1 || !errmap.IsNotFound(err) {
 				return nil, err
 			}

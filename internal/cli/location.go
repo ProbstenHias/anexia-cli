@@ -146,12 +146,30 @@ func locationIdentities(items []core.LocationListItem) []command.Identity {
 }
 
 func locationCompletion(opts *globalOptions) cobra.CompletionFunc {
+	return coreLocationCompletion(opts, false)
+}
+
+func coreLocationCompletion(opts *globalOptions, idsOnly bool) cobra.CompletionFunc {
 	return command.CompleteIdentities(func(ctx context.Context, cmd *cobra.Command, _ []string, _ string) ([]command.Identity, error) {
 		sdk, err := opts.SDK(cmd.Flags())
 		if err != nil {
 			return nil, err
 		}
 		items, err := listLocations(ctx, cmd, sdk, 0)
-		return locationIdentities(items), err
+		identities := locationIdentities(items)
+		for i := range identities {
+			identities[i].CompleteID = idsOnly
+		}
+		return identities, err
+	})
+}
+
+func provisioningLocationCompletion(opts *globalOptions) cobra.CompletionFunc {
+	return command.CompleteIdentities(func(ctx context.Context, cmd *cobra.Command, _ []string, _ string) ([]command.Identity, error) {
+		sdk, err := opts.SDK(cmd.Flags())
+		if err != nil {
+			return nil, err
+		}
+		return command.VSphereLocationIdentities(ctx, cmd.ErrOrStderr(), sdk)
 	})
 }

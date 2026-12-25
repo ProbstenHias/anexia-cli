@@ -70,14 +70,7 @@ func CoreLocation(ctx context.Context, notices io.Writer, sdk *anxsdk.Client, in
 
 // VSphereLocation resolves a location against the vSphere provisioning list.
 func VSphereLocation(ctx context.Context, notices io.Writer, sdk *anxsdk.Client, input string) (string, error) {
-	return Resolve(ctx, "vSphere location", input, func(ctx context.Context) ([]Identity, error) {
-		items, err := Walk(ctx, notices, 0, SDKPage(sdk.V1().VSphere().Provisioning().ListLocationPageFetcher()))
-		matches := make([]Identity, 0, len(items))
-		for _, item := range items {
-			matches = append(matches, Identity{ID: item.ID, Name: item.Name, Code: item.Code})
-		}
-		return matches, err
-	})
+	return Resolve(ctx, "vSphere location", input, func(ctx context.Context) ([]Identity, error) { return VSphereLocationIdentities(ctx, notices, sdk) })
 }
 
 // PathID validates and escapes an identifier for one SDK path segment.
@@ -90,4 +83,14 @@ func PathID(noun, id string) (string, error) {
 		return "", errmap.Usagef("invalid %s identifier %q", noun, id)
 	}
 	return url.PathEscape(id), nil
+}
+
+// VSphereLocationIdentities lists selectable provisioning locations.
+func VSphereLocationIdentities(ctx context.Context, notices io.Writer, sdk *anxsdk.Client) ([]Identity, error) {
+	items, err := Walk(ctx, notices, 0, SDKPage(sdk.V1().VSphere().Provisioning().ListLocationPageFetcher()))
+	matches := make([]Identity, 0, len(items))
+	for _, item := range items {
+		matches = append(matches, Identity{ID: item.ID, Name: item.Name, Code: item.Code})
+	}
+	return matches, err
 }

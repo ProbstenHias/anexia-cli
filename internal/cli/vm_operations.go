@@ -86,6 +86,7 @@ func newVMList(opts *globalOptions) *cobra.Command {
 	cmd.Flags().StringVar(&name, "name", "", "match part of the VM name, ignoring case")
 	cmd.Flags().StringVar(&tag, "tag", "", "match a tag")
 	cmd.Flags().StringVar(&location, "location", "", "location code, name or ID")
+	registerCompletion(cmd, "location", locationCompletion(opts))
 	cmd.MarkFlagsMutuallyExclusive("name", "tag")
 	return cmd
 }

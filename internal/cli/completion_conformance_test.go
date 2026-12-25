@@ -1,0 +1,44 @@
+package cli_test
+
+import (
+	"reflect"
+	"strings"
+	"testing"
+
+	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
+
+	"github.com/ProbstenHias/anexia-cli/internal/cli"
+)
+
+func TestNetworkSelectorCompletions(t *testing.T) {
+	root := cli.NewRootCommand(cli.Deps{})
+	for _, noun := range []string{"prefix", "address"} {
+		for _, verb := range []string{"get", "update", "delete"} {
+			cmd, _, err := root.Find([]string{noun, verb})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if cmd.ValidArgsFunction == nil || reflect.ValueOf(cmd.ValidArgsFunction).Pointer() == reflect.ValueOf(cobra.NoFileCompletions).Pointer() {
+				t.Errorf("%s: missing selector completion", cmd.CommandPath())
+			}
+		}
+	}
+	var visit func(*cobra.Command)
+	visit = func(cmd *cobra.Command) {
+		cmd.LocalFlags().VisitAll(func(f *pflag.Flag) {
+			complete, ok := cmd.GetFlagCompletionFunc(f.Name)
+			if !ok {
+				t.Errorf("%s --%s: no completion registered", cmd.CommandPath(), f.Name)
+				return
+			}
+			if strings.Contains(" location vlan add-vlan prefix ", " "+f.Name+" ") && reflect.ValueOf(complete).Pointer() == reflect.ValueOf(cobra.NoFileCompletions).Pointer() {
+				t.Errorf("%s --%s: missing resource completion", cmd.CommandPath(), f.Name)
+			}
+		})
+		for _, child := range cmd.Commands() {
+			visit(child)
+		}
+	}
+	visit(root)
+}

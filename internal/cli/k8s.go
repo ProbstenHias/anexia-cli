@@ -46,6 +46,11 @@ func newKubernetesClusterCommand(opts *globalOptions) *cobra.Command {
 		},
 	})
 	cmd.AddCommand(newKubernetesClusterUpdateCommand(opts))
+	for _, child := range cmd.Commands() {
+		if child.Name() == "create" {
+			registerCompletion(child, "location", coreLocationCompletion(opts, true))
+		}
+	}
 	return cmd
 }
 

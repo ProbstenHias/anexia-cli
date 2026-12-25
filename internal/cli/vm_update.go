@@ -42,6 +42,7 @@ func newVMUpdate(opts *globalOptions) *cobra.Command {
 	flags.StringArrayVar(&in.change, "change-disk", nil, "grow or change a disk: ID:GIB[:TYPE] (repeatable)")
 	flags.StringArrayVar(&in.remove, "delete-disk", nil, "delete a disk by its ID (repeatable, confirmation required)")
 	flags.StringVar(&in.vlan, "add-vlan", "", "add a NIC to this VLAN name or ID (VM must be powered off)")
+	registerCompletion(cmd, "add-vlan", vlanCompletion(opts))
 	flags.StringArrayVar(&in.ips, "ip", nil, "IP address or ID for the new NIC (repeatable)")
 	flags.StringVar(&in.nic, "nic-type", defaultVMNICType, "type for the new NIC")
 	flags.BoolVar(&in.reboot, "allow-reboot", false, "allow the Engine to reboot if necessary (confirmation required)")

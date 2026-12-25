@@ -78,6 +78,7 @@ func newVMTemplate(opts *globalOptions) *cobra.Command {
 		location, templateType *string
 	}{{list, &listLocation, &listType}, {get, &getLocation, &getType}} {
 		entry.cmd.Flags().StringVar(entry.location, "location", "", "vSphere location code, name or ID")
+		registerCompletion(entry.cmd, "location", provisioningLocationCompletion(opts))
 		entry.cmd.Flags().StringVar(entry.templateType, "type", string(vspherev1.TypeTemplate), "templates or from_scratch")
 		command.Required(entry.cmd, "location")
 		registerCompletion(entry.cmd, "type", command.CompleteValues("templates", "from_scratch"))
@@ -189,6 +190,7 @@ func newVMFreeIP(opts *globalOptions) *cobra.Command {
 		return limitVMReferences(items, limit), err
 	})
 	list.Flags().StringVar(&location, "location", "", "vSphere location code, name or ID")
+	registerCompletion(list, "location", provisioningLocationCompletion(opts))
 	list.Flags().StringVar(&vlan, "vlan", "", "VLAN name or ID")
 	registerCompletion(list, "vlan", vlanCompletion(opts))
 	command.Required(list, "location", "vlan")
