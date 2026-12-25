@@ -1,0 +1,82 @@
+package cli
+
+import (
+	"context"
+	"strings"
+
+	"github.com/anexia/go-anxsdk/paging"
+	"github.com/anexia/go-anxsdk/v1/lbaas"
+	"github.com/spf13/cobra"
+
+	"github.com/ProbstenHias/anexia-cli/internal/command"
+	"github.com/ProbstenHias/anexia-cli/internal/resource"
+)
+
+func lbReadOnly[L, G any](opts *globalOptions, noun, plural string, identity func(*L) command.Identity, getID func(*G) command.Identity, client func(lbaas.API) (paging.PageFetcher[L], func(context.Context, string) (G, error))) *cobra.Command {
+	list := func(ctx context.Context, cmd *cobra.Command, limit int) ([]L, error) {
+		sdk, err := opts.SDK(cmd.Flags())
+		if err != nil {
+			return nil, err
+		}
+		fetch, _ := client(sdk.V1().LBaaS())
+		return command.Walk(ctx, cmd.ErrOrStderr(), limit, command.SDKPage(fetch))
+	}
+	get := func(ctx context.Context, cmd *cobra.Command, input string) (G, error) {
+		var item G
+		id, err := command.Resolve(ctx, noun, input, func(ctx context.Context) ([]command.Identity, error) {
+			items, err := list(ctx, cmd, 0)
+			matches := make([]command.Identity, len(items))
+			for i := range items {
+				matches[i] = identity(&items[i])
+			}
+			return matches, err
+		})
+		if err != nil {
+			return item, err
+		}
+		id, err = command.PathID(noun, id)
+		if err != nil {
+			return item, err
+		}
+		sdk, err := opts.SDK(cmd.Flags())
+		if err != nil {
+			return item, err
+		}
+		_, fetch := client(sdk.V1().LBaaS())
+		return fetch(ctx, id)
+	}
+	return resource.Noun(noun, plural, "Read "+strings.ReplaceAll(plural, "-", " "),
+		command.List(opts, plural, lbIdentityColumns(identity), list), command.Get(opts, noun, lbIdentityColumns(getID), get))
+}
+
+func newLBMapCommand(opts *globalOptions) *cobra.Command {
+	return lbReadOnly(opts, "map", "maps", func(o *lbaas.MapListItem) command.Identity {
+		return command.Identity{ID: o.Identifier, Name: o.Name}
+	}, func(o *lbaas.MapGetResponse) command.Identity { return command.Identity{ID: o.Identifier} },
+		func(a lbaas.API) (paging.PageFetcher[lbaas.MapListItem], func(context.Context, string) (lbaas.MapGetResponse, error)) {
+			c := a.Maps()
+			return c.ListPageFetcher(lbaas.MapListParams{}), c.Get
+		})
+}
+
+func newLBCertificateCommand(opts *globalOptions) *cobra.Command {
+	return lbReadOnly(opts, "certificate", "certificates", func(o *lbaas.SslListItem) command.Identity {
+		return command.Identity{ID: o.Identifier, Name: o.Name}
+	}, func(o *lbaas.SslGetResponse) command.Identity { return command.Identity{ID: o.Identifier} },
+		func(a lbaas.API) (paging.PageFetcher[lbaas.SslListItem], func(context.Context, string) (lbaas.SslGetResponse, error)) {
+			c := a.Ssls()
+			return c.ListPageFetcher(lbaas.SslListParams{}), c.Get
+		})
+}
+
+func newLBSwitchingRuleCommand(opts *globalOptions) *cobra.Command {
+	return lbReadOnly(opts, "backend-switching-rule", "backend-switching-rules", func(o *lbaas.BackendSwitchingRuleListItem) command.Identity {
+		return command.Identity{ID: o.Identifier, Name: o.Name}
+	}, func(o *lbaas.BackendSwitchingRuleGetResponse) command.Identity {
+		return command.Identity{ID: o.Identifier, Name: o.Name}
+	},
+		func(a lbaas.API) (paging.PageFetcher[lbaas.BackendSwitchingRuleListItem], func(context.Context, string) (lbaas.BackendSwitchingRuleGetResponse, error)) {
+			c := a.BackendSwitchingRules()
+			return c.ListPageFetcher(lbaas.BackendSwitchingRuleListParams{}), c.Get
+		})
+}
