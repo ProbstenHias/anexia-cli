@@ -56,6 +56,7 @@ func TestLogoutSelectedAccount(t *testing.T) {
 	out, notes, err := run(t, "logout", "--account", "work")
 	require.NoError(t, err)
 	require.Contains(t, out+notes, "ANEXIA_TOKEN")
+	require.Contains(t, out+notes, "removed saved API token")
 	require.NotContains(t, out+notes, "secret")
 	cfg, err := config.Load(path)
 	require.NoError(t, err)
@@ -66,4 +67,10 @@ func TestLogoutSelectedAccount(t *testing.T) {
 	require.NoError(t, err)
 	_, _, err = run(t, "logout", "--account", "missing")
 	require.ErrorIs(t, err, errmap.ErrUsage)
+}
+
+func TestWhoamiRejectsMalformedExplicitBaseURL(t *testing.T) {
+	isolate(t)
+	_, _, err := run(t, "whoami", "--token", "fake", "--api-base-url", ":invalid")
+	require.Equal(t, errmap.ExitUsage, errmap.ExitCode(err))
 }

@@ -138,7 +138,7 @@ Check the exit code before using the output or starting the next step:
 
 ## Configuration
 
-Use `anexia login --account work` to save credentials for an account. Plain `anexia login` updates the active account. Use `anexia account list` to see the active account and `anexia account use work` to switch. Use `--account work` for one invocation, or `ANEXIA_ACCOUNT` to select an account in the environment. `anexia account remove work` asks for confirmation and switches back to `default` if `work` was active.
+Use `anexia login --account work` to save credentials for an account. `login` selects `--account`, then `ANEXIA_ACCOUNT`, then the active account. Use `anexia account list` to see the active account and `anexia account use work` to switch. Use `--account work` for one invocation, or `ANEXIA_ACCOUNT` to select an account in the environment. `anexia account remove work` asks for confirmation and switches back to `default` if `work` was active.
 
 Credentials are selected in this order: `--token`, `--account`, `ANEXIA_TOKEN`, `ANEXIA_ACCOUNT`, the saved active account, then `default`. `--token` and `--account` may be combined only for login. An explicit token uses the legacy default endpoint unless `--api-base-url` or `ANEXIA_API_BASE_URL` overrides it. Empty environment values are ignored. Prefer login to passing a token on the command line.
 

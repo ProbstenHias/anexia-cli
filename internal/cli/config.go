@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 
@@ -66,7 +67,7 @@ func newConfigSetCommand(opts *globalOptions) *cobra.Command {
 			}
 
 			if err := cfg.SetForAccount(args[0], args[1], explicitAccount(cmd)); err != nil {
-				return errmap.Usage(err)
+				return configUsage(err)
 			}
 
 			if err := config.Save(path, cfg); err != nil {
@@ -94,7 +95,7 @@ func newConfigGetCommand(opts *globalOptions) *cobra.Command {
 
 			value, err := cfg.GetForAccount(args[0], explicitAccount(cmd))
 			if err != nil {
-				return errmap.Usage(err)
+				return configUsage(err)
 			}
 
 			_, err = fmt.Fprintln(cmd.OutOrStdout(), value)
@@ -152,4 +153,11 @@ func explicitAccount(cmd *cobra.Command) *string {
 		return nil
 	}
 	return new(cmd.Flags().Lookup("account").Value.String())
+}
+
+func configUsage(err error) error {
+	if errors.Is(err, errmap.ErrUsage) {
+		return err
+	}
+	return errmap.Usage(err)
 }

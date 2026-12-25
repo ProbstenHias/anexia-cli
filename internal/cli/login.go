@@ -37,7 +37,7 @@ func newLoginCommand(opts *globalOptions) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			name, account, err := stored.LoginAccount(cmd.Flags())
+			name, account, err := stored.LoginAccount(accountOverride(cmd, os.Getenv("ANEXIA_ACCOUNT")))
 			if err != nil {
 				return err
 			}
@@ -55,7 +55,7 @@ func newLoginCommand(opts *globalOptions) *cobra.Command {
 			if err := config.Save(path, stored); err != nil {
 				return err
 			}
-			_, err = fmt.Fprintln(cmd.ErrOrStderr(), "verified and saved your API token")
+			_, err = fmt.Fprintf(cmd.ErrOrStderr(), "verified and saved your API token for account %q\n", name)
 			return err
 		},
 	}

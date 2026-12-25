@@ -94,10 +94,10 @@ func Load(explicit string) (Config, error) {
 
 	for name := range cfg.Accounts {
 		if name == DefaultAccount {
-			return Config{}, fmt.Errorf("account %q must use the top-level config keys", name)
+			return Config{}, fmt.Errorf("decoding config %s: account %q must use the top-level config keys", path, name)
 		}
 		if err := ValidateAccountName(name); err != nil {
-			return Config{}, err
+			return Config{}, fmt.Errorf("decoding config %s: %w", path, err)
 		}
 	}
 	return cfg, nil

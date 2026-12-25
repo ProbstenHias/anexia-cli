@@ -106,6 +106,7 @@ with a letter or digit and can also contain underscores and hyphens.
 `config path` is unchanged. Removing `default` clears its settings but leaves
 the reserved default account available for future login.
 
+`login` selects `--account`, then `ANEXIA_ACCOUNT`, then the active account.
 `whoami` shows the identity for the resolved token. `logout` removes only the
 saved token for `--account`, `ANEXIA_ACCOUNT`, or the active account, in that
 order. It keeps the endpoint and account selection, and does not revoke the

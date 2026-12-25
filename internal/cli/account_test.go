@@ -42,6 +42,7 @@ func TestNamedAccountLifecycle(t *testing.T) {
 	_, _, err = run(t, "location", "list", "--account", "missing")
 	require.Equal(t, errmap.ExitUsage, errmap.ExitCode(err))
 	require.ErrorContains(t, err, "default, work")
+	require.NotContains(t, err.Error(), "invalid usage: invalid usage:")
 	_, _, err = run(t, "location", "list", "--account", "work", "--token", "other")
 	require.Equal(t, errmap.ExitUsage, errmap.ExitCode(err))
 	out, _, err := run(t, "config", "get", "token")
@@ -76,6 +77,7 @@ func TestConfigAccountSelection(t *testing.T) {
 	_, _, err = run(t, "config", "set", "token", "other", "--account", "missing")
 	require.ErrorIs(t, err, errmap.ErrUsage)
 	require.ErrorContains(t, err, "default, work")
+	require.NotContains(t, err.Error(), "invalid usage: invalid usage:")
 }
 
 func TestRecoverMissingActiveAccount(t *testing.T) {
@@ -111,4 +113,12 @@ func TestRecoverMissingActiveAccount(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestInvalidStoredAccountNameReportsConfigPath(t *testing.T) {
+	path := isolate(t)
+	require.NoError(t, os.WriteFile(path, []byte("accounts: {'bad name': {}}\n"), 0o600))
+	_, _, err := run(t, "account", "list")
+	require.Equal(t, errmap.ExitError, errmap.ExitCode(err))
+	require.ErrorContains(t, err, path)
 }

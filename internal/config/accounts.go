@@ -24,7 +24,7 @@ type Account struct {
 
 func ValidateAccountName(name string) error {
 	if !accountName.MatchString(name) {
-		return errmap.Usagef("invalid account name %q: use letters, digits, underscores or hyphens, starting with a letter or digit", name)
+		return fmt.Errorf("invalid account name %q: use letters, digits, underscores or hyphens, starting with a letter or digit", name)
 	}
 	return nil
 }
@@ -150,13 +150,13 @@ func OverrideBaseURL(saved, env string, flags *pflag.FlagSet) string {
 
 // LoginAccount selects the target for verified credentials without borrowing
 // an endpoint from another saved account.
-func (c Config) LoginAccount(flags *pflag.FlagSet) (string, Account, error) {
-	if !flags.Changed("account") {
+func (c Config) LoginAccount(selected *string) (string, Account, error) {
+	if selected == nil {
 		return c.StoredAccount(nil)
 	}
-	name := flags.Lookup("account").Value.String()
+	name := *selected
 	if err := ValidateAccountName(name); err != nil {
-		return "", Account{}, err
+		return "", Account{}, errmap.Usage(err)
 	}
 	if name == DefaultAccount {
 		return name, Account{Token: c.Token, APIBaseURL: c.APIBaseURL}, nil

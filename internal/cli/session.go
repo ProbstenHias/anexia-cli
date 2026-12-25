@@ -23,7 +23,7 @@ func newWhoamiCommand(opts *globalOptions) *cobra.Command {
 			defer cancel()
 			identity, err := anx.Whoami(ctx, settings)
 			if err != nil {
-				return opts.Fail(err)
+				return opts.Fail(explicitBaseURLError(cmd.Flags(), err))
 			}
 			w, err := opts.Writer(cmd.OutOrStdout())
 			if err != nil {
@@ -46,22 +46,20 @@ func newLogoutCommand(opts *globalOptions) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			selected := explicitAccount(cmd)
-			if env := os.Getenv("ANEXIA_ACCOUNT"); selected == nil && env != "" {
-				selected = &env
-			}
+			selected := accountOverride(cmd, os.Getenv("ANEXIA_ACCOUNT"))
 			name, a, err := cfg.StoredAccount(selected)
 			if err != nil {
 				return err
 			}
+			message := fmt.Sprintf("no saved API token for account %q", name)
 			if a.Token != "" {
+				message = fmt.Sprintf("removed saved API token for account %q", name)
 				a.Token = ""
 				cfg.PutAccount(name, a)
 				if err := config.Save(opts.configPath, cfg); err != nil {
 					return err
 				}
 			}
-			message := fmt.Sprintf("no saved API token for account %q", name)
 			if os.Getenv("ANEXIA_TOKEN") != "" {
 				message += "; ANEXIA_TOKEN is still set"
 			}
@@ -69,4 +67,14 @@ func newLogoutCommand(opts *globalOptions) *cobra.Command {
 			return err
 		},
 	}
+}
+
+func accountOverride(cmd *cobra.Command, env string) *string {
+	if selected := explicitAccount(cmd); selected != nil {
+		return selected
+	}
+	if env != "" {
+		return &env
+	}
+	return nil
 }
