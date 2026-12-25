@@ -152,6 +152,8 @@ Run `anexia config path` to see the file path. The CLI checks `--config`, then `
 
 Use `anexia --help` for the top-level commands, or `anexia vm --help` for a specific area. A bare group or noun shows help. Resource commands use a singular noun and a verb, with an optional group, as in `vm list` or `dns record list`. Nouns also accept plural aliases.
 
+See the [command reference](docs/commands.md) for every command, argument, and flag.
+
 | Area | Commands |
 | --- | --- |
 | Compute | `location`, `vm`, `k8s`, `function` |

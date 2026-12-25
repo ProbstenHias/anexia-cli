@@ -19,5 +19,6 @@
 ## Checks and limits
 
 - `make help` lists targets. Use `make test` for race tests, `make fmt` to format, and `make ci` for lint and coverage before handing off.
+- Run `make docs` after changes to command help, arguments, or flags.
 - Do not run live integration tests locally. Never call the real Anexia API or use the user's real token or config without explicit approval. Use `httptest` for API tests and never print tokens.
 - Use Conventional Commits for commits and PR titles, for example `fix(vlan): reject ambiguous names`. Use a lowercase subject with no trailing period. The PR title becomes the squash commit subject and drives releases.
