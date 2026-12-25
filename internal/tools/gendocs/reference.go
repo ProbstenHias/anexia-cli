@@ -32,7 +32,9 @@ func writeCommandReference(w io.Writer, cmd *cobra.Command) error {
 		cmd.PersistentFlags().VisitAll(func(flag *pflag.Flag) { flag.Hidden = true })
 	}
 	for _, child := range cmd.Commands() {
-		if child.Hidden || (!child.IsAvailableCommand() && child.Name() != "help") {
+		// Rendering adds a help child to every group, but only the root has one at runtime.
+		rootHelp := !cmd.HasParent() && child.Name() == "help"
+		if child.Hidden || (!child.IsAvailableCommand() && !rootHelp) {
 			continue
 		}
 		if err := writeCommandReference(w, child); err != nil {

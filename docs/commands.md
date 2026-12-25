@@ -16,10 +16,13 @@ anexia [flags]
 
 ```
       --api-base-url string       Anexia Engine base URL
+      --columns string            comma-separated columns for table or tsv output
       --config string             path to the config file
+      --debug[=true|false]        log API request attempts to stderr
   -h, --help[=true|false]         help for anexia
       --no-headers[=true|false]   omit the header row in table and tsv output
   -o, --output string             output format: table, json, yaml, tsv (default "table")
+      --query string              jq expression for json or yaml output
       --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
       --token string              Anexia API token
   -y, --yes[=true|false]          skip confirmation prompts
@@ -28,6 +31,7 @@ anexia [flags]
 ### SEE ALSO
 
 * [anexia address](#anexia-address)	 - Work with Anexia IP addresses
+* [anexia api](#anexia-api)	 - Send a raw request to the configured Engine
 * [anexia api-gateway](#anexia-api-gateway)	 - Manage Frontier APIs
 * [anexia completion](#anexia-completion)	 - Generate a shell completion script
 * [anexia config](#anexia-config)	 - Inspect and modify the anexia config file
@@ -132,29 +136,6 @@ anexia address get <name-or-id> [flags]
 
 * [anexia address](#anexia-address)	 - Work with Anexia IP addresses
 
-## anexia address help
-
-Help about any command
-
-### Synopsis
-
-Help provides help for any command in the application.
-Simply type address help [path to command] for full details.
-
-```
-anexia address help [command] [flags]
-```
-
-### Options
-
-```
-  -h, --help[=true|false]   help for help
-```
-
-### SEE ALSO
-
-* [anexia address](#anexia-address)	 - Work with Anexia IP addresses
-
 ## anexia address list
 
 List addresses
@@ -229,6 +210,29 @@ anexia address update <name-or-id> [flags]
 ### SEE ALSO
 
 * [anexia address](#anexia-address)	 - Work with Anexia IP addresses
+
+## anexia api
+
+Send a raw request to the configured Engine
+
+### Synopsis
+
+Send a raw request to the configured Engine. Successful responses go to stdout unchanged, regardless of --output. Mutating requests require confirmation.
+
+```
+anexia api <method> <path> [flags]
+```
+
+### Options
+
+```
+  -h, --help[=true|false]   help for api
+      --input string        request body file, or - for standard input
+```
+
+### SEE ALSO
+
+* [anexia](#anexia)	 - Command-line interface for the Anexia Engine API
 
 ## anexia api-gateway
 
@@ -332,29 +336,6 @@ anexia api-gateway action get <name-or-id> [flags]
 ```
       --endpoint string     endpoint name or identifier (required)
   -h, --help[=true|false]   help for get
-```
-
-### SEE ALSO
-
-* [anexia api-gateway action](#anexia-api-gateway-action)	 - Manage Frontier actions; use the HTTP method as the action name
-
-## anexia api-gateway action help
-
-Help about any command
-
-### Synopsis
-
-Help provides help for any command in the application.
-Simply type action help [path to command] for full details.
-
-```
-anexia api-gateway action help [command] [flags]
-```
-
-### Options
-
-```
-  -h, --help[=true|false]   help for help
 ```
 
 ### SEE ALSO
@@ -485,29 +466,6 @@ anexia api-gateway api get <name-or-id> [flags]
 
 * [anexia api-gateway api](#anexia-api-gateway-api)	 - Manage Frontier APIs
 
-## anexia api-gateway api help
-
-Help about any command
-
-### Synopsis
-
-Help provides help for any command in the application.
-Simply type api help [path to command] for full details.
-
-```
-anexia api-gateway api help [command] [flags]
-```
-
-### Options
-
-```
-  -h, --help[=true|false]   help for help
-```
-
-### SEE ALSO
-
-* [anexia api-gateway api](#anexia-api-gateway-api)	 - Manage Frontier APIs
-
 ## anexia api-gateway api list
 
 List apis
@@ -625,29 +583,6 @@ anexia api-gateway deployment get <name-or-id> [flags]
 
 * [anexia api-gateway deployment](#anexia-api-gateway-deployment)	 - Manage Frontier deployments
 
-## anexia api-gateway deployment help
-
-Help about any command
-
-### Synopsis
-
-Help provides help for any command in the application.
-Simply type deployment help [path to command] for full details.
-
-```
-anexia api-gateway deployment help [command] [flags]
-```
-
-### Options
-
-```
-  -h, --help[=true|false]   help for help
-```
-
-### SEE ALSO
-
-* [anexia api-gateway deployment](#anexia-api-gateway-deployment)	 - Manage Frontier deployments
-
 ## anexia api-gateway deployment list
 
 List deployments
@@ -749,29 +684,6 @@ anexia api-gateway endpoint get <name-or-id> [flags]
 
 * [anexia api-gateway endpoint](#anexia-api-gateway-endpoint)	 - Manage Frontier endpoints
 
-## anexia api-gateway endpoint help
-
-Help about any command
-
-### Synopsis
-
-Help provides help for any command in the application.
-Simply type endpoint help [path to command] for full details.
-
-```
-anexia api-gateway endpoint help [command] [flags]
-```
-
-### Options
-
-```
-  -h, --help[=true|false]   help for help
-```
-
-### SEE ALSO
-
-* [anexia api-gateway endpoint](#anexia-api-gateway-endpoint)	 - Manage Frontier endpoints
-
 ## anexia api-gateway endpoint list
 
 List endpoints
@@ -812,29 +724,6 @@ anexia api-gateway endpoint update <name-or-id> [flags]
 ### SEE ALSO
 
 * [anexia api-gateway endpoint](#anexia-api-gateway-endpoint)	 - Manage Frontier endpoints
-
-## anexia api-gateway help
-
-Help about any command
-
-### Synopsis
-
-Help provides help for any command in the application.
-Simply type api-gateway help [path to command] for full details.
-
-```
-anexia api-gateway help [command] [flags]
-```
-
-### Options
-
-```
-  -h, --help[=true|false]   help for help
-```
-
-### SEE ALSO
-
-* [anexia api-gateway](#anexia-api-gateway)	 - Manage Frontier APIs
 
 ## anexia completion
 
@@ -912,29 +801,6 @@ anexia completion fish
 ```
   -h, --help[=true|false]              help for fish
       --no-descriptions[=true|false]   disable completion descriptions
-```
-
-### SEE ALSO
-
-* [anexia completion](#anexia-completion)	 - Generate a shell completion script
-
-## anexia completion help
-
-Help about any command
-
-### Synopsis
-
-Help provides help for any command in the application.
-Simply type completion help [path to command] for full details.
-
-```
-anexia completion help [command] [flags]
-```
-
-### Options
-
-```
-  -h, --help[=true|false]   help for help
 ```
 
 ### SEE ALSO
@@ -1041,29 +907,6 @@ anexia config get <key> [flags]
 
 * [anexia config](#anexia-config)	 - Inspect and modify the anexia config file
 
-## anexia config help
-
-Help about any command
-
-### Synopsis
-
-Help provides help for any command in the application.
-Simply type config help [path to command] for full details.
-
-```
-anexia config help [command] [flags]
-```
-
-### Options
-
-```
-  -h, --help[=true|false]   help for help
-```
-
-### SEE ALSO
-
-* [anexia config](#anexia-config)	 - Inspect and modify the anexia config file
-
 ## anexia config path
 
 Print the config file path
@@ -1142,29 +985,6 @@ anexia dns [flags]
 * [anexia dns record](#anexia-dns-record)	 - Work with CloudDNS records
 * [anexia dns zone](#anexia-dns-zone)	 - Work with CloudDNS zones
 
-## anexia dns help
-
-Help about any command
-
-### Synopsis
-
-Help provides help for any command in the application.
-Simply type dns help [path to command] for full details.
-
-```
-anexia dns help [command] [flags]
-```
-
-### Options
-
-```
-  -h, --help[=true|false]   help for help
-```
-
-### SEE ALSO
-
-* [anexia dns](#anexia-dns)	 - CloudDNS zones and records
-
 ## anexia dns record
 
 Work with CloudDNS records
@@ -1239,29 +1059,6 @@ anexia dns record get <zone> <record-id> | <zone> <name> <type> [flags]
 
 ```
   -h, --help[=true|false]   help for get
-```
-
-### SEE ALSO
-
-* [anexia dns record](#anexia-dns-record)	 - Work with CloudDNS records
-
-## anexia dns record help
-
-Help about any command
-
-### Synopsis
-
-Help provides help for any command in the application.
-Simply type record help [path to command] for full details.
-
-```
-anexia dns record help [command] [flags]
-```
-
-### Options
-
-```
-  -h, --help[=true|false]   help for help
 ```
 
 ### SEE ALSO
@@ -1428,29 +1225,6 @@ anexia dns zone get <name-or-id> [flags]
 
 ```
   -h, --help[=true|false]   help for get
-```
-
-### SEE ALSO
-
-* [anexia dns zone](#anexia-dns-zone)	 - Work with CloudDNS zones
-
-## anexia dns zone help
-
-Help about any command
-
-### Synopsis
-
-Help provides help for any command in the application.
-Simply type zone help [path to command] for full details.
-
-```
-anexia dns zone help [command] [flags]
-```
-
-### Options
-
-```
-  -h, --help[=true|false]   help for help
 ```
 
 ### SEE ALSO
@@ -1624,29 +1398,6 @@ anexia function app get <name-or-id> [flags]
 
 * [anexia function app](#anexia-function-app)	 - Manage e5e applications
 
-## anexia function app help
-
-Help about any command
-
-### Synopsis
-
-Help provides help for any command in the application.
-Simply type app help [path to command] for full details.
-
-```
-anexia function app help [command] [flags]
-```
-
-### Options
-
-```
-  -h, --help[=true|false]   help for help
-```
-
-### SEE ALSO
-
-* [anexia function app](#anexia-function-app)	 - Manage e5e applications
-
 ## anexia function app list
 
 List applications
@@ -1756,29 +1507,6 @@ anexia function get <name-or-id> [flags]
 
 ```
   -h, --help[=true|false]   help for get
-```
-
-### SEE ALSO
-
-* [anexia function](#anexia-function)	 - Manage e5e functions and applications
-
-## anexia function help
-
-Help about any command
-
-### Synopsis
-
-Help provides help for any command in the application.
-Simply type function help [path to command] for full details.
-
-```
-anexia function help [command] [flags]
-```
-
-### Options
-
-```
-  -h, --help[=true|false]   help for help
 ```
 
 ### SEE ALSO
@@ -1972,29 +1700,6 @@ anexia k8s cluster get <id> [flags]
 
 * [anexia k8s cluster](#anexia-k8s-cluster)	 - Work with Kubernetes clusters
 
-## anexia k8s cluster help
-
-Help about any command
-
-### Synopsis
-
-Help provides help for any command in the application.
-Simply type cluster help [path to command] for full details.
-
-```
-anexia k8s cluster help [command] [flags]
-```
-
-### Options
-
-```
-  -h, --help[=true|false]   help for help
-```
-
-### SEE ALSO
-
-* [anexia k8s cluster](#anexia-k8s-cluster)	 - Work with Kubernetes clusters
-
 ## anexia k8s cluster list
 
 List clusters
@@ -2037,29 +1742,6 @@ anexia k8s cluster update <id> [flags]
 ### SEE ALSO
 
 * [anexia k8s cluster](#anexia-k8s-cluster)	 - Work with Kubernetes clusters
-
-## anexia k8s help
-
-Help about any command
-
-### Synopsis
-
-Help provides help for any command in the application.
-Simply type k8s help [path to command] for full details.
-
-```
-anexia k8s help [command] [flags]
-```
-
-### Options
-
-```
-  -h, --help[=true|false]   help for help
-```
-
-### SEE ALSO
-
-* [anexia k8s](#anexia-k8s)	 - Kubernetes clusters, node pools, and kubeconfigs
 
 ## anexia k8s kubeconfig
 
@@ -2115,29 +1797,6 @@ anexia k8s kubeconfig get <cluster-id> [flags]
 
 ```
   -h, --help[=true|false]   help for get
-```
-
-### SEE ALSO
-
-* [anexia k8s kubeconfig](#anexia-k8s-kubeconfig)	 - Manage the kubeconfig of a cluster
-
-## anexia k8s kubeconfig help
-
-Help about any command
-
-### Synopsis
-
-Help provides help for any command in the application.
-Simply type kubeconfig help [path to command] for full details.
-
-```
-anexia k8s kubeconfig help [command] [flags]
-```
-
-### Options
-
-```
-  -h, --help[=true|false]   help for help
 ```
 
 ### SEE ALSO
@@ -2226,29 +1885,6 @@ anexia k8s node-pool get <id> [flags]
 
 * [anexia k8s node-pool](#anexia-k8s-node-pool)	 - Work with Kubernetes node pools
 
-## anexia k8s node-pool help
-
-Help about any command
-
-### Synopsis
-
-Help provides help for any command in the application.
-Simply type node-pool help [path to command] for full details.
-
-```
-anexia k8s node-pool help [command] [flags]
-```
-
-### Options
-
-```
-  -h, --help[=true|false]   help for help
-```
-
-### SEE ALSO
-
-* [anexia k8s node-pool](#anexia-k8s-node-pool)	 - Work with Kubernetes node pools
-
 ## anexia k8s node-pool list
 
 List node-pools
@@ -2303,29 +1939,6 @@ anexia location get <name-or-id> [flags]
 
 ```
   -h, --help[=true|false]   help for get
-```
-
-### SEE ALSO
-
-* [anexia location](#anexia-location)	 - Work with Anexia locations
-
-## anexia location help
-
-Help about any command
-
-### Synopsis
-
-Help provides help for any command in the application.
-Simply type location help [path to command] for full details.
-
-```
-anexia location help [command] [flags]
-```
-
-### Options
-
-```
-  -h, --help[=true|false]   help for help
 ```
 
 ### SEE ALSO
@@ -2452,29 +2065,6 @@ anexia permission-group get <name-or-id> [flags]
 
 * [anexia permission-group](#anexia-permission-group)	 - Manage permission groups
 
-## anexia permission-group help
-
-Help about any command
-
-### Synopsis
-
-Help provides help for any command in the application.
-Simply type permission-group help [path to command] for full details.
-
-```
-anexia permission-group help [command] [flags]
-```
-
-### Options
-
-```
-  -h, --help[=true|false]   help for help
-```
-
-### SEE ALSO
-
-* [anexia permission-group](#anexia-permission-group)	 - Manage permission groups
-
 ## anexia permission-group list
 
 List permission groups
@@ -2513,29 +2103,6 @@ anexia permission-group permission [flags]
 
 * [anexia permission-group](#anexia-permission-group)	 - Manage permission groups
 * [anexia permission-group permission list](#anexia-permission-group-permission-list)	 - List permissions
-
-## anexia permission-group permission help
-
-Help about any command
-
-### Synopsis
-
-Help provides help for any command in the application.
-Simply type permission help [path to command] for full details.
-
-```
-anexia permission-group permission help [command] [flags]
-```
-
-### Options
-
-```
-  -h, --help[=true|false]   help for help
-```
-
-### SEE ALSO
-
-* [anexia permission-group permission](#anexia-permission-group-permission)	 - Browse available permissions
 
 ## anexia permission-group permission list
 
@@ -2672,29 +2239,6 @@ anexia prefix get <name-or-id> [flags]
 
 * [anexia prefix](#anexia-prefix)	 - Work with Anexia IP prefixes
 
-## anexia prefix help
-
-Help about any command
-
-### Synopsis
-
-Help provides help for any command in the application.
-Simply type prefix help [path to command] for full details.
-
-```
-anexia prefix help [command] [flags]
-```
-
-### Options
-
-```
-  -h, --help[=true|false]   help for help
-```
-
-### SEE ALSO
-
-* [anexia prefix](#anexia-prefix)	 - Work with Anexia IP prefixes
-
 ## anexia prefix list
 
 List prefixes
@@ -2779,29 +2323,6 @@ anexia resource get <name-or-id> [flags]
 
 * [anexia resource](#anexia-resource)	 - Work with Anexia resources
 
-## anexia resource help
-
-Help about any command
-
-### Synopsis
-
-Help provides help for any command in the application.
-Simply type resource help [path to command] for full details.
-
-```
-anexia resource help [command] [flags]
-```
-
-### Options
-
-```
-  -h, --help[=true|false]   help for help
-```
-
-### SEE ALSO
-
-* [anexia resource](#anexia-resource)	 - Work with Anexia resources
-
 ## anexia resource list
 
 List resources
@@ -2863,29 +2384,6 @@ anexia resource tag add <resource> <tag>... [flags]
 
 * [anexia resource tag](#anexia-resource-tag)	 - Manage a resource's tags
 
-## anexia resource tag help
-
-Help about any command
-
-### Synopsis
-
-Help provides help for any command in the application.
-Simply type tag help [path to command] for full details.
-
-```
-anexia resource tag help [command] [flags]
-```
-
-### Options
-
-```
-  -h, --help[=true|false]   help for help
-```
-
-### SEE ALSO
-
-* [anexia resource tag](#anexia-resource-tag)	 - Manage a resource's tags
-
 ## anexia resource tag list
 
 List tags
@@ -2941,29 +2439,6 @@ anexia service [flags]
 
 * [anexia](#anexia)	 - Command-line interface for the Anexia Engine API
 * [anexia service list](#anexia-service-list)	 - List services
-
-## anexia service help
-
-Help about any command
-
-### Synopsis
-
-Help provides help for any command in the application.
-Simply type service help [path to command] for full details.
-
-```
-anexia service help [command] [flags]
-```
-
-### Options
-
-```
-  -h, --help[=true|false]   help for help
-```
-
-### SEE ALSO
-
-* [anexia service](#anexia-service)	 - Work with Anexia services
 
 ## anexia service list
 
@@ -3042,29 +2517,6 @@ anexia storage backend get <name-or-id> [flags]
 
 ```
   -h, --help[=true|false]   help for get
-```
-
-### SEE ALSO
-
-* [anexia storage backend](#anexia-storage-backend)	 - Work with storage backends
-
-## anexia storage backend help
-
-Help about any command
-
-### Synopsis
-
-Help provides help for any command in the application.
-Simply type backend help [path to command] for full details.
-
-```
-anexia storage backend help [command] [flags]
-```
-
-### Options
-
-```
-  -h, --help[=true|false]   help for help
 ```
 
 ### SEE ALSO
@@ -3175,29 +2627,6 @@ anexia storage bucket get <name-or-id> [flags]
 
 * [anexia storage bucket](#anexia-storage-bucket)	 - Work with storage buckets
 
-## anexia storage bucket help
-
-Help about any command
-
-### Synopsis
-
-Help provides help for any command in the application.
-Simply type bucket help [path to command] for full details.
-
-```
-anexia storage bucket help [command] [flags]
-```
-
-### Options
-
-```
-  -h, --help[=true|false]   help for help
-```
-
-### SEE ALSO
-
-* [anexia storage bucket](#anexia-storage-bucket)	 - Work with storage buckets
-
 ## anexia storage bucket list
 
 List buckets
@@ -3276,29 +2705,6 @@ anexia storage endpoint get <name-or-id> [flags]
 
 * [anexia storage endpoint](#anexia-storage-endpoint)	 - Work with storage endpoints
 
-## anexia storage endpoint help
-
-Help about any command
-
-### Synopsis
-
-Help provides help for any command in the application.
-Simply type endpoint help [path to command] for full details.
-
-```
-anexia storage endpoint help [command] [flags]
-```
-
-### Options
-
-```
-  -h, --help[=true|false]   help for help
-```
-
-### SEE ALSO
-
-* [anexia storage endpoint](#anexia-storage-endpoint)	 - Work with storage endpoints
-
 ## anexia storage endpoint list
 
 List endpoints
@@ -3317,29 +2723,6 @@ anexia storage endpoint list [flags]
 ### SEE ALSO
 
 * [anexia storage endpoint](#anexia-storage-endpoint)	 - Work with storage endpoints
-
-## anexia storage help
-
-Help about any command
-
-### Synopsis
-
-Help provides help for any command in the application.
-Simply type storage help [path to command] for full details.
-
-```
-anexia storage help [command] [flags]
-```
-
-### Options
-
-```
-  -h, --help[=true|false]   help for help
-```
-
-### SEE ALSO
-
-* [anexia storage](#anexia-storage)	 - Object storage (beta)
 
 ## anexia storage key
 
@@ -3423,29 +2806,6 @@ anexia storage key get <name-or-id> [flags]
 
 * [anexia storage key](#anexia-storage-key)	 - Work with storage keys
 
-## anexia storage key help
-
-Help about any command
-
-### Synopsis
-
-Help provides help for any command in the application.
-Simply type key help [path to command] for full details.
-
-```
-anexia storage key help [command] [flags]
-```
-
-### Options
-
-```
-  -h, --help[=true|false]   help for help
-```
-
-### SEE ALSO
-
-* [anexia storage key](#anexia-storage-key)	 - Work with storage keys
-
 ## anexia storage key list
 
 List keys
@@ -3516,29 +2876,6 @@ anexia storage region get <name-or-id> [flags]
 
 ```
   -h, --help[=true|false]   help for get
-```
-
-### SEE ALSO
-
-* [anexia storage region](#anexia-storage-region)	 - Work with storage regions
-
-## anexia storage region help
-
-Help about any command
-
-### Synopsis
-
-Help provides help for any command in the application.
-Simply type region help [path to command] for full details.
-
-```
-anexia storage region help [command] [flags]
-```
-
-### Options
-
-```
-  -h, --help[=true|false]   help for help
 ```
 
 ### SEE ALSO
@@ -3643,29 +2980,6 @@ anexia storage server-interface get <name-or-id> [flags]
 
 * [anexia storage server-interface](#anexia-storage-server-interface)	 - Work with storage server interfaces
 
-## anexia storage server-interface help
-
-Help about any command
-
-### Synopsis
-
-Help provides help for any command in the application.
-Simply type server-interface help [path to command] for full details.
-
-```
-anexia storage server-interface help [command] [flags]
-```
-
-### Options
-
-```
-  -h, --help[=true|false]   help for help
-```
-
-### SEE ALSO
-
-* [anexia storage server-interface](#anexia-storage-server-interface)	 - Work with storage server interfaces
-
 ## anexia storage server-interface list
 
 List server interfaces
@@ -3757,29 +3071,6 @@ anexia storage tenant get <name-or-id> [flags]
 
 ```
   -h, --help[=true|false]   help for get
-```
-
-### SEE ALSO
-
-* [anexia storage tenant](#anexia-storage-tenant)	 - Work with storage tenants
-
-## anexia storage tenant help
-
-Help about any command
-
-### Synopsis
-
-Help provides help for any command in the application.
-Simply type tenant help [path to command] for full details.
-
-```
-anexia storage tenant help [command] [flags]
-```
-
-### Options
-
-```
-  -h, --help[=true|false]   help for help
 ```
 
 ### SEE ALSO
@@ -3907,29 +3198,6 @@ anexia storage user get <name-or-id> [flags]
 
 * [anexia storage user](#anexia-storage-user)	 - Work with storage users
 
-## anexia storage user help
-
-Help about any command
-
-### Synopsis
-
-Help provides help for any command in the application.
-Simply type user help [path to command] for full details.
-
-```
-anexia storage user help [command] [flags]
-```
-
-### Options
-
-```
-  -h, --help[=true|false]   help for help
-```
-
-### SEE ALSO
-
-* [anexia storage user](#anexia-storage-user)	 - Work with storage users
-
 ## anexia storage user list
 
 List users
@@ -4043,29 +3311,6 @@ anexia tag get <name-or-id> [flags]
 
 ```
   -h, --help[=true|false]   help for get
-```
-
-### SEE ALSO
-
-* [anexia tag](#anexia-tag)	 - Work with Anexia tags
-
-## anexia tag help
-
-Help about any command
-
-### Synopsis
-
-Help provides help for any command in the application.
-Simply type tag help [path to command] for full details.
-
-```
-anexia tag help [command] [flags]
-```
-
-### Options
-
-```
-  -h, --help[=true|false]   help for help
 ```
 
 ### SEE ALSO
@@ -4192,29 +3437,6 @@ anexia user get <name-or-id> [flags]
 
 * [anexia user](#anexia-user)	 - Manage users
 
-## anexia user help
-
-Help about any command
-
-### Synopsis
-
-Help provides help for any command in the application.
-Simply type user help [path to command] for full details.
-
-```
-anexia user help [command] [flags]
-```
-
-### Options
-
-```
-  -h, --help[=true|false]   help for help
-```
-
-### SEE ALSO
-
-* [anexia user](#anexia-user)	 - Manage users
-
 ## anexia user list
 
 List users
@@ -4334,29 +3556,6 @@ anexia vlan get <name-or-id> [flags]
 
 * [anexia vlan](#anexia-vlan)	 - Work with Anexia VLANs
 
-## anexia vlan help
-
-Help about any command
-
-### Synopsis
-
-Help provides help for any command in the application.
-Simply type vlan help [path to command] for full details.
-
-```
-anexia vlan help [command] [flags]
-```
-
-### Options
-
-```
-  -h, --help[=true|false]   help for help
-```
-
-### SEE ALSO
-
-* [anexia vlan](#anexia-vlan)	 - Work with Anexia VLANs
-
 ## anexia vlan list
 
 List VLANs
@@ -4446,29 +3645,6 @@ anexia vm cpu-type [flags]
 
 * [anexia vm](#anexia-vm)	 - Work with virtual machines
 * [anexia vm cpu-type list](#anexia-vm-cpu-type-list)	 - List CPU types
-
-## anexia vm cpu-type help
-
-Help about any command
-
-### Synopsis
-
-Help provides help for any command in the application.
-Simply type cpu-type help [path to command] for full details.
-
-```
-anexia vm cpu-type help [command] [flags]
-```
-
-### Options
-
-```
-  -h, --help[=true|false]   help for help
-```
-
-### SEE ALSO
-
-* [anexia vm cpu-type](#anexia-vm-cpu-type)	 - Browse VM CPU types
 
 ## anexia vm cpu-type list
 
@@ -4563,29 +3739,6 @@ anexia vm free-ip [flags]
 * [anexia vm](#anexia-vm)	 - Work with virtual machines
 * [anexia vm free-ip list](#anexia-vm-free-ip-list)	 - List free IPs
 
-## anexia vm free-ip help
-
-Help about any command
-
-### Synopsis
-
-Help provides help for any command in the application.
-Simply type free-ip help [path to command] for full details.
-
-```
-anexia vm free-ip help [command] [flags]
-```
-
-### Options
-
-```
-  -h, --help[=true|false]   help for help
-```
-
-### SEE ALSO
-
-* [anexia vm free-ip](#anexia-vm-free-ip)	 - Browse available VM IP addresses
-
 ## anexia vm free-ip list
 
 List free IPs
@@ -4625,29 +3778,6 @@ anexia vm get <name-or-id> [flags]
 
 * [anexia vm](#anexia-vm)	 - Work with virtual machines
 
-## anexia vm help
-
-Help about any command
-
-### Synopsis
-
-Help provides help for any command in the application.
-Simply type vm help [path to command] for full details.
-
-```
-anexia vm help [command] [flags]
-```
-
-### Options
-
-```
-  -h, --help[=true|false]   help for help
-```
-
-### SEE ALSO
-
-* [anexia vm](#anexia-vm)	 - Work with virtual machines
-
 ## anexia vm list
 
 List VMs
@@ -4661,6 +3791,7 @@ anexia vm list [flags]
 ```
   -h, --help[=true|false]   help for list
       --limit int           maximum results (0 means all)
+      --location string     location code, name or ID
       --name string         match part of the VM name, ignoring case
       --tag string          match a tag
 ```
@@ -4687,29 +3818,6 @@ anexia vm nic-type [flags]
 
 * [anexia vm](#anexia-vm)	 - Work with virtual machines
 * [anexia vm nic-type list](#anexia-vm-nic-type-list)	 - List NIC types
-
-## anexia vm nic-type help
-
-Help about any command
-
-### Synopsis
-
-Help provides help for any command in the application.
-Simply type nic-type help [path to command] for full details.
-
-```
-anexia vm nic-type help [command] [flags]
-```
-
-### Options
-
-```
-  -h, --help[=true|false]   help for help
-```
-
-### SEE ALSO
-
-* [anexia vm nic-type](#anexia-vm-nic-type)	 - Browse VM NIC types
 
 ## anexia vm nic-type list
 
@@ -4825,29 +3933,6 @@ anexia vm template get <name-or-id> [flags]
   -h, --help[=true|false]   help for get
       --location string     vSphere location code, name or ID (required)
       --type string         templates or from_scratch (default "templates")
-```
-
-### SEE ALSO
-
-* [anexia vm template](#anexia-vm-template)	 - Browse VM templates
-
-## anexia vm template help
-
-Help about any command
-
-### Synopsis
-
-Help provides help for any command in the application.
-Simply type template help [path to command] for full details.
-
-```
-anexia vm template help [command] [flags]
-```
-
-### Options
-
-```
-  -h, --help[=true|false]   help for help
 ```
 
 ### SEE ALSO
