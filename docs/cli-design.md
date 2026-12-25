@@ -13,6 +13,7 @@ anexia <group> <noun> <verb> [<name-or-id>] [flags]
 | Command | Contents |
 | --- | --- |
 | `login`, `config`, `version`, `completion` | local setup |
+| `api <method> <path>` | raw Engine requests; `--input <file&#124;->` supplies a body |
 | `location` | `list`, `get`; `get` also shows availability zones and disk types |
 | `vm` | `list`, `get`, `create`, `update`, `delete`, `start`, `stop`, `restart`; `template`, `cpu-type`, `nic-type`, `free-ip`: what you choose from when creating one |
 | `vlan`, `prefix`, `address` | CRUD; `address reserve` |
@@ -62,6 +63,7 @@ The usual default is 30s; a command can set a longer default.
 
 ## Output
 
+- `api` streams successful responses to stdout unchanged, regardless of `--output`.
 - Data goes to stdout. Prompts, notes and progress go to stderr.
 - `table` and `tsv` show the columns people need, names before identifiers where both fit.
 - `json` and `yaml` print the full API object with the API's field names.
@@ -73,6 +75,8 @@ The usual default is 30s; a command can set a longer default.
 ## Safety and errors
 
 - `delete`, and anything else that cannot be undone, asks first. `--yes` skips the question.
+- `api` confirms POST, PUT, PATCH and DELETE because it cannot infer whether an endpoint is reversible.
+  Use `--yes` when one of these requests reads its body from stdin.
 - With no stdin to answer from, the command fails and names `--yes`.
 - Errors read as `<what failed>: <why>`. Usage errors say how to fix the call.
 
