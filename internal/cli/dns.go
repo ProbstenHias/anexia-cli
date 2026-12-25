@@ -113,7 +113,7 @@ func newDNSZoneCommand(opts *globalOptions) *cobra.Command {
 		if err != nil {
 			return nil, err
 		}
-		return command.Walk(ctx, cmd.ErrOrStderr(), limit, command.LegacyPage[clouddnsv1.Zone](a, &clouddnsv1.Zone{}))
+		return listDNSZones(ctx, cmd, a, limit)
 	})
 	remove := command.Delete(opts, "zone", false, func(_ context.Context, _ *cobra.Command, name string) (command.Identity, error) {
 		return command.Identity{Name: name, ID: name}, resource.ValidateIdentifier("zone", name)
@@ -262,4 +262,8 @@ func zoneUpdateFlags(flags *pflag.FlagSet) func(*clouddnsv1.Zone) error {
 
 		return nil
 	}
+}
+
+func listDNSZones(ctx context.Context, cmd *cobra.Command, a api.API, limit int) ([]clouddnsv1.Zone, error) {
+	return command.Walk(ctx, cmd.ErrOrStderr(), limit, command.LegacyPage[clouddnsv1.Zone](a, &clouddnsv1.Zone{}))
 }

@@ -171,14 +171,7 @@ func newVLANDelete(opts *globalOptions) *cobra.Command {
 }
 
 func vlanPath(ctx context.Context, cmd *cobra.Command, vlans v1.VlansAPI, input string) (string, error) {
-	id, err := command.Resolve(ctx, "VLAN", input, func(ctx context.Context) ([]command.Identity, error) {
-		items, err := command.Walk(ctx, cmd.ErrOrStderr(), 0, command.SDKPage(vlans.ListPageFetcher(v1.VlanListParams{})))
-		identities := make([]command.Identity, 0, len(items))
-		for _, v := range items {
-			identities = append(identities, command.Identity{ID: v.Identifier, Name: v.Name})
-		}
-		return identities, err
-	})
+	id, err := command.Resolve(ctx, "VLAN", input, func(ctx context.Context) ([]command.Identity, error) { return vlanIdentities(ctx, cmd, vlans) })
 	if err != nil {
 		return "", err
 	}
@@ -219,4 +212,13 @@ func (r networkCreateResult) MarshalJSON() ([]byte, error) { return json.Marshal
 
 func networkCreateColumns() []resource.Column[networkCreateResult] {
 	return vlanColumns(func(r *networkCreateResult) string { return r.name }, func(r *networkCreateResult) string { return r.id }, func(r *networkCreateResult) string { return r.description })
+}
+
+func vlanIdentities(ctx context.Context, cmd *cobra.Command, vlans v1.VlansAPI) ([]command.Identity, error) {
+	items, err := command.Walk(ctx, cmd.ErrOrStderr(), 0, command.SDKPage(vlans.ListPageFetcher(v1.VlanListParams{})))
+	identities := make([]command.Identity, 0, len(items))
+	for _, v := range items {
+		identities = append(identities, command.Identity{ID: v.Identifier, Name: v.Name})
+	}
+	return identities, err
 }

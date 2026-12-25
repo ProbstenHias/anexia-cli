@@ -19,6 +19,8 @@ import (
 // Identity holds the values used to find and describe a resource.
 type Identity struct {
 	ID, Name, Code string
+	// CompleteID requires an identifier for selectors that also need a type.
+	CompleteID bool
 }
 
 // String renders the name and identifier for prompts and ambiguity errors.

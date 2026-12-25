@@ -208,6 +208,10 @@ func NewRootCommand(d Deps) *cobra.Command {
 		// Only root defines this, so cobra runs it for every command in the
 		// tree and global flag values are checked exactly once.
 		PersistentPreRunE: func(cmd *cobra.Command, _ []string) error {
+			if cmd.Name() == cobra.ShellCompRequestCmd {
+				cmd.Root().SetErr(io.Discard)
+				return nil
+			}
 			opts.timeout = requestTimeout(cmd, opts.timeout)
 			return opts.validate()
 		},
@@ -245,6 +249,7 @@ func NewRootCommand(d Deps) *cobra.Command {
 	addGroup(root, "storage", "Storage:", newStorageCommand(opts))
 	addGroup(root, "local", "Local setup:", newLoginCommand(opts), newConfigCommand(opts), newVersionCommand(), newCompletionCommand(root), help)
 
+	registerCompletions(root, opts)
 	markUsageErrors(root)
 
 	return root

@@ -86,11 +86,7 @@ func getLocation(ctx context.Context, cmd *cobra.Command, sdk *anxsdk.Client, in
 		return locationDetails{}, err
 	}
 	id, err := command.Resolve(ctx, "location", input, func(context.Context) ([]command.Identity, error) {
-		identities := make([]command.Identity, 0, len(items))
-		for _, l := range items {
-			identities = append(identities, command.Identity{ID: l.Identifier, Name: l.Name, Code: l.Code})
-		}
-		return identities, nil
+		return locationIdentities(items), nil
 	})
 	if err != nil {
 		return locationDetails{}, err
@@ -134,4 +130,12 @@ func enrichLocation(ctx context.Context, cmd *cobra.Command, sdk *anxsdk.Client,
 		return result, fmt.Errorf("listing disk types: %w", err)
 	}
 	return result, nil
+}
+
+func locationIdentities(items []core.LocationListItem) []command.Identity {
+	identities := make([]command.Identity, 0, len(items))
+	for _, l := range items {
+		identities = append(identities, command.Identity{ID: l.Identifier, Name: l.Name, Code: l.Code})
+	}
+	return identities
 }

@@ -94,15 +94,7 @@ func listVMs(ctx context.Context, cmd *cobra.Command, opts *globalOptions, name,
 }
 
 func vmPath(ctx context.Context, cmd *cobra.Command, opts *globalOptions, input string) (string, error) {
-	id, err := command.Resolve(ctx, "VM", input, func(ctx context.Context) ([]command.Identity, error) {
-		items, err := listVMs(ctx, cmd, opts, input, "", 0)
-		matches := make([]command.Identity, 0, len(items))
-		for i := range items {
-			item := &items[i]
-			matches = append(matches, command.Identity{ID: item.Identifier, Name: item.Name})
-		}
-		return matches, err
-	})
+	id, err := command.Resolve(ctx, "VM", input, func(ctx context.Context) ([]command.Identity, error) { return vmIdentities(ctx, cmd, opts, input) })
 	if err != nil {
 		return "", err
 	}
@@ -176,4 +168,14 @@ func newVMDelete(opts *globalOptions) *cobra.Command {
 	})
 	cmd.Flags().BoolVar(&delayed, "delayed", false, "delete after the Engine's 24-hour delay")
 	return cmd
+}
+
+func vmIdentities(ctx context.Context, cmd *cobra.Command, opts *globalOptions, input string) ([]command.Identity, error) {
+	items, err := listVMs(ctx, cmd, opts, input, "", 0)
+	matches := make([]command.Identity, 0, len(items))
+	for i := range items {
+		item := &items[i]
+		matches = append(matches, command.Identity{ID: item.Identifier, Name: item.Name})
+	}
+	return matches, err
 }
