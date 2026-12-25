@@ -133,6 +133,7 @@ func newDNSRecordGetCommand(opts *globalOptions) *cobra.Command {
 			return renderRecord(w, r)
 		},
 	}
+	cmd.Example = "  anexia dns record get example.com www A"
 	return output.Selectable(cmd, false, recordHeaders()...)
 }
 
@@ -245,6 +246,7 @@ func newDNSRecordCreateCommand(opts *globalOptions) *cobra.Command {
 		}
 		return renderRecord(w, &r)
 	}
+	cmd.Example = "  anexia dns record create example.com www A 192.0.2.10"
 	return output.Selectable(cmd, true, recordHeaders()...)
 }
 
@@ -306,6 +308,7 @@ func newDNSRecordUpdateCommand(opts *globalOptions) *cobra.Command {
 		return renderRecord(w, found)
 	}
 
+	cmd.Example = "  anexia dns record update example.com www A --ttl 300"
 	return output.Selectable(cmd, true, recordHeaders()...)
 }
 

@@ -261,6 +261,7 @@ func newNetworkPrefixCreateCommand(opts *globalOptions) *cobra.Command {
 	command.Required(cmd, "ip-version", "size", "type")
 	opts.requirePlacementLocation(cmd)
 	wait, timeout = command.WaitFlags(cmd)
+	cmd.Example = "  anexia prefix create --location ANX04 --ip-version 4 --size 24 --type private --vlan VLAN1234 --wait"
 	return reportNetworkCreateWaitError(cmd, opts)
 }
 
@@ -305,6 +306,7 @@ func newNetworkPrefixUpdateCommand(opts *globalOptions) *cobra.Command {
 		return api.Update(ctx, path, prefix.Update{CustomerDescription: description})
 	})
 	cmd.Flags().StringVar(&description, "description", "", "customer description")
+	cmd.Example = "  anexia prefix update 192.0.2.0/24 --description 'Frontend subnet'"
 	return cmd
 }
 

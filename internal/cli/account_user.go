@@ -167,6 +167,7 @@ func newAccountUserCreate(opts *globalOptions) *cobra.Command {
 	command.Required(create, "email", "last-name")
 	registerCompletion(create, "permission-group", accountGroupCompletion(opts))
 	registerCompletion(create, "type", command.CompleteValues("user", "service-user", "hidden-service-user"))
+	create.Example = "  anexia user create --email alex@example.com --first-name Alex --last-name Morgan"
 	return create
 }
 

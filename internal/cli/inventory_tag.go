@@ -143,6 +143,7 @@ func newCoreTagCreateCommand(opts *globalOptions) *cobra.Command {
 	flags.StringVar(&organization, "organization", "", "organization identifier to assign the tag to")
 
 	command.Required(cmd, "name", "service")
+	cmd.Example = "  anexia tag create --name production --service IPAM"
 	return cmd
 }
 

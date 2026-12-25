@@ -125,6 +125,7 @@ func newVLANCreate(opts *globalOptions) *cobra.Command {
 	cmd.Flags().StringVar(&payload.DescriptionCustomer, "description", "", "customer description")
 	cmd.Flags().BoolVar(&payload.VMProvisioning, "vm-provisioning", false, "allow VM provisioning")
 	opts.requirePlacementLocation(cmd)
+	cmd.Example = "  anexia vlan create --location ANX04 --description 'Frontend network'"
 	return cmd
 }
 
@@ -156,6 +157,7 @@ func newVLANUpdate(opts *globalOptions) *cobra.Command {
 	})
 	cmd.Flags().StringVar(&description, "description", "", "customer description")
 	cmd.Flags().BoolVar(&vmProvisioning, "vm-provisioning", false, "allow VM provisioning")
+	cmd.Example = "  anexia vlan update VLAN1234 --description 'Public frontend network'"
 	return cmd
 }
 

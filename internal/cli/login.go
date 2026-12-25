@@ -23,7 +23,8 @@ import (
 
 func newLoginCommand(opts *globalOptions) *cobra.Command {
 	return &cobra.Command{
-		Use: "login", Short: "Verify and save an Anexia API token", Args: cobra.NoArgs,
+		Example: "  anexia login < token.txt",
+		Use:     "login", Short: "Verify and save an Anexia API token", Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			token, err := loginToken(cmd)
 			if err != nil {

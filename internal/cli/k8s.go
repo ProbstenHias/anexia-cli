@@ -57,6 +57,7 @@ func newKubernetesClusterCommand(opts *globalOptions) *cobra.Command {
 	cmd.AddCommand(newKubernetesClusterUpdateCommand(opts))
 	for _, child := range cmd.Commands() {
 		if child.Name() == "create" {
+			child.Example = "  anexia k8s cluster create --name storefront --location ANX04"
 			registerCompletion(child, "location", coreLocationCompletion(opts, true))
 			for _, flag := range []string{"internal-ipv4-prefix", "external-ipv4-prefix", "external-ipv6-prefix"} {
 				registerCompletion(child, flag, kubernetesPrefixCompletion(opts, strings.Contains(flag, "ipv6")))
@@ -187,6 +188,7 @@ func newKubernetesKubeconfigGetCommand(opts *globalOptions) *cobra.Command {
 		}
 		return nil
 	}
+	cmd.Example = "  anexia k8s kubeconfig get 0123456789abcdef0123456789abcdef"
 	return cmd
 }
 

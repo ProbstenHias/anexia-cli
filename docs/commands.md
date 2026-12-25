@@ -162,6 +162,12 @@ Create address
 anexia address create [flags]
 ```
 
+### Examples
+
+```
+  anexia address create --prefix 192.0.2.0/24 --address 192.0.2.10
+```
+
 ### Options
 
 ```
@@ -252,6 +258,12 @@ Reserve random or specific addresses
 anexia address reserve [flags]
 ```
 
+### Examples
+
+```
+  anexia address reserve --location ANX04 --vlan VLAN1234 --count 2
+```
+
 ### Options
 
 ```
@@ -277,6 +289,12 @@ Update address
 anexia address update <name-or-id> [flags]
 ```
 
+### Examples
+
+```
+  anexia address update 192.0.2.10 --rdns web.example.com
+```
+
 ### Options
 
 ```
@@ -300,6 +318,12 @@ Send a raw request to the configured Engine. Successful responses go to stdout u
 
 ```
 anexia api <method> <path> [flags]
+```
+
+### Examples
+
+```
+  anexia api GET /api/core/v1/location.json
 ```
 
 ### Options
@@ -364,6 +388,12 @@ Create action
 
 ```
 anexia api-gateway action create [flags]
+```
+
+### Examples
+
+```
+  anexia api-gateway action create --endpoint health --method GET --type mock --mock-body 'ok'
 ```
 
 ### Options
@@ -449,6 +479,12 @@ Update action
 anexia api-gateway action update <name-or-id> [flags]
 ```
 
+### Examples
+
+```
+  anexia api-gateway action update GET --endpoint health --type mock --mock-body 'healthy'
+```
+
 ### Options
 
 ```
@@ -495,6 +531,12 @@ Create api
 
 ```
 anexia api-gateway api create [flags]
+```
+
+### Examples
+
+```
+  anexia api-gateway api create --name storefront
 ```
 
 ### Options
@@ -572,6 +614,12 @@ Update api
 anexia api-gateway api update <name-or-id> [flags]
 ```
 
+### Examples
+
+```
+  anexia api-gateway api update storefront --description 'Public storefront API'
+```
+
 ### Options
 
 ```
@@ -612,6 +660,12 @@ Create deployment
 
 ```
 anexia api-gateway deployment create [flags]
+```
+
+### Examples
+
+```
+  anexia api-gateway deployment create --api storefront --slug production
 ```
 
 ### Options
@@ -712,6 +766,12 @@ Create endpoint
 anexia api-gateway endpoint create [flags]
 ```
 
+### Examples
+
+```
+  anexia api-gateway endpoint create --api storefront --name health --path /health
+```
+
 ### Options
 
 ```
@@ -789,6 +849,12 @@ Update endpoint
 
 ```
 anexia api-gateway endpoint update <name-or-id> [flags]
+```
+
+### Examples
+
+```
+  anexia api-gateway endpoint update health --api storefront --path /healthz
 ```
 
 ### Options
@@ -1095,6 +1161,12 @@ Create a record
 anexia dns record create <zone> <name> <type> <data> [flags]
 ```
 
+### Examples
+
+```
+  anexia dns record create example.com www A 192.0.2.10
+```
+
 ### Options
 
 ```
@@ -1132,6 +1204,12 @@ Get a record
 
 ```
 anexia dns record get <zone> <record-id> | <zone> <name> <type> [flags]
+```
+
+### Examples
+
+```
+  anexia dns record get example.com www A
 ```
 
 ### Options
@@ -1172,6 +1250,12 @@ Update a record
 
 ```
 anexia dns record update <zone> <record-id> | <zone> <name> <type> [flags]
+```
+
+### Examples
+
+```
+  anexia dns record update example.com www A --ttl 300
 ```
 
 ### Options
@@ -1235,6 +1319,12 @@ create and a list to delete:
 anexia dns zone apply <name> [flags]
 ```
 
+### Examples
+
+```
+  anexia dns zone apply example.com --file changes.json
+```
+
 ### Options
 
 ```
@@ -1252,6 +1342,12 @@ Create zone
 
 ```
 anexia dns zone create [flags]
+```
+
+### Examples
+
+```
+  anexia dns zone create --name example.com --admin-email dns@example.com
 ```
 
 ### Options
@@ -1318,6 +1414,12 @@ Import a zone file into a zone
 anexia dns zone import <name> [flags]
 ```
 
+### Examples
+
+```
+  anexia dns zone import example.com --file example.com.zone
+```
+
 ### Options
 
 ```
@@ -1354,6 +1456,12 @@ Update zone
 
 ```
 anexia dns zone update <name-or-id> [flags]
+```
+
+### Examples
+
+```
+  anexia dns zone update example.com --ttl 300
 ```
 
 ### Options
@@ -1430,6 +1538,12 @@ Create application
 anexia function app create [flags]
 ```
 
+### Examples
+
+```
+  anexia function app create --name storefront
+```
+
 ### Options
 
 ```
@@ -1504,6 +1618,12 @@ Update application
 anexia function app update <name-or-id> [flags]
 ```
 
+### Examples
+
+```
+  anexia function app update storefront --name storefront-prod
+```
+
 ### Options
 
 ```
@@ -1521,6 +1641,12 @@ Create function
 
 ```
 anexia function create [flags]
+```
+
+### Examples
+
+```
+  anexia function create --name health --app storefront --runtime python --entrypoint main --archive source.zip
 ```
 
 ### Options
@@ -1617,6 +1743,12 @@ Update function
 
 ```
 anexia function update <name-or-id> [flags]
+```
+
+### Examples
+
+```
+  anexia function update health --archive source.zip
 ```
 
 ### Options
@@ -1722,6 +1854,12 @@ Create a cluster
 anexia k8s cluster create [flags]
 ```
 
+### Examples
+
+```
+  anexia k8s cluster create --name storefront --location ANX04
+```
+
 ### Options
 
 ```
@@ -1812,6 +1950,13 @@ Trigger the update of a cluster to the next Kubernetes minor version. The Engine
 anexia k8s cluster update <id> [flags]
 ```
 
+### Examples
+
+```
+  # Trigger the next Kubernetes minor version without waiting for the rollout.
+  anexia k8s cluster update 0123456789abcdef0123456789abcdef
+```
+
 ### Options
 
 ```
@@ -1872,6 +2017,12 @@ Get a cluster kubeconfig. This triggers the Engine's request-kubeconfig rule and
 anexia k8s kubeconfig get <cluster-id> [flags]
 ```
 
+### Examples
+
+```
+  anexia k8s kubeconfig get 0123456789abcdef0123456789abcdef
+```
+
 ### Options
 
 ```
@@ -1910,6 +2061,12 @@ Create a node-pool
 
 ```
 anexia k8s node-pool create [flags]
+```
+
+### Examples
+
+```
+  anexia k8s node-pool create --cluster 0123456789abcdef0123456789abcdef --name workers --cpus 2 --memory 4 --disk 40 --replicas 2
 ```
 
 ### Options
@@ -2051,6 +2208,12 @@ Verify and save an Anexia API token
 anexia login [flags]
 ```
 
+### Examples
+
+```
+  anexia login < token.txt
+```
+
 ### Options
 
 ```
@@ -2109,6 +2272,12 @@ Create permission group
 
 ```
 anexia permission-group create [flags]
+```
+
+### Examples
+
+```
+  anexia permission-group create --name operators --comment 'Storefront operators'
 ```
 
 ### Options
@@ -2230,6 +2399,12 @@ Update permission group
 anexia permission-group update <name-or-id> [flags]
 ```
 
+### Examples
+
+```
+  anexia permission-group update operators --comment 'Production operators'
+```
+
 ### Options
 
 ```
@@ -2274,6 +2449,12 @@ Create prefix
 
 ```
 anexia prefix create [flags]
+```
+
+### Examples
+
+```
+  anexia prefix create --location ANX04 --ip-version 4 --size 24 --type private --vlan VLAN1234 --wait
 ```
 
 ### Options
@@ -2362,6 +2543,12 @@ Update prefix
 
 ```
 anexia prefix update <name-or-id> [flags]
+```
+
+### Examples
+
+```
+  anexia prefix update 192.0.2.0/24 --description 'Frontend subnet'
 ```
 
 ### Options
@@ -2670,6 +2857,12 @@ Create bucket
 anexia storage bucket create [flags]
 ```
 
+### Examples
+
+```
+  anexia storage bucket create --name assets --region anx-anx04-sc --backend Europe --tenant storefront
+```
+
 ### Options
 
 ```
@@ -2749,6 +2942,12 @@ Update bucket
 
 ```
 anexia storage bucket update <name-or-id> [flags]
+```
+
+### Examples
+
+```
+  anexia storage bucket update assets-a1b2c3 --versioning
 ```
 
 ### Options
@@ -2852,6 +3051,12 @@ Create key
 anexia storage key create [flags]
 ```
 
+### Examples
+
+```
+  anexia storage key create --backend Europe --tenant storefront --user backup --expires 24h
+```
+
 ### Options
 
 ```
@@ -2928,6 +3133,12 @@ Update key
 
 ```
 anexia storage key update <name-or-id> [flags]
+```
+
+### Examples
+
+```
+  anexia storage key update 0123456789abcdef0123456789abcdef --description 'Nightly backups'
 ```
 
 ### Options
@@ -3029,6 +3240,12 @@ Create server-interface
 anexia storage server-interface create [flags]
 ```
 
+### Examples
+
+```
+  anexia storage server-interface create --name storage-net --ip-address 192.0.2.20
+```
+
 ### Options
 
 ```
@@ -3102,6 +3319,12 @@ Update server-interface
 
 ```
 anexia storage server-interface update <name-or-id> [flags]
+```
+
+### Examples
+
+```
+  anexia storage server-interface update storage-net --ip-address 192.0.2.21
 ```
 
 ### Options
@@ -3201,6 +3424,12 @@ Update tenant
 anexia storage tenant update <name-or-id> [flags]
 ```
 
+### Examples
+
+```
+  anexia storage tenant update storefront --quota 100
+```
+
 ### Options
 
 ```
@@ -3242,6 +3471,12 @@ Create user
 
 ```
 anexia storage user create [flags]
+```
+
+### Examples
+
+```
+  anexia storage user create --name backup --full-name 'Backup service' --backend Europe --tenant storefront
 ```
 
 ### Options
@@ -3322,6 +3557,12 @@ Update user
 anexia storage user update <name-or-id> [flags]
 ```
 
+### Examples
+
+```
+  anexia storage user update backup --full-name 'Nightly backup service'
+```
+
 ### Options
 
 ```
@@ -3362,6 +3603,12 @@ Create tag
 
 ```
 anexia tag create [flags]
+```
+
+### Examples
+
+```
+  anexia tag create --name production --service IPAM
 ```
 
 ### Options
@@ -3466,6 +3713,12 @@ Create user
 
 ```
 anexia user create [flags]
+```
+
+### Examples
+
+```
+  anexia user create --email alex@example.com --first-name Alex --last-name Morgan
 ```
 
 ### Options
@@ -3604,6 +3857,12 @@ Create VLAN
 anexia vlan create [flags]
 ```
 
+### Examples
+
+```
+  anexia vlan create --location ANX04 --description 'Frontend network'
+```
+
 ### Options
 
 ```
@@ -3680,6 +3939,12 @@ Update VLAN
 
 ```
 anexia vlan update <name-or-id> [flags]
+```
+
+### Examples
+
+```
+  anexia vlan update VLAN1234 --description 'Public frontend network'
 ```
 
 ### Options
@@ -3768,6 +4033,12 @@ Create VM
 
 ```
 anexia vm create [flags]
+```
+
+### Examples
+
+```
+  anexia vm create --name web-01 --location ANX04 --template 'Ubuntu 24.04' --cpus 2 --memory 4 --disk 40 --vlan VLAN1234 --ssh-key ~/.ssh/id_ed25519.pub --wait
 ```
 
 ### Options
@@ -3883,6 +4154,13 @@ List VMs
 anexia vm list [flags]
 ```
 
+### Examples
+
+```
+  anexia vm list --columns name,location
+  anexia vm list -o json --query '.[].name'
+```
+
 ### Options
 
 ```
@@ -3941,6 +4219,12 @@ Restart a VM
 
 ```
 anexia vm restart <name-or-id> [flags]
+```
+
+### Examples
+
+```
+  anexia vm restart web-01 --wait --wait-timeout 5m
 ```
 
 ### Options
@@ -4063,6 +4347,12 @@ Update VM
 
 ```
 anexia vm update <name-or-id> [flags]
+```
+
+### Examples
+
+```
+  anexia vm update web-01 --memory 8
 ```
 
 ### Options

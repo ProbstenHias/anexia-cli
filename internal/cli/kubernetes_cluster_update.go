@@ -76,5 +76,6 @@ func newKubernetesClusterUpdateCommand(opts *globalOptions) *cobra.Command {
 		}
 		return nil
 	}
+	cmd.Example = "  # Trigger the next Kubernetes minor version without waiting for the rollout.\n  anexia k8s cluster update 0123456789abcdef0123456789abcdef"
 	return cmd
 }
