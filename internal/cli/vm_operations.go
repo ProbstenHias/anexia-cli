@@ -109,6 +109,9 @@ func listVMsAt(ctx context.Context, cmd *cobra.Command, opts *globalOptions, loc
 	if at < 0 {
 		return nil, fmt.Errorf("location %q: %w", location, api.ErrNotFound)
 	}
+	if locations[at].Code == "" {
+		return nil, fmt.Errorf("location %q has no code to filter VMs by", location)
+	}
 	items, err := listVMs(ctx, cmd, opts, name, tag, 0)
 	if err != nil {
 		return nil, err

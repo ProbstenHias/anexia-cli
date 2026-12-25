@@ -19,7 +19,7 @@ func TestVMListLocation(t *testing.T) {
 		first := r.URL.Query().Get("page") == "1"
 		switch {
 		case r.URL.Path == "/api/core/v1/location.json" && first:
-			_, _ = fmt.Fprintf(w, `{"data":{"data":[{"identifier":%q,"code":"ANX04","name":"Vienna"},{"identifier":"other","code":"ANX08","name":"Graz"}]}}`, id)
+			_, _ = fmt.Fprintf(w, `{"data":{"data":[{"identifier":%q,"code":"ANX04","name":"Vienna"},{"identifier":"other","code":"ANX08","name":"Graz"},{"identifier":"bare","code":"","name":"Nocode"}]}}`, id)
 		case r.URL.Path == "/api/core/v1/location.json":
 			_, _ = fmt.Fprint(w, `{"data":{"data":[]}}`)
 		case !first:
@@ -48,6 +48,7 @@ func TestVMListLocation(t *testing.T) {
 		{"tag", []string{"--location", "ANX04", "--tag", "prod"}, "tagged\n", errmap.ExitOK},
 		{"unknown location", []string{"--location", "nowhere"}, "", errmap.ExitNotFound},
 		{"unknown ID", []string{"--location", "ffffffffffffffffffffffffffffffff"}, "", errmap.ExitNotFound},
+		{"location without a code", []string{"--location", "Nocode"}, "", errmap.ExitError},
 		{"empty location", []string{"--location", ""}, "", errmap.ExitUsage},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
