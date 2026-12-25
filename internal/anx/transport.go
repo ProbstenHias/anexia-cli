@@ -54,7 +54,7 @@ func (t engineTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 		if err := t.wait(parent, delay); err != nil {
 			return nil, err
 		}
-		if req.GetBody != nil {
+		if req.Body != nil {
 			body, err = req.GetBody()
 			if err != nil {
 				return nil, fmt.Errorf("replaying request body: %w", err)

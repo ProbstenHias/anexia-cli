@@ -99,7 +99,11 @@ func (g *globalOptions) options(flags *pflag.FlagSet) (anx.Options, error) {
 		return anx.Options{}, err
 	}
 
-	return anx.Options{Token: cfg.Token, BaseURL: cfg.APIBaseURL, Timeout: g.timeout, Version: g.version, Debug: g.debug, Notices: g.notices}, nil
+	return g.engineOptions(cfg.Token, cfg.APIBaseURL), nil
+}
+
+func (g *globalOptions) engineOptions(token, baseURL string) anx.Options {
+	return anx.Options{Token: token, BaseURL: baseURL, Timeout: g.timeout, Version: g.version, Debug: g.debug, Notices: g.notices}
 }
 
 // Writer builds an output writer for the requested format.

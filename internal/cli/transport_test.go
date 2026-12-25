@@ -76,3 +76,25 @@ func TestTransportRateLimitExit(t *testing.T) {
 		})
 	}
 }
+
+func TestLoginTransportDebug(t *testing.T) {
+	isolate(t)
+	var attempts atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, "anexia-cli/dev", r.UserAgent())
+		w.Header().Set("Content-Type", "application/json")
+		if attempts.Add(1) == 1 {
+			w.Header().Set("Retry-After", "0")
+			w.WriteHeader(http.StatusTooManyRequests)
+			return
+		}
+		_, _ = io.WriteString(w, twoLocations)
+	}))
+	defer srv.Close()
+	_, notes, err := run(t, "login", "--token=fake-token", "--api-base-url="+srv.URL, "--debug")
+	require.NoError(t, err)
+	require.Contains(t, notes, "waiting")
+	require.Contains(t, notes, "GET "+srv.URL)
+	require.Contains(t, notes, "200")
+	require.NotContains(t, notes, "fake-token")
+}
