@@ -91,3 +91,6 @@ new SDK lacks an operation the CLI offers. Use one library per resource, not a m
 
 The new SDK puts identifiers into URL paths unescaped, so validate and escape them first. Errors
 from both libraries go through `internal/errmap`, so exit codes do not depend on the library.
+
+When neither library has a usable call, call the endpoint directly and add it to
+[Engine API](engine-api.md#endpoints-the-cli-calls-itself).

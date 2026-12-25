@@ -164,4 +164,6 @@ npx skills add ProbstenHias/anexia-cli
 
 The skill does not install the CLI or sign you in.
 
+The CLI uses Anexia's Go libraries, [go-anxsdk](https://github.com/anexia/go-anxsdk) and [go-anxcloud](https://github.com/anexia-it/go-anxcloud). [Engine API](docs/engine-api.md) links the API documentation and lists the endpoints the CLI calls directly.
+
 See [CONTRIBUTING.md](CONTRIBUTING.md) to work on the project. [MIT license](LICENSE).
