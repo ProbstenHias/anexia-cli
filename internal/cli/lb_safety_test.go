@@ -166,3 +166,79 @@ func TestLBUpdateNamedReferences(t *testing.T) {
 		})
 	}
 }
+
+func TestLBFrontendResolvesBackendWithinLoadBalancer(t *testing.T) {
+	const backend = "fedcba9876543210fedcba9876543210"
+	for _, verb := range []string{"create", "update"} {
+		t.Run(verb, func(t *testing.T) {
+			isolate(t)
+			var wrote atomic.Bool
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				switch r.URL.Path {
+				case "/api/LBaaS/v1/backend.json":
+					items := []map[string]string{}
+					if r.URL.Query().Get("page") == "1" {
+						id := backend
+						if r.URL.Query().Get("filters") != "load_balancer="+lbTestID {
+							id = "11111111111111111111111111111111"
+						}
+						items = append(items, map[string]string{"identifier": id, "name": "shared"})
+					}
+					assert.NoError(t, json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{"data": items}}))
+				case "/api/LBaaS/v1/frontend.json", "/api/LBaaS/v1/frontend.json/" + lbTestID:
+					if r.Method != http.MethodGet {
+						var body map[string]any
+						assert.NoError(t, json.NewDecoder(r.Body).Decode(&body))
+						assert.Equal(t, backend, body["default_backend"])
+						wrote.Store(true)
+					}
+					assert.NoError(t, json.NewEncoder(w).Encode(map[string]any{"identifier": lbTestID, "load_balancer": map[string]string{"identifier": lbTestID}}))
+				default:
+					t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
+					http.NotFound(w, r)
+				}
+			}))
+			t.Cleanup(srv.Close)
+			args := []string{"lb", "frontend", verb, "--default-backend=shared", "--token=test-token", "--api-base-url", srv.URL}
+			if verb == "create" {
+				args = append(args, "--name=front", "--mode=tcp", "--load-balancer="+lbTestID)
+			} else {
+				args = append(args, lbTestID)
+			}
+			_, _, err := run(t, args...)
+			require.NoError(t, err)
+			require.True(t, wrote.Load())
+		})
+	}
+}
+
+func TestLBDeleteReportsAcceptedRequest(t *testing.T) {
+	isolate(t)
+	var deleted atomic.Bool
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodDelete {
+			deleted.Store(true)
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		if deleted.Load() {
+			w.WriteHeader(http.StatusForbidden)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		assert.NoError(t, json.NewEncoder(w).Encode(map[string]string{"identifier": lbTestID, "name": "office"}))
+	}))
+	t.Cleanup(srv.Close)
+	_, _, err := run(t, "lb", "load-balancer", "delete", lbTestID, "--yes", "--wait", "--token=test-token", "--api-base-url", srv.URL)
+	require.True(t, deleted.Load())
+	require.Equal(t, errmap.ExitAuth, errmap.ExitCode(err))
+	require.ErrorContains(t, err, "deletion was started, but completion could not be confirmed")
+}
+
+func TestLBEmptyDefinitionFileNamesFlag(t *testing.T) {
+	isolate(t)
+	_, _, err := run(t, "lb", "cluster-load-balancer", "create", "--name=office", "--cluster="+lbTestID, "--definition-file=")
+	require.Equal(t, errmap.ExitUsage, errmap.ExitCode(err))
+	require.ErrorContains(t, err, "--definition-file")
+}

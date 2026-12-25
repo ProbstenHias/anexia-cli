@@ -111,6 +111,9 @@ func newLBClusterBalancerCommand(opts *globalOptions) *cobra.Command {
 				return err
 			}
 			if cmd.Flags().Changed("definition-file") {
+				if *file == "" {
+					return errmap.Usagef("--definition-file must not be empty")
+				}
 				data, err := command.ReadInput(cmd.InOrStdin(), *file)
 				if err != nil {
 					return err

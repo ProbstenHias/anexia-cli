@@ -166,7 +166,7 @@ func lbCRUD[T any, P lbObject[T]](opts *globalOptions, spec lbSpec[T], flags fun
 		if err := a.Destroy(ctx, P(&item)); err != nil {
 			return err
 		}
-		return lbWait(opts, cmd, a, spec, P(&item), true)
+		return command.DeletionWaitError(lbWait(opts, cmd, a, spec, P(&item), true))
 	}
 	remove := command.Delete(opts, spec.noun, true, identify, destroy)
 	listing := command.List(opts, spec.plural, spec.columns, list)

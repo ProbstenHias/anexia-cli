@@ -14,13 +14,12 @@ import (
 	"github.com/ProbstenHias/anexia-cli/internal/resource"
 )
 
-func lbReference[T any, P lbObject[T]](ctx context.Context, cmd *cobra.Command, opts *globalOptions, noun, input string, identity func(*T) command.Identity) (string, error) {
+func lbReference[T any, P lbObject[T]](ctx context.Context, cmd *cobra.Command, opts *globalOptions, noun, input string, filter T, identity func(*T) command.Identity) (string, error) {
 	return command.Resolve(ctx, noun, input, func(ctx context.Context) ([]command.Identity, error) {
 		a, err := opts.API(cmd.Flags())
 		if err != nil {
 			return nil, err
 		}
-		var filter T
 		items, err := command.Walk(ctx, cmd.ErrOrStderr(), 0, command.LegacyPage[T](a, P(&filter)))
 		ids := make([]command.Identity, 0, len(items))
 		for i := range items {
@@ -39,7 +38,8 @@ func lbParent[T any, P lbObject[T], C any](opts *globalOptions, noun string, ide
 		if err != nil {
 			return err
 		}
-		id, err := lbReference[T, P](ctx, cmd, opts, noun, value, identity)
+		var filter T
+		id, err := lbReference[T, P](ctx, cmd, opts, noun, value, filter, identity)
 		if err != nil {
 			return err
 		}

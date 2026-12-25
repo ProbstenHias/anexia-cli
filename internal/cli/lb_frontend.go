@@ -20,8 +20,6 @@ func newLBFrontendCommand(opts *globalOptions) *cobra.Command {
 	parent := lbParent[lbv1.LoadBalancer, *lbv1.LoadBalancer](opts, "load-balancer",
 		func(o *lbv1.LoadBalancer) command.Identity { return command.Identity{ID: o.Identifier, Name: o.Name} },
 		func(o *lbv1.Frontend, id string) { o.LoadBalancer = &lbv1.LoadBalancer{Identifier: id} })
-	backend := lbParent[lbv1.Backend, *lbv1.Backend](opts, "default-backend", lbBackendIdentity,
-		func(o *lbv1.Frontend, id string) { o.DefaultBackend = &lbv1.Backend{Identifier: id} })
 	return lbCRUD[lbv1.Frontend, *lbv1.Frontend](opts, lbSpec[lbv1.Frontend]{
 		noun: "frontend", plural: "frontends", parent: "load-balancer", filter: parent,
 		identity: lbFrontendIdentity, identify: func(o *lbv1.Frontend, id string) { o.Identifier = id },
@@ -31,7 +29,7 @@ func newLBFrontendCommand(opts *globalOptions) *cobra.Command {
 		name := f.String("name", "", "frontend name")
 		mode := f.String("mode", "", "frontend mode ("+string(lbv1.TCP)+", "+string(lbv1.HTTP)+")")
 		timeout := f.Duration("client-timeout", 0, "client timeout")
-		f.String("default-backend", "", "default backend name or identifier")
+		backend := f.String("default-backend", "", "default backend name or identifier")
 		if create {
 			f.String("load-balancer", "", "load balancer name or identifier")
 			command.Required(cmd, "name", "mode", "load-balancer")
@@ -61,15 +59,20 @@ func newLBFrontendCommand(opts *globalOptions) *cobra.Command {
 					return err
 				}
 			}
-			if err := backend(ctx, cmd, o); err != nil {
-				return err
+			if o.LoadBalancer == nil || o.LoadBalancer.Identifier == "" {
+				return errmap.Usagef("frontend has no load balancer")
+			}
+			if f.Changed("default-backend") {
+				filter := lbv1.Backend{LoadBalancer: *o.LoadBalancer}
+				id, err := lbReference[lbv1.Backend, *lbv1.Backend](ctx, cmd, opts, "default-backend", *backend, filter, lbBackendIdentity)
+				if err != nil {
+					return err
+				}
+				o.DefaultBackend = &lbv1.Backend{Identifier: id}
 			}
 			// The SDK request hook dereferences both references unconditionally.
 			if o.DefaultBackend == nil {
 				o.DefaultBackend = &lbv1.Backend{}
-			}
-			if o.LoadBalancer == nil {
-				return errmap.Usagef("frontend has no load balancer")
 			}
 			return nil
 		}
