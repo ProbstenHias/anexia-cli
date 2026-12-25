@@ -111,10 +111,11 @@ func isRateLimited(err error) bool {
 	return hasStatus(err, http.StatusTooManyRequests)
 }
 
-// IsTransient reports whether repeating a read may succeed.
+// IsTransient reports whether polling may repeat a failed read.
+// The HTTP transport already retries rate limits.
 func IsTransient(err error) bool {
 	var network *net.OpError
-	return errors.Is(err, context.DeadlineExceeded) || errors.As(err, &network) || isRateLimited(err) ||
+	return errors.Is(err, context.DeadlineExceeded) || errors.As(err, &network) ||
 		hasStatus(err, http.StatusInternalServerError) || hasStatus(err, http.StatusBadGateway) ||
 		hasStatus(err, http.StatusServiceUnavailable) || hasStatus(err, http.StatusGatewayTimeout)
 }
