@@ -37,7 +37,7 @@ func TestConformance(t *testing.T) {
 					assert.Nil(t, root.PersistentFlags().ShorthandLookup(f.Shorthand), "shadows global -%s", f.Shorthand)
 				}
 			})
-			local := slices.Contains([]string{"config", "completion", "help", "login", "version"}, path[0])
+			local := slices.Contains([]string{"config", "completion", "help", "login", "version", "api"}, path[0])
 			if !local {
 				if !cmd.HasSubCommands() {
 					assert.Contains(t, strings.Fields("list get create update delete add remove reserve import apply start stop restart empty-and-delete"), cmd.Name())
