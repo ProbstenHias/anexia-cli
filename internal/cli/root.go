@@ -289,6 +289,7 @@ func NewRootCommand(d Deps) *cobra.Command {
 	addGroup(root, "storage", "Storage:", newStorageCommand(opts))
 	addGroup(root, "local", "Local setup:", newLoginCommand(opts), newLogoutCommand(opts), newWhoamiCommand(opts), newAccountCommand(opts), newConfigCommand(opts), newRawAPICommand(opts), newVersionCommand(), newCompletionCommand(root), help)
 
+	addExamples(root)
 	registerCompletionDefaults(root)
 	markUsageErrors(root)
 

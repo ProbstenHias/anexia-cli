@@ -18,6 +18,8 @@
 
 5. Use `command.CompleteIdentities` with the same listing used by `command.Resolve` for resource selectors.
 
+Add at least one copyable `Example` to every `create` and `update` command, without real secrets.
+
 ## Checks and limits
 
 - `make help` lists targets. Use `make test` for race tests, `make fmt` to format, and `make ci` for lint and coverage before handing off.
