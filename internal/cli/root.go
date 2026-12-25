@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"runtime/debug"
 	"strings"
 	"time"
 
@@ -49,6 +50,9 @@ func (d Deps) stderr() io.Writer {
 // globalOptions holds the values of the persistent flags and implements the
 // resource.Env interface the generated commands run against.
 type globalOptions struct {
+	debug        bool
+	version      string
+	notices      io.Writer
 	configPath   string
 	outputFormat string
 	noHeaders    bool
@@ -98,7 +102,11 @@ func (g *globalOptions) options(flags *pflag.FlagSet) (anx.Options, error) {
 		return anx.Options{}, err
 	}
 
-	return anx.Options{Token: cfg.Token, BaseURL: cfg.APIBaseURL, Timeout: g.timeout}, nil
+	return g.engineOptions(cfg.Token, cfg.APIBaseURL), nil
+}
+
+func (g *globalOptions) engineOptions(token, baseURL string) anx.Options {
+	return anx.Options{Token: token, BaseURL: baseURL, Timeout: g.timeout, Version: g.version, Debug: g.debug, Notices: g.notices}
 }
 
 // Writer builds an output writer for the requested format.
@@ -200,7 +208,8 @@ func (g *globalOptions) Fail(err error) error {
 
 // NewRootCommand builds the anexia command tree.
 func NewRootCommand(d Deps) *cobra.Command {
-	opts := &globalOptions{}
+	info, _ := debug.ReadBuildInfo()
+	opts := &globalOptions{version: resolveVersion(version, info), notices: d.stderr()}
 
 	root := &cobra.Command{
 		Use:   "anexia",
@@ -243,6 +252,7 @@ func NewRootCommand(d Deps) *cobra.Command {
 
 	flags := root.PersistentFlags()
 	flags.StringVar(&opts.configPath, "config", "", "path to the config file")
+	flags.BoolVar(&opts.debug, "debug", false, "log API request attempts to stderr")
 	flags.String("token", "", "Anexia API token")
 	flags.String("api-base-url", "", "Anexia Engine base URL")
 	flags.StringVarP(&opts.outputFormat, "output", "o", string(output.FormatTable), "output format: "+output.FormatNames())

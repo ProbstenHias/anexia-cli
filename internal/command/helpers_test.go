@@ -412,3 +412,34 @@ func TestRequired(t *testing.T) {
 	c.SetArgs(nil)
 	require.Equal(t, errmap.ExitUsage, errmap.ExitCode(c.ExecuteContext(t.Context())))
 }
+
+func TestPollContinuesAfterTransportExhaustsRateLimitRetries(t *testing.T) {
+	t.Parallel()
+	var requests atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Retry-After", "0")
+		if requests.Add(1) <= 4 {
+			w.WriteHeader(http.StatusTooManyRequests)
+			return
+		}
+		_, _ = io.WriteString(w, "[]")
+	}))
+	defer srv.Close()
+	engine, err := anx.NewClient(anx.Options{BaseURL: srv.URL, Token: "fake", Timeout: time.Second})
+	require.NoError(t, err)
+	checks := 0
+	err = command.Poll(t.Context(), io.Discard, "resource", time.Second, time.Millisecond, func(ctx context.Context) (bool, error) {
+		checks++
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL+"/test", nil)
+		require.NoError(t, err)
+		response, err := engine.Do(req)
+		if response != nil {
+			_ = response.Body.Close()
+		}
+		return err == nil, err
+	})
+	require.NoError(t, err)
+	require.Equal(t, int32(5), requests.Load())
+	require.Equal(t, 2, checks)
+}

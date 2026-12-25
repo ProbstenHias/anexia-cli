@@ -46,7 +46,7 @@ resolves a code against the list its endpoint expects.
 
 ## Flags
 
-Global: `--config`, `--token`, `--api-base-url`, `-o/--output`, `--no-headers`, `--query`, `--columns`, `-y/--yes`, `--timeout`.
+Global: `--config`, `--token`, `--api-base-url`, `-o/--output`, `--no-headers`, `--query`, `--columns`, `-y/--yes`, `--debug`, `--timeout`.
 
 `--timeout` limits each HTTP request, including reading its response body, not the whole command.
 The usual default is 30s; a command can set a longer default.

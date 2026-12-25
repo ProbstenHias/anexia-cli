@@ -22,6 +22,7 @@ func TestKubernetesClusterUpdate(t *testing.T) {
 		flags         []string
 		input         string
 		triggerStatus int
+		rateLimit     bool
 		wantRequests  []request
 		wantStatus    string
 		wantError     string
@@ -42,6 +43,7 @@ func TestKubernetesClusterUpdate(t *testing.T) {
 			wantRequests:  []request{read, trigger},
 			wantStatus:    triggered,
 		},
+		{name: "rate limited trigger stays bodyless", id: "c-1", flags: []string{"--yes"}, triggerStatus: http.StatusNoContent, rateLimit: true, wantRequests: []request{read, trigger, trigger}, wantStatus: triggered},
 		{
 			name:         "declined",
 			id:           "c-1",
@@ -73,6 +75,11 @@ func TestKubernetesClusterUpdate(t *testing.T) {
 				body, _ := io.ReadAll(r.Body)
 				seen = append(seen, request{method: r.Method, path: r.URL.Path, body: string(body)})
 				if r.Method != http.MethodGet {
+					if tt.rateLimit && len(seen) == 2 {
+						w.Header().Set("Retry-After", "0")
+						w.WriteHeader(http.StatusTooManyRequests)
+						return
+					}
 					w.WriteHeader(tt.triggerStatus)
 					return
 				}
