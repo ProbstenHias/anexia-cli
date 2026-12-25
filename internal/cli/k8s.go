@@ -45,6 +45,12 @@ func newKubernetesClusterCommand(opts *globalOptions) *cobra.Command {
 			{Name: "name", Value: func(cluster *kubernetesv1.Cluster) string { return cluster.Name }},
 		},
 	})
+	for _, sub := range cmd.Commands() {
+		if sub.Name() == "create" {
+			opts.requirePlacementLocation(sub)
+			break
+		}
+	}
 	cmd.AddCommand(newKubernetesClusterUpdateCommand(opts))
 	return cmd
 }

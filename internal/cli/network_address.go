@@ -436,6 +436,7 @@ func addressReserve(opts *globalOptions) *cobra.Command {
 	flags.IntVar(&version, "ip-version", 0, "IP version, 4 or 6")
 	flags.DurationVar(&duration, "for", 0, "reservation duration, such as 30m")
 	flags.StringSliceVar(&ips, "ip", nil, "specific IP addresses to reserve (repeat or comma-separate)")
-	command.Required(cmd, "location", "vlan")
+	command.Required(cmd, "vlan")
+	opts.requirePlacementLocation(cmd)
 	return output.Selectable(cmd, true, columns...)
 }

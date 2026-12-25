@@ -18,6 +18,7 @@ const DefaultAccount = "default"
 var accountName = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_-]*$`)
 
 type Account struct {
+	Location   string `json:"location,omitempty" yaml:"location,omitempty"`
 	Token      string `json:"token" yaml:"token,omitempty"`
 	APIBaseURL string `json:"api_base_url" yaml:"api_base_url,omitempty"`
 }
@@ -44,7 +45,7 @@ func (c Config) AccountNames() []string {
 
 func (c Config) Account(name string) (Account, error) {
 	if name == DefaultAccount {
-		return Account{Token: c.Token, APIBaseURL: c.APIBaseURL}, nil
+		return Account{Token: c.Token, APIBaseURL: c.APIBaseURL, Location: c.Location}, nil
 	}
 	if a, ok := c.Accounts[name]; ok {
 		return a, nil
@@ -68,7 +69,7 @@ func (c Config) StoredAccount(selected *string) (string, Account, error) {
 
 func (c *Config) PutAccount(name string, a Account) {
 	if name == DefaultAccount {
-		c.Token, c.APIBaseURL = a.Token, a.APIBaseURL
+		c.Token, c.APIBaseURL, c.Location = a.Token, a.APIBaseURL, a.Location
 		return
 	}
 	if c.Accounts == nil {
@@ -88,7 +89,7 @@ func (c *Config) UseAccount(name string) error {
 // RemoveAccount clears the reserved default slot or drops a named account.
 func (c *Config) RemoveAccount(name string) {
 	if name == DefaultAccount {
-		c.Token, c.APIBaseURL = "", ""
+		c.Token, c.APIBaseURL, c.Location = "", "", ""
 	}
 	delete(c.Accounts, name)
 	if name == c.ActiveName() {
@@ -159,7 +160,7 @@ func (c Config) LoginAccount(selected *string) (string, Account, error) {
 		return "", Account{}, errmap.Usage(err)
 	}
 	if name == DefaultAccount {
-		return name, Account{Token: c.Token, APIBaseURL: c.APIBaseURL}, nil
+		return name, Account{Token: c.Token, APIBaseURL: c.APIBaseURL, Location: c.Location}, nil
 	}
 	return name, c.Accounts[name], nil
 }

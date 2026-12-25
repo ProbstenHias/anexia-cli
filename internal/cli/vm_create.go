@@ -97,7 +97,8 @@ func newVMCreate(opts *globalOptions) *cobra.Command {
 	flags.StringVar(&input.password, "password-file", "", "password file (- for stdin)")
 	flags.StringVar(&input.script, "script", "", "first-boot script file (- for stdin)")
 	flags.StringArrayVar(&input.dns, "dns", nil, "DNS server address (repeatable, up to four)")
-	command.Required(cmd, "name", "location", "template", "cpus", "memory", "disk", "vlan")
+	command.Required(cmd, "name", "template", "cpus", "memory", "disk", "vlan")
+	opts.requirePlacementLocation(cmd)
 	wait, timeout = command.WaitFlags(cmd)
 	return cmd
 }

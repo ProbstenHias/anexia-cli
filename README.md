@@ -160,6 +160,8 @@ Credentials are selected in this order: `--token`, `--account`, `ANEXIA_TOKEN`, 
 
 Use `anexia whoami` to check the identity of the current token. `anexia logout` removes the saved token without revoking it at the Engine.
 
+Set a placement default with `anexia config set location <value>`. `ANEXIA_LOCATION` overrides the saved value and `--location` overrides both. Defaults never filter lists.
+
 Run `anexia config path` to see the file path. The CLI checks `--config`, then `ANEXIA_CONFIG`, then `$XDG_CONFIG_HOME/anexia/config.yaml`, then `~/.config/anexia/config.yaml`.
 
 ## Command overview
