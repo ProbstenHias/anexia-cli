@@ -221,6 +221,9 @@ func NewRootCommand(d Deps) *cobra.Command {
 		// Only root defines this, so cobra runs it for every command in the
 		// tree and global flag values are checked exactly once.
 		PersistentPreRunE: func(cmd *cobra.Command, _ []string) error {
+			if cmd.Name() != "login" && cmd.Flags().Changed("token") && cmd.Flags().Changed("account") {
+				return errmap.Usagef("--token and --account cannot be used together except with login")
+			}
 			opts.timeout = requestTimeout(cmd, opts.timeout)
 			if err := opts.validate(); err != nil {
 				return err
@@ -254,6 +257,7 @@ func NewRootCommand(d Deps) *cobra.Command {
 	flags.StringVar(&opts.configPath, "config", "", "path to the config file")
 	flags.BoolVar(&opts.debug, "debug", false, "log API request attempts to stderr")
 	flags.String("token", "", "Anexia API token")
+	flags.String("account", "", "Anexia account for this command")
 	flags.String("api-base-url", "", "Anexia Engine base URL")
 	flags.StringVarP(&opts.outputFormat, "output", "o", string(output.FormatTable), "output format: "+output.FormatNames())
 	flags.StringVar(&opts.query, "query", "", "jq expression for json or yaml output")
@@ -269,7 +273,7 @@ func NewRootCommand(d Deps) *cobra.Command {
 	addGroup(root, "network", "Networking:", append(newNetworkCommands(opts), newDNSCommand(opts), newLBCommand(opts), newAPIGatewayCommand(opts))...)
 	addGroup(root, "inventory", "Inventory and accounts:", append(newInventoryCommands(opts), newAccountCommands(opts)...)...)
 	addGroup(root, "storage", "Storage:", newStorageCommand(opts))
-	addGroup(root, "local", "Local setup:", newLoginCommand(opts), newConfigCommand(opts), newRawAPICommand(opts), newVersionCommand(), newCompletionCommand(root), help)
+	addGroup(root, "local", "Local setup:", newLoginCommand(opts), newLogoutCommand(opts), newWhoamiCommand(opts), newAccountCommand(opts), newConfigCommand(opts), newRawAPICommand(opts), newVersionCommand(), newCompletionCommand(root), help)
 
 	markUsageErrors(root)
 

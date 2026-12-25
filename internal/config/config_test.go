@@ -304,3 +304,28 @@ func TestRedacted(t *testing.T) {
 	require.Equal(t, config.Config{Token: "******ghij", APIBaseURL: "https://engine.example.com"}, cfg.Redacted())
 	require.Equal(t, "abcdefghij", cfg.Token, "Redacted must not mutate the receiver")
 }
+
+func TestLoadRejectsInvalidAccountShapesWithoutLeakingValues(t *testing.T) {
+	t.Parallel()
+	for _, tt := range []struct{ name, body, key string }{
+		{"scalar accounts", "accounts: abcdefgh-secret\n", "accounts"},
+		{"scalar account", "accounts: {work: abcdefgh-secret}\n", "work"},
+		{"sequence token", "token: [abcdefgh-secret]\n", "token"},
+		{"mapping token", "token: {value: abcdefgh-secret}\n", "token"},
+		{"sequence account token", "accounts: {work: {token: [abcdefgh-secret]}}\n", "token"},
+		{"null entry", "accounts: {work: null}\n", "work"},
+		{"null token", "accounts: {work: {token: null}}\n", "token"},
+		{"null base url", "accounts: {work: {api_base_url: null}}\n", "api_base_url"},
+		{"merged null entry", "accounts: {<<: &defaults {work: null}}\n", "work"},
+		{"aliased null entry", "accounts: {<<: [{work: {}}, {work: &n null}], personal: *n}\n", "personal"},
+		{"aliased null token", "accounts: {work: {<<: [{api_base_url: good}, {api_base_url: &n null}], token: *n}}\n", "token"},
+		{"merged null base url", "accounts: {work: {<<: &defaults {api_base_url: null}}}\n", "api_base_url"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			_, err := config.Load(writeConfig(t, tt.body))
+			require.ErrorContains(t, err, tt.key)
+			require.NotContains(t, err.Error(), "abcdefg")
+		})
+	}
+}

@@ -37,11 +37,12 @@ func newLoginCommand(opts *globalOptions) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			resolved, err := opts.resolve(cmd.Flags())
+			name, account, err := stored.LoginAccount(accountOverride(cmd, os.Getenv("ANEXIA_ACCOUNT")))
 			if err != nil {
 				return err
 			}
-			sdk, err := anx.NewSDK(opts.engineOptions(token, resolved.APIBaseURL))
+			endpoint := config.OverrideBaseURL(account.APIBaseURL, os.Getenv("ANEXIA_API_BASE_URL"), cmd.Flags())
+			sdk, err := anx.NewSDK(opts.engineOptions(token, endpoint))
 			if err != nil {
 				return explicitBaseURLError(cmd.Flags(), err)
 			}
@@ -50,12 +51,11 @@ func newLoginCommand(opts *globalOptions) *cobra.Command {
 			if _, err := sdk.V1().Core().Locations().List(ctx, paging.NewParams(1, 1), core.LocationListParams{}); err != nil {
 				return opts.Fail(loginVerificationError{cause: err, token: token})
 			}
-			stored.Token = token
-			stored.APIBaseURL = resolved.APIBaseURL
+			stored.PutAccount(name, config.Account{Token: token, APIBaseURL: endpoint})
 			if err := config.Save(path, stored); err != nil {
 				return err
 			}
-			_, err = fmt.Fprintln(cmd.ErrOrStderr(), "verified and saved your API token")
+			_, err = fmt.Fprintf(cmd.ErrOrStderr(), "verified and saved your API token for account %q\n", name)
 			return err
 		},
 	}

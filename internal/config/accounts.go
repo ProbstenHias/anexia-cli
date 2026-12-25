@@ -1,0 +1,165 @@
+package config
+
+import (
+	"fmt"
+	"maps"
+	"os"
+	"regexp"
+	"slices"
+	"strings"
+
+	"github.com/spf13/pflag"
+
+	"github.com/ProbstenHias/anexia-cli/internal/errmap"
+)
+
+const DefaultAccount = "default"
+
+var accountName = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_-]*$`)
+
+type Account struct {
+	Token      string `json:"token" yaml:"token,omitempty"`
+	APIBaseURL string `json:"api_base_url" yaml:"api_base_url,omitempty"`
+}
+
+func ValidateAccountName(name string) error {
+	if !accountName.MatchString(name) {
+		return fmt.Errorf("invalid account name %q: use letters, digits, underscores or hyphens, starting with a letter or digit", name)
+	}
+	return nil
+}
+
+func (c Config) ActiveName() string {
+	if c.ActiveAccount == "" {
+		return DefaultAccount
+	}
+	return c.ActiveAccount
+}
+
+func (c Config) AccountNames() []string {
+	names := slices.AppendSeq([]string{DefaultAccount}, maps.Keys(c.Accounts))
+	slices.Sort(names)
+	return names
+}
+
+func (c Config) Account(name string) (Account, error) {
+	if name == DefaultAccount {
+		return Account{Token: c.Token, APIBaseURL: c.APIBaseURL}, nil
+	}
+	if a, ok := c.Accounts[name]; ok {
+		return a, nil
+	}
+	return Account{}, errmap.Usagef("unknown account %q; known accounts: %s", name, strings.Join(c.AccountNames(), ", "))
+}
+
+// StoredAccount selects an explicit saved account or validates the active one.
+func (c Config) StoredAccount(selected *string) (string, Account, error) {
+	if selected != nil {
+		a, err := c.Account(*selected)
+		return *selected, a, err
+	}
+	name := c.ActiveName()
+	a, err := c.Account(name)
+	if err != nil {
+		return "", Account{}, fmt.Errorf("active_account is not saved; run 'anexia account use <name>' to fix it: %w", err)
+	}
+	return name, a, nil
+}
+
+func (c *Config) PutAccount(name string, a Account) {
+	if name == DefaultAccount {
+		c.Token, c.APIBaseURL = a.Token, a.APIBaseURL
+		return
+	}
+	if c.Accounts == nil {
+		c.Accounts = make(map[string]Account)
+	}
+	c.Accounts[name] = a
+}
+
+func (c *Config) UseAccount(name string) error {
+	if _, err := c.Account(name); err != nil {
+		return err
+	}
+	c.ActiveAccount = name
+	return nil
+}
+
+// RemoveAccount clears the reserved default slot or drops a named account.
+func (c *Config) RemoveAccount(name string) {
+	if name == DefaultAccount {
+		c.Token, c.APIBaseURL = "", ""
+	}
+	delete(c.Accounts, name)
+	if name == c.ActiveName() {
+		c.ActiveAccount = ""
+	}
+}
+
+// Resolve selects credentials and applies the explicit endpoint overrides.
+func Resolve(path string, flags *pflag.FlagSet, environ func() []string) (Config, error) {
+	if flags != nil && flags.Changed("token") && flags.Changed("account") {
+		return Config{}, errmap.Usagef("--token and --account cannot be used together except with login")
+	}
+	cfg, err := Load(path)
+	if err != nil {
+		return Config{}, err
+	}
+	if environ == nil {
+		environ = os.Environ
+	}
+	env := make(map[string]string)
+	for _, entry := range environ() {
+		key, value, ok := strings.Cut(entry, "=")
+		if ok {
+			env[key] = value
+		}
+	}
+	var selected *string
+	var token string
+	switch {
+	case flags != nil && flags.Changed("token"):
+		selected, token = new(DefaultAccount), flags.Lookup("token").Value.String()
+	case flags != nil && flags.Changed("account"):
+		selected = new(flags.Lookup("account").Value.String())
+	case env["ANEXIA_TOKEN"] != "":
+		selected, token = new(DefaultAccount), env["ANEXIA_TOKEN"]
+	case env["ANEXIA_ACCOUNT"] != "":
+		selected = new(env["ANEXIA_ACCOUNT"])
+	}
+	_, a, err := cfg.StoredAccount(selected)
+	if err != nil {
+		return Config{}, err
+	}
+	if token != "" || (flags != nil && flags.Changed("token")) {
+		a.Token = token
+	}
+	return Config{Token: a.Token, APIBaseURL: OverrideBaseURL(a.APIBaseURL, env["ANEXIA_API_BASE_URL"], flags)}, nil
+}
+
+// OverrideBaseURL takes the first endpoint set by flag, environment or file.
+func OverrideBaseURL(saved, env string, flags *pflag.FlagSet) string {
+	if flags != nil && flags.Changed("api-base-url") {
+		return flags.Lookup("api-base-url").Value.String()
+	}
+	if env != "" {
+		return env
+	}
+	return saved
+}
+
+// LoginAccount selects the target for verified credentials without borrowing
+// an endpoint from another saved account.
+func (c Config) LoginAccount(selected *string) (string, Account, error) {
+	if selected == nil {
+		return c.StoredAccount(nil)
+	}
+	name := *selected
+	if err := ValidateAccountName(name); err != nil {
+		return "", Account{}, errmap.Usage(err)
+	}
+	if name == DefaultAccount {
+		return name, Account{Token: c.Token, APIBaseURL: c.APIBaseURL}, nil
+	}
+	return name, c.Accounts[name], nil
+}

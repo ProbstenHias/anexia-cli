@@ -12,7 +12,7 @@ anexia <group> <noun> <verb> [<name-or-id>] [flags]
 
 | Command | Contents |
 | --- | --- |
-| `login`, `config`, `version`, `completion` | local setup |
+| `login`, `logout`, `whoami`, `account`, `config`, `version`, `completion` | local setup |
 | `api <method> <path>` | raw Engine requests; `--input <file&#124;->` supplies a body |
 | `location` | `list`, `get`; `get` also shows availability zones and disk types |
 | `vm` | `list`, `get`, `create`, `update`, `delete`, `start`, `stop`, `restart`; `template`, `cpu-type`, `nic-type`, `free-ip`: what you choose from when creating one |
@@ -47,7 +47,7 @@ resolves a code against the list its endpoint expects.
 
 ## Flags
 
-Global: `--config`, `--token`, `--api-base-url`, `-o/--output`, `--no-headers`, `--query`, `--columns`, `-y/--yes`, `--debug`, `--timeout`.
+Global: `--config`, `--token`, `--account`, `--api-base-url`, `-o/--output`, `--no-headers`, `--query`, `--columns`, `-y/--yes`, `--debug`, `--timeout`.
 
 `--timeout` limits each HTTP request, including reading its response body, not the whole command.
 The usual default is 30s; a command can set a longer default.
@@ -101,3 +101,23 @@ from both libraries go through `internal/errmap`, so exit codes do not depend on
 
 When neither library has a usable call, call the endpoint directly and add it to
 [Engine API](engine-api.md#endpoints-the-cli-calls-itself).
+
+### Saved accounts
+
+The top-level `token` and `api_base_url` still describe `default`. The optional
+`accounts` mapping holds named entries with those same keys. `active_account`
+selects the saved account and defaults to `default` when omitted. Names start
+with a letter or digit and can also contain underscores and hyphens.
+
+`config get` and `config set` address the saved active account for `token` and
+`api_base_url` unless `--account` selects a different saved account.
+`ANEXIA_ACCOUNT` and other credential overrides do not affect these commands. They also support
+`active_account`. `config view` shows the whole file with all tokens masked;
+`config path` is unchanged. Removing `default` clears its settings but leaves
+the reserved default account available for future login.
+
+`login` selects `--account`, then `ANEXIA_ACCOUNT`, then the active account.
+`whoami` shows the identity for the resolved token. `logout` removes only the
+saved token for `--account`, `ANEXIA_ACCOUNT`, or the active account, in that
+order. It keeps the endpoint and account selection, and does not revoke the
+token at the Engine.

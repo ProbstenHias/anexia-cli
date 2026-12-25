@@ -31,6 +31,7 @@ Some commands use an endpoint or parameter that the libraries lack or get wrong.
 
 | Endpoint | Used for | Why not the library | Code |
 | --- | --- | --- | --- |
+| `GET /api/core/v1/authentication/me.json` | `whoami` | neither library exposes the endpoint; the CLI omits credential fields from the response | [identity.go](../internal/anx/identity.go) |
 | `GET /api/vsphere/v1/search/by_name.json`, `by_tags.json` | `vm list`, VM names | the go-anxcloud search cannot page and ignores 4xx errors | [vm_operations.go](../internal/cli/vm_operations.go) |
 | `GET /api/vsphere/v1/powercontrol.json/{id}/tasks/{task}/info` | `vm start`, `stop` and `restart` with `--wait` | the CLI polls the task itself to apply its own timeouts and error handling | [vm_power.go](../internal/cli/vm_power.go) |
 | `/api/kubernetes/v2/cluster/{id}/trigger/bump_kubernetes_minor_version` | Kubernetes version upgrade | no library method | [kubernetes_cluster_update.go](../internal/cli/kubernetes_cluster_update.go) |
