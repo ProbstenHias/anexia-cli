@@ -2,6 +2,8 @@
 
 # Command reference
 
+All commands also accept the [global options](#options).
+
 ## anexia
 
 Command-line interface for the Anexia Engine API
@@ -59,18 +61,6 @@ anexia address [flags]
   -h, --help[=true|false]   help for address
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia](#anexia)	 - Command-line interface for the Anexia Engine API
@@ -102,18 +92,6 @@ anexia address create [flags]
       --wait-timeout duration   maximum time to wait for completion (default 15m0s)
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia address](#anexia-address)	 - Work with Anexia IP addresses
@@ -132,18 +110,6 @@ anexia address delete <name-or-id> [flags]
   -h, --help[=true|false]   help for delete
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia address](#anexia-address)	 - Work with Anexia IP addresses
@@ -160,18 +126,6 @@ anexia address get <name-or-id> [flags]
 
 ```
   -h, --help[=true|false]   help for get
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -195,18 +149,6 @@ anexia address help [command] [flags]
 
 ```
   -h, --help[=true|false]   help for help
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -238,18 +180,6 @@ anexia address list [flags]
       --vlan string            VLAN name or identifier
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia address](#anexia-address)	 - Work with Anexia IP addresses
@@ -275,18 +205,6 @@ anexia address reserve [flags]
       --vlan string         VLAN name or identifier (required)
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia address](#anexia-address)	 - Work with Anexia IP addresses
@@ -308,18 +226,6 @@ anexia address update <name-or-id> [flags]
       --role string          address role
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia address](#anexia-address)	 - Work with Anexia IP addresses
@@ -336,18 +242,6 @@ anexia api-gateway [flags]
 
 ```
   -h, --help[=true|false]   help for api-gateway
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -370,18 +264,6 @@ anexia api-gateway action [flags]
 
 ```
   -h, --help[=true|false]   help for action
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -414,18 +296,6 @@ anexia api-gateway action create [flags]
       --type string            rewrite, mock, function, async-function, or async-result (required)
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia api-gateway action](#anexia-api-gateway-action)	 - Manage Frontier actions; use the HTTP method as the action name
@@ -445,18 +315,6 @@ anexia api-gateway action delete <name-or-id> [flags]
   -h, --help[=true|false]   help for delete
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia api-gateway action](#anexia-api-gateway-action)	 - Manage Frontier actions; use the HTTP method as the action name
@@ -474,18 +332,6 @@ anexia api-gateway action get <name-or-id> [flags]
 ```
       --endpoint string     endpoint name or identifier (required)
   -h, --help[=true|false]   help for get
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -511,18 +357,6 @@ anexia api-gateway action help [command] [flags]
   -h, --help[=true|false]   help for help
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia api-gateway action](#anexia-api-gateway-action)	 - Manage Frontier actions; use the HTTP method as the action name
@@ -541,18 +375,6 @@ anexia api-gateway action list [flags]
       --endpoint string     endpoint name or identifier (required)
   -h, --help[=true|false]   help for list
       --limit int           maximum results (0 means all)
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -580,18 +402,6 @@ anexia api-gateway action update <name-or-id> [flags]
       --type string            rewrite, mock, function, async-function, or async-result
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia api-gateway action](#anexia-api-gateway-action)	 - Manage Frontier actions; use the HTTP method as the action name
@@ -608,18 +418,6 @@ anexia api-gateway api [flags]
 
 ```
   -h, --help[=true|false]   help for api
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -647,18 +445,6 @@ anexia api-gateway api create [flags]
       --name string          API name (required)
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia api-gateway api](#anexia-api-gateway-api)	 - Manage Frontier APIs
@@ -677,18 +463,6 @@ anexia api-gateway api delete <name-or-id> [flags]
   -h, --help[=true|false]   help for delete
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia api-gateway api](#anexia-api-gateway-api)	 - Manage Frontier APIs
@@ -705,18 +479,6 @@ anexia api-gateway api get <name-or-id> [flags]
 
 ```
   -h, --help[=true|false]   help for get
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -742,18 +504,6 @@ anexia api-gateway api help [command] [flags]
   -h, --help[=true|false]   help for help
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia api-gateway api](#anexia-api-gateway-api)	 - Manage Frontier APIs
@@ -771,18 +521,6 @@ anexia api-gateway api list [flags]
 ```
   -h, --help[=true|false]   help for list
       --limit int           maximum results (0 means all)
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -805,18 +543,6 @@ anexia api-gateway api update <name-or-id> [flags]
       --name string          API name
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia api-gateway api](#anexia-api-gateway-api)	 - Manage Frontier APIs
@@ -833,18 +559,6 @@ anexia api-gateway deployment [flags]
 
 ```
   -h, --help[=true|false]   help for deployment
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -871,18 +585,6 @@ anexia api-gateway deployment create [flags]
       --slug string         deployment slug
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia api-gateway deployment](#anexia-api-gateway-deployment)	 - Manage Frontier deployments
@@ -901,18 +603,6 @@ anexia api-gateway deployment delete <name-or-id> [flags]
   -h, --help[=true|false]   help for delete
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia api-gateway deployment](#anexia-api-gateway-deployment)	 - Manage Frontier deployments
@@ -929,18 +619,6 @@ anexia api-gateway deployment get <name-or-id> [flags]
 
 ```
   -h, --help[=true|false]   help for get
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -966,18 +644,6 @@ anexia api-gateway deployment help [command] [flags]
   -h, --help[=true|false]   help for help
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia api-gateway deployment](#anexia-api-gateway-deployment)	 - Manage Frontier deployments
@@ -997,18 +663,6 @@ anexia api-gateway deployment list [flags]
       --limit int           maximum results (0 means all)
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia api-gateway deployment](#anexia-api-gateway-deployment)	 - Manage Frontier deployments
@@ -1025,18 +679,6 @@ anexia api-gateway endpoint [flags]
 
 ```
   -h, --help[=true|false]   help for endpoint
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -1065,18 +707,6 @@ anexia api-gateway endpoint create [flags]
       --path string         endpoint path (required)
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia api-gateway endpoint](#anexia-api-gateway-endpoint)	 - Manage Frontier endpoints
@@ -1096,18 +726,6 @@ anexia api-gateway endpoint delete <name-or-id> [flags]
   -h, --help[=true|false]   help for delete
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia api-gateway endpoint](#anexia-api-gateway-endpoint)	 - Manage Frontier endpoints
@@ -1125,18 +743,6 @@ anexia api-gateway endpoint get <name-or-id> [flags]
 ```
       --api string          api name or identifier (required)
   -h, --help[=true|false]   help for get
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -1162,18 +768,6 @@ anexia api-gateway endpoint help [command] [flags]
   -h, --help[=true|false]   help for help
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia api-gateway endpoint](#anexia-api-gateway-endpoint)	 - Manage Frontier endpoints
@@ -1192,18 +786,6 @@ anexia api-gateway endpoint list [flags]
       --api string          api name or identifier (required)
   -h, --help[=true|false]   help for list
       --limit int           maximum results (0 means all)
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -1225,18 +807,6 @@ anexia api-gateway endpoint update <name-or-id> [flags]
   -h, --help[=true|false]   help for update
       --name string         endpoint name
       --path string         endpoint path
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -1262,18 +832,6 @@ anexia api-gateway help [command] [flags]
   -h, --help[=true|false]   help for help
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia api-gateway](#anexia-api-gateway)	 - Manage Frontier APIs
@@ -1290,18 +848,6 @@ anexia completion [flags]
 
 ```
   -h, --help[=true|false]   help for completion
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -1339,18 +885,6 @@ anexia completion bash
       --no-descriptions[=true|false]   disable completion descriptions
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia completion](#anexia-completion)	 - Generate a shell completion script
@@ -1380,18 +914,6 @@ anexia completion fish
       --no-descriptions[=true|false]   disable completion descriptions
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia completion](#anexia-completion)	 - Generate a shell completion script
@@ -1413,18 +935,6 @@ anexia completion help [command] [flags]
 
 ```
   -h, --help[=true|false]   help for help
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -1452,18 +962,6 @@ anexia completion powershell
 ```
   -h, --help[=true|false]              help for powershell
       --no-descriptions[=true|false]   disable completion descriptions
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -1495,18 +993,6 @@ anexia completion zsh
       --no-descriptions[=true|false]   disable completion descriptions
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia completion](#anexia-completion)	 - Generate a shell completion script
@@ -1523,18 +1009,6 @@ anexia config [flags]
 
 ```
   -h, --help[=true|false]   help for config
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -1563,18 +1037,6 @@ anexia config get <key> [flags]
   -h, --help[=true|false]   help for get
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia config](#anexia-config)	 - Inspect and modify the anexia config file
@@ -1598,18 +1060,6 @@ anexia config help [command] [flags]
   -h, --help[=true|false]   help for help
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia config](#anexia-config)	 - Inspect and modify the anexia config file
@@ -1626,18 +1076,6 @@ anexia config path [flags]
 
 ```
   -h, --help[=true|false]   help for path
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -1662,18 +1100,6 @@ anexia config set <key> <value> [flags]
   -h, --help[=true|false]   help for set
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia config](#anexia-config)	 - Inspect and modify the anexia config file
@@ -1692,18 +1118,6 @@ anexia config view [flags]
   -h, --help[=true|false]   help for view
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia config](#anexia-config)	 - Inspect and modify the anexia config file
@@ -1720,18 +1134,6 @@ anexia dns [flags]
 
 ```
   -h, --help[=true|false]   help for dns
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -1759,18 +1161,6 @@ anexia dns help [command] [flags]
   -h, --help[=true|false]   help for help
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia dns](#anexia-dns)	 - CloudDNS zones and records
@@ -1787,18 +1177,6 @@ anexia dns record [flags]
 
 ```
   -h, --help[=true|false]   help for record
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -1827,18 +1205,6 @@ anexia dns record create <zone> <name> <type> <data> [flags]
       --ttl int             time to live in seconds (default 3600)
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia dns record](#anexia-dns-record)	 - Work with CloudDNS records
@@ -1857,18 +1223,6 @@ anexia dns record delete <zone> <record-id> | <zone> <name> <type> [flags]
   -h, --help[=true|false]   help for delete
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia dns record](#anexia-dns-record)	 - Work with CloudDNS records
@@ -1885,18 +1239,6 @@ anexia dns record get <zone> <record-id> | <zone> <name> <type> [flags]
 
 ```
   -h, --help[=true|false]   help for get
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -1922,18 +1264,6 @@ anexia dns record help [command] [flags]
   -h, --help[=true|false]   help for help
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia dns record](#anexia-dns-record)	 - Work with CloudDNS records
@@ -1954,18 +1284,6 @@ anexia dns record list <zone> [flags]
       --name string         only list records with this name
       --rdata string        only list records with this record data
       --type string         only list records of this type
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -1992,18 +1310,6 @@ anexia dns record update <zone> <record-id> | <zone> <name> <type> [flags]
       --type string         record type, such as A or CNAME
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia dns record](#anexia-dns-record)	 - Work with CloudDNS records
@@ -2020,18 +1326,6 @@ anexia dns zone [flags]
 
 ```
   -h, --help[=true|false]   help for zone
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -2072,18 +1366,6 @@ anexia dns zone apply <name> [flags]
   -h, --help[=true|false]   help for apply
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia dns zone](#anexia-dns-zone)	 - Work with CloudDNS zones
@@ -2112,18 +1394,6 @@ anexia dns zone create [flags]
       --ttl int                         default time to live for NS records (default 3600)
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia dns zone](#anexia-dns-zone)	 - Work with CloudDNS zones
@@ -2142,18 +1412,6 @@ anexia dns zone delete <name-or-id> [flags]
   -h, --help[=true|false]   help for delete
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia dns zone](#anexia-dns-zone)	 - Work with CloudDNS zones
@@ -2170,18 +1428,6 @@ anexia dns zone get <name-or-id> [flags]
 
 ```
   -h, --help[=true|false]   help for get
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -2207,18 +1453,6 @@ anexia dns zone help [command] [flags]
   -h, --help[=true|false]   help for help
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia dns zone](#anexia-dns-zone)	 - Work with CloudDNS zones
@@ -2238,18 +1472,6 @@ anexia dns zone import <name> [flags]
   -h, --help[=true|false]   help for import
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia dns zone](#anexia-dns-zone)	 - Work with CloudDNS zones
@@ -2267,18 +1489,6 @@ anexia dns zone list [flags]
 ```
   -h, --help[=true|false]   help for list
       --limit int           maximum results (0 means all)
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -2308,18 +1518,6 @@ anexia dns zone update <name-or-id> [flags]
       --ttl int                         default time to live for NS records
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia dns zone](#anexia-dns-zone)	 - Work with CloudDNS zones
@@ -2336,18 +1534,6 @@ anexia function [flags]
 
 ```
   -h, --help[=true|false]   help for function
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -2374,18 +1560,6 @@ anexia function app [flags]
   -h, --help[=true|false]   help for app
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia function](#anexia-function)	 - Manage e5e functions and applications
@@ -2410,18 +1584,6 @@ anexia function app create [flags]
       --name string         application name (required)
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia function app](#anexia-function-app)	 - Manage e5e applications
@@ -2440,18 +1602,6 @@ anexia function app delete <name-or-id> [flags]
   -h, --help[=true|false]   help for delete
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia function app](#anexia-function-app)	 - Manage e5e applications
@@ -2468,18 +1618,6 @@ anexia function app get <name-or-id> [flags]
 
 ```
   -h, --help[=true|false]   help for get
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -2505,18 +1643,6 @@ anexia function app help [command] [flags]
   -h, --help[=true|false]   help for help
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia function app](#anexia-function-app)	 - Manage e5e applications
@@ -2536,18 +1662,6 @@ anexia function app list [flags]
       --limit int           maximum results (0 means all)
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia function app](#anexia-function-app)	 - Manage e5e applications
@@ -2565,18 +1679,6 @@ anexia function app update <name-or-id> [flags]
 ```
   -h, --help[=true|false]   help for update
       --name string         application name (required)
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -2620,18 +1722,6 @@ anexia function create [flags]
       --secret-env stringArray        secret environment variable KEY=FILE (repeatable; - for stdin)
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia function](#anexia-function)	 - Manage e5e functions and applications
@@ -2650,18 +1740,6 @@ anexia function delete <name-or-id> [flags]
   -h, --help[=true|false]   help for delete
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia function](#anexia-function)	 - Manage e5e functions and applications
@@ -2678,18 +1756,6 @@ anexia function get <name-or-id> [flags]
 
 ```
   -h, --help[=true|false]   help for get
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -2715,18 +1781,6 @@ anexia function help [command] [flags]
   -h, --help[=true|false]   help for help
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia function](#anexia-function)	 - Manage e5e functions and applications
@@ -2744,18 +1798,6 @@ anexia function list [flags]
 ```
   -h, --help[=true|false]   help for list
       --limit int           maximum results (0 means all)
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -2799,18 +1841,6 @@ anexia function update <name-or-id> [flags]
       --secret-env stringArray        secret environment variable KEY=FILE (repeatable; - for stdin)
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia function](#anexia-function)	 - Manage e5e functions and applications
@@ -2829,18 +1859,6 @@ anexia help [command] [flags]
   -h, --help[=true|false]   help for help
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia](#anexia)	 - Command-line interface for the Anexia Engine API
@@ -2857,18 +1875,6 @@ anexia k8s [flags]
 
 ```
   -h, --help[=true|false]   help for k8s
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -2890,18 +1896,6 @@ anexia k8s cluster [flags]
 
 ```
   -h, --help[=true|false]   help for cluster
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -2938,18 +1932,6 @@ anexia k8s cluster create [flags]
       --version string                     Kubernetes version, empty uses the Engine default
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia k8s cluster](#anexia-k8s-cluster)	 - Work with Kubernetes clusters
@@ -2968,18 +1950,6 @@ anexia k8s cluster delete <id> [flags]
   -h, --help[=true|false]   help for delete
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia k8s cluster](#anexia-k8s-cluster)	 - Work with Kubernetes clusters
@@ -2996,18 +1966,6 @@ anexia k8s cluster get <id> [flags]
 
 ```
   -h, --help[=true|false]   help for get
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -3033,18 +1991,6 @@ anexia k8s cluster help [command] [flags]
   -h, --help[=true|false]   help for help
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia k8s cluster](#anexia-k8s-cluster)	 - Work with Kubernetes clusters
@@ -3064,18 +2010,6 @@ anexia k8s cluster list [flags]
   -h, --help[=true|false]   help for list
       --limit int           maximum number of clusters per page (default 50)
       --page int            page number to fetch (default 1)
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -3098,18 +2032,6 @@ anexia k8s cluster update <id> [flags]
 
 ```
   -h, --help[=true|false]   help for update
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -3135,18 +2057,6 @@ anexia k8s help [command] [flags]
   -h, --help[=true|false]   help for help
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia k8s](#anexia-k8s)	 - Kubernetes clusters, node pools, and kubeconfigs
@@ -3163,18 +2073,6 @@ anexia k8s kubeconfig [flags]
 
 ```
   -h, --help[=true|false]   help for kubeconfig
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -3197,18 +2095,6 @@ anexia k8s kubeconfig delete <cluster-id> [flags]
   -h, --help[=true|false]   help for delete
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia k8s kubeconfig](#anexia-k8s-kubeconfig)	 - Manage the kubeconfig of a cluster
@@ -3229,18 +2115,6 @@ anexia k8s kubeconfig get <cluster-id> [flags]
 
 ```
   -h, --help[=true|false]   help for get
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -3266,18 +2140,6 @@ anexia k8s kubeconfig help [command] [flags]
   -h, --help[=true|false]   help for help
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia k8s kubeconfig](#anexia-k8s-kubeconfig)	 - Manage the kubeconfig of a cluster
@@ -3294,18 +2156,6 @@ anexia k8s node-pool [flags]
 
 ```
   -h, --help[=true|false]   help for node-pool
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -3336,18 +2186,6 @@ anexia k8s node-pool create [flags]
       --replicas int        number of node replicas
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia k8s node-pool](#anexia-k8s-node-pool)	 - Work with Kubernetes node pools
@@ -3366,18 +2204,6 @@ anexia k8s node-pool delete <id> [flags]
   -h, --help[=true|false]   help for delete
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia k8s node-pool](#anexia-k8s-node-pool)	 - Work with Kubernetes node pools
@@ -3394,18 +2220,6 @@ anexia k8s node-pool get <id> [flags]
 
 ```
   -h, --help[=true|false]   help for get
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -3431,18 +2245,6 @@ anexia k8s node-pool help [command] [flags]
   -h, --help[=true|false]   help for help
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia k8s node-pool](#anexia-k8s-node-pool)	 - Work with Kubernetes node pools
@@ -3465,18 +2267,6 @@ anexia k8s node-pool list [flags]
       --page int            page number to fetch (default 1)
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia k8s node-pool](#anexia-k8s-node-pool)	 - Work with Kubernetes node pools
@@ -3493,18 +2283,6 @@ anexia location [flags]
 
 ```
   -h, --help[=true|false]   help for location
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -3525,18 +2303,6 @@ anexia location get <name-or-id> [flags]
 
 ```
   -h, --help[=true|false]   help for get
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -3562,18 +2328,6 @@ anexia location help [command] [flags]
   -h, --help[=true|false]   help for help
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia location](#anexia-location)	 - Work with Anexia locations
@@ -3591,18 +2345,6 @@ anexia location list [flags]
 ```
   -h, --help[=true|false]   help for list
       --limit int           maximum results (0 means all)
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -3623,18 +2365,6 @@ anexia login [flags]
   -h, --help[=true|false]   help for login
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia](#anexia)	 - Command-line interface for the Anexia Engine API
@@ -3651,18 +2381,6 @@ anexia permission-group [flags]
 
 ```
   -h, --help[=true|false]   help for permission-group
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -3694,18 +2412,6 @@ anexia permission-group create [flags]
       --visible[=true|false]     make the group visible (default true)
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia permission-group](#anexia-permission-group)	 - Manage permission groups
@@ -3724,18 +2430,6 @@ anexia permission-group delete <name-or-id> [flags]
   -h, --help[=true|false]   help for delete
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia permission-group](#anexia-permission-group)	 - Manage permission groups
@@ -3752,18 +2446,6 @@ anexia permission-group get <name-or-id> [flags]
 
 ```
   -h, --help[=true|false]   help for get
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -3789,18 +2471,6 @@ anexia permission-group help [command] [flags]
   -h, --help[=true|false]   help for help
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia permission-group](#anexia-permission-group)	 - Manage permission groups
@@ -3821,18 +2491,6 @@ anexia permission-group list [flags]
       --organization string   filter by organization identifier
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia permission-group](#anexia-permission-group)	 - Manage permission groups
@@ -3849,18 +2507,6 @@ anexia permission-group permission [flags]
 
 ```
   -h, --help[=true|false]   help for permission
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -3887,18 +2533,6 @@ anexia permission-group permission help [command] [flags]
   -h, --help[=true|false]   help for help
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia permission-group permission](#anexia-permission-group-permission)	 - Browse available permissions
@@ -3918,18 +2552,6 @@ anexia permission-group permission list [flags]
       --limit int             maximum results (0 means all)
       --organization string   filter by organization identifier
       --service string        filter by service name or identifier
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -3955,18 +2577,6 @@ anexia permission-group update <name-or-id> [flags]
       --visible[=true|false]            set group visibility
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia permission-group](#anexia-permission-group)	 - Manage permission groups
@@ -3983,18 +2593,6 @@ anexia prefix [flags]
 
 ```
   -h, --help[=true|false]   help for prefix
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -4034,18 +2632,6 @@ anexia prefix create [flags]
       --wait-timeout duration            maximum time to wait for completion (default 15m0s)
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia prefix](#anexia-prefix)	 - Work with Anexia IP prefixes
@@ -4064,18 +2650,6 @@ anexia prefix delete <name-or-id> [flags]
   -h, --help[=true|false]   help for delete
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia prefix](#anexia-prefix)	 - Work with Anexia IP prefixes
@@ -4092,18 +2666,6 @@ anexia prefix get <name-or-id> [flags]
 
 ```
   -h, --help[=true|false]   help for get
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -4129,18 +2691,6 @@ anexia prefix help [command] [flags]
   -h, --help[=true|false]   help for help
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia prefix](#anexia-prefix)	 - Work with Anexia IP prefixes
@@ -4161,18 +2711,6 @@ anexia prefix list [flags]
       --search string       filter prefixes by search term
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia prefix](#anexia-prefix)	 - Work with Anexia IP prefixes
@@ -4190,18 +2728,6 @@ anexia prefix update <name-or-id> [flags]
 ```
       --description string   customer description
   -h, --help[=true|false]    help for update
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -4228,18 +2754,6 @@ anexia resource [flags]
   -h, --help[=true|false]   help for resource
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia](#anexia)	 - Command-line interface for the Anexia Engine API
@@ -4259,18 +2773,6 @@ anexia resource get <name-or-id> [flags]
 
 ```
   -h, --help[=true|false]   help for get
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -4296,18 +2798,6 @@ anexia resource help [command] [flags]
   -h, --help[=true|false]   help for help
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia resource](#anexia-resource)	 - Work with Anexia resources
@@ -4330,18 +2820,6 @@ anexia resource list [flags]
       --type string         filter by resource type name or identifier (needs --search or --tag)
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia resource](#anexia-resource)	 - Work with Anexia resources
@@ -4358,18 +2836,6 @@ anexia resource tag [flags]
 
 ```
   -h, --help[=true|false]   help for tag
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -4391,18 +2857,6 @@ anexia resource tag add <resource> <tag>... [flags]
 
 ```
   -h, --help[=true|false]   help for add
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -4428,18 +2882,6 @@ anexia resource tag help [command] [flags]
   -h, --help[=true|false]   help for help
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia resource tag](#anexia-resource-tag)	 - Manage a resource's tags
@@ -4457,18 +2899,6 @@ anexia resource tag list <resource> [flags]
 ```
   -h, --help[=true|false]   help for list
       --limit int           maximum results (0 means all)
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -4489,18 +2919,6 @@ anexia resource tag remove <resource> <tag>... [flags]
   -h, --help[=true|false]   help for remove
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia resource tag](#anexia-resource-tag)	 - Manage a resource's tags
@@ -4517,18 +2935,6 @@ anexia service [flags]
 
 ```
   -h, --help[=true|false]   help for service
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -4555,18 +2961,6 @@ anexia service help [command] [flags]
   -h, --help[=true|false]   help for help
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia service](#anexia-service)	 - Work with Anexia services
@@ -4586,18 +2980,6 @@ anexia service list [flags]
       --limit int           maximum results (0 means all)
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia service](#anexia-service)	 - Work with Anexia services
@@ -4614,18 +2996,6 @@ anexia storage [flags]
 
 ```
   -h, --help[=true|false]   help for storage
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -4654,18 +3024,6 @@ anexia storage backend [flags]
   -h, --help[=true|false]   help for backend
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia storage](#anexia-storage)	 - Object storage (beta)
@@ -4684,18 +3042,6 @@ anexia storage backend get <name-or-id> [flags]
 
 ```
   -h, --help[=true|false]   help for get
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -4721,18 +3067,6 @@ anexia storage backend help [command] [flags]
   -h, --help[=true|false]   help for help
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia storage backend](#anexia-storage-backend)	 - Work with storage backends
@@ -4752,18 +3086,6 @@ anexia storage backend list [flags]
       --limit int           maximum results (0 means all)
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia storage backend](#anexia-storage-backend)	 - Work with storage backends
@@ -4780,18 +3102,6 @@ anexia storage bucket [flags]
 
 ```
   -h, --help[=true|false]   help for bucket
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -4824,18 +3134,6 @@ anexia storage bucket create [flags]
       --versioning[=true|false]         enable or disable versioning
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia storage bucket](#anexia-storage-bucket)	 - Work with storage buckets
@@ -4855,18 +3153,6 @@ anexia storage bucket delete <name-or-id> [flags]
       --with-contents[=true|false]   permanently delete all objects before deleting the bucket
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia storage bucket](#anexia-storage-bucket)	 - Work with storage buckets
@@ -4883,18 +3169,6 @@ anexia storage bucket get <name-or-id> [flags]
 
 ```
   -h, --help[=true|false]   help for get
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -4920,18 +3194,6 @@ anexia storage bucket help [command] [flags]
   -h, --help[=true|false]   help for help
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia storage bucket](#anexia-storage-bucket)	 - Work with storage buckets
@@ -4949,18 +3211,6 @@ anexia storage bucket list [flags]
 ```
   -h, --help[=true|false]   help for list
       --limit int           maximum results (0 means all)
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -4984,18 +3234,6 @@ anexia storage bucket update <name-or-id> [flags]
       --versioning[=true|false]         enable or disable versioning
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia storage bucket](#anexia-storage-bucket)	 - Work with storage buckets
@@ -5012,18 +3250,6 @@ anexia storage endpoint [flags]
 
 ```
   -h, --help[=true|false]   help for endpoint
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -5044,18 +3270,6 @@ anexia storage endpoint get <name-or-id> [flags]
 
 ```
   -h, --help[=true|false]   help for get
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -5081,18 +3295,6 @@ anexia storage endpoint help [command] [flags]
   -h, --help[=true|false]   help for help
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia storage endpoint](#anexia-storage-endpoint)	 - Work with storage endpoints
@@ -5110,18 +3312,6 @@ anexia storage endpoint list [flags]
 ```
   -h, --help[=true|false]   help for list
       --limit int           maximum results (0 means all)
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -5147,18 +3337,6 @@ anexia storage help [command] [flags]
   -h, --help[=true|false]   help for help
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia storage](#anexia-storage)	 - Object storage (beta)
@@ -5175,18 +3353,6 @@ anexia storage key [flags]
 
 ```
   -h, --help[=true|false]   help for key
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -5217,18 +3383,6 @@ anexia storage key create [flags]
       --user string          user name or identifier (required)
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia storage key](#anexia-storage-key)	 - Work with storage keys
@@ -5247,18 +3401,6 @@ anexia storage key delete <name-or-id> [flags]
   -h, --help[=true|false]   help for delete
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia storage key](#anexia-storage-key)	 - Work with storage keys
@@ -5275,18 +3417,6 @@ anexia storage key get <name-or-id> [flags]
 
 ```
   -h, --help[=true|false]   help for get
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -5312,18 +3442,6 @@ anexia storage key help [command] [flags]
   -h, --help[=true|false]   help for help
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia storage key](#anexia-storage-key)	 - Work with storage keys
@@ -5341,18 +3459,6 @@ anexia storage key list [flags]
 ```
   -h, --help[=true|false]   help for list
       --limit int           maximum results (0 means all)
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -5374,18 +3480,6 @@ anexia storage key update <name-or-id> [flags]
   -h, --help[=true|false]    help for update
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia storage key](#anexia-storage-key)	 - Work with storage keys
@@ -5402,18 +3496,6 @@ anexia storage region [flags]
 
 ```
   -h, --help[=true|false]   help for region
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -5434,18 +3516,6 @@ anexia storage region get <name-or-id> [flags]
 
 ```
   -h, --help[=true|false]   help for get
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -5471,18 +3541,6 @@ anexia storage region help [command] [flags]
   -h, --help[=true|false]   help for help
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia storage region](#anexia-storage-region)	 - Work with storage regions
@@ -5502,18 +3560,6 @@ anexia storage region list [flags]
       --limit int           maximum results (0 means all)
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia storage region](#anexia-storage-region)	 - Work with storage regions
@@ -5530,18 +3576,6 @@ anexia storage server-interface [flags]
 
 ```
   -h, --help[=true|false]   help for server-interface
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -5569,18 +3603,6 @@ anexia storage server-interface create [flags]
       --name string         server interface name (required)
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia storage server-interface](#anexia-storage-server-interface)	 - Work with storage server interfaces
@@ -5599,18 +3621,6 @@ anexia storage server-interface delete <name-or-id> [flags]
   -h, --help[=true|false]   help for delete
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia storage server-interface](#anexia-storage-server-interface)	 - Work with storage server interfaces
@@ -5627,18 +3637,6 @@ anexia storage server-interface get <name-or-id> [flags]
 
 ```
   -h, --help[=true|false]   help for get
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -5664,18 +3662,6 @@ anexia storage server-interface help [command] [flags]
   -h, --help[=true|false]   help for help
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia storage server-interface](#anexia-storage-server-interface)	 - Work with storage server interfaces
@@ -5693,18 +3679,6 @@ anexia storage server-interface list [flags]
 ```
   -h, --help[=true|false]   help for list
       --limit int           maximum results (0 means all)
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -5727,18 +3701,6 @@ anexia storage server-interface update <name-or-id> [flags]
       --name string         new server interface name
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia storage server-interface](#anexia-storage-server-interface)	 - Work with storage server interfaces
@@ -5755,18 +3717,6 @@ anexia storage tenant [flags]
 
 ```
   -h, --help[=true|false]   help for tenant
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -5791,18 +3741,6 @@ anexia storage tenant delete <name-or-id> [flags]
   -h, --help[=true|false]   help for delete
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia storage tenant](#anexia-storage-tenant)	 - Work with storage tenants
@@ -5819,18 +3757,6 @@ anexia storage tenant get <name-or-id> [flags]
 
 ```
   -h, --help[=true|false]   help for get
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -5856,18 +3782,6 @@ anexia storage tenant help [command] [flags]
   -h, --help[=true|false]   help for help
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia storage tenant](#anexia-storage-tenant)	 - Work with storage tenants
@@ -5885,18 +3799,6 @@ anexia storage tenant list [flags]
 ```
   -h, --help[=true|false]   help for list
       --limit int           maximum results (0 means all)
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -5919,18 +3821,6 @@ anexia storage tenant update <name-or-id> [flags]
       --quota float          quota in GiB (0 means unlimited)
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia storage tenant](#anexia-storage-tenant)	 - Work with storage tenants
@@ -5947,18 +3837,6 @@ anexia storage user [flags]
 
 ```
   -h, --help[=true|false]   help for user
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -5989,18 +3867,6 @@ anexia storage user create [flags]
       --tenant string          tenant name or identifier (required)
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia storage user](#anexia-storage-user)	 - Work with storage users
@@ -6019,18 +3885,6 @@ anexia storage user delete <name-or-id> [flags]
   -h, --help[=true|false]   help for delete
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia storage user](#anexia-storage-user)	 - Work with storage users
@@ -6047,18 +3901,6 @@ anexia storage user get <name-or-id> [flags]
 
 ```
   -h, --help[=true|false]   help for get
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -6084,18 +3926,6 @@ anexia storage user help [command] [flags]
   -h, --help[=true|false]   help for help
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia storage user](#anexia-storage-user)	 - Work with storage users
@@ -6113,18 +3943,6 @@ anexia storage user list [flags]
 ```
   -h, --help[=true|false]   help for list
       --limit int           maximum results (0 means all)
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -6147,18 +3965,6 @@ anexia storage user update <name-or-id> [flags]
   -h, --help[=true|false]      help for update
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia storage user](#anexia-storage-user)	 - Work with storage users
@@ -6175,18 +3981,6 @@ anexia tag [flags]
 
 ```
   -h, --help[=true|false]   help for tag
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -6214,18 +4008,6 @@ anexia tag create [flags]
       --service string        service name or identifier the tag belongs to (required)
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia tag](#anexia-tag)	 - Work with Anexia tags
@@ -6245,18 +4027,6 @@ anexia tag delete <name-or-id> [flags]
       --service string      service name or identifier the tag belongs to
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia tag](#anexia-tag)	 - Work with Anexia tags
@@ -6273,18 +4043,6 @@ anexia tag get <name-or-id> [flags]
 
 ```
   -h, --help[=true|false]   help for get
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -6308,18 +4066,6 @@ anexia tag help [command] [flags]
 
 ```
   -h, --help[=true|false]   help for help
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -6346,18 +4092,6 @@ anexia tag list [flags]
       --service string            filter by service name or identifier
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia tag](#anexia-tag)	 - Work with Anexia tags
@@ -6374,18 +4108,6 @@ anexia user [flags]
 
 ```
   -h, --help[=true|false]   help for user
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -6430,18 +4152,6 @@ anexia user create [flags]
       --zip string                     postal code
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia user](#anexia-user)	 - Manage users
@@ -6460,18 +4170,6 @@ anexia user delete <name-or-id> [flags]
   -h, --help[=true|false]   help for delete
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia user](#anexia-user)	 - Manage users
@@ -6488,18 +4186,6 @@ anexia user get <name-or-id> [flags]
 
 ```
   -h, --help[=true|false]   help for get
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -6525,18 +4211,6 @@ anexia user help [command] [flags]
   -h, --help[=true|false]   help for help
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia user](#anexia-user)	 - Manage users
@@ -6558,18 +4232,6 @@ anexia user list [flags]
       --search string         search users
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia user](#anexia-user)	 - Manage users
@@ -6588,18 +4250,6 @@ anexia version [flags]
   -h, --help[=true|false]   help for version
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia](#anexia)	 - Command-line interface for the Anexia Engine API
@@ -6616,18 +4266,6 @@ anexia vlan [flags]
 
 ```
   -h, --help[=true|false]   help for vlan
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -6656,18 +4294,6 @@ anexia vlan create [flags]
       --vm-provisioning[=true|false]   allow VM provisioning
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia vlan](#anexia-vlan)	 - Work with Anexia VLANs
@@ -6686,18 +4312,6 @@ anexia vlan delete <name-or-id> [flags]
   -h, --help[=true|false]   help for delete
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia vlan](#anexia-vlan)	 - Work with Anexia VLANs
@@ -6714,18 +4328,6 @@ anexia vlan get <name-or-id> [flags]
 
 ```
   -h, --help[=true|false]   help for get
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -6751,18 +4353,6 @@ anexia vlan help [command] [flags]
   -h, --help[=true|false]   help for help
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia vlan](#anexia-vlan)	 - Work with Anexia VLANs
@@ -6782,18 +4372,6 @@ anexia vlan list [flags]
       --limit int           maximum results (0 means all)
       --location string     filter by location name, code or identifier
       --status string       filter VLANs by status
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -6816,18 +4394,6 @@ anexia vlan update <name-or-id> [flags]
       --vm-provisioning[=true|false]   allow VM provisioning
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia vlan](#anexia-vlan)	 - Work with Anexia VLANs
@@ -6844,18 +4410,6 @@ anexia vm [flags]
 
 ```
   -h, --help[=true|false]   help for vm
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -6888,18 +4442,6 @@ anexia vm cpu-type [flags]
   -h, --help[=true|false]   help for cpu-type
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia vm](#anexia-vm)	 - Work with virtual machines
@@ -6924,18 +4466,6 @@ anexia vm cpu-type help [command] [flags]
   -h, --help[=true|false]   help for help
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia vm cpu-type](#anexia-vm-cpu-type)	 - Browse VM CPU types
@@ -6953,18 +4483,6 @@ anexia vm cpu-type list [flags]
 ```
   -h, --help[=true|false]   help for list
       --limit int           maximum results (0 means all)
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -7003,18 +4521,6 @@ anexia vm create [flags]
       --wait-timeout duration   maximum time to wait for completion (default 15m0s)
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia vm](#anexia-vm)	 - Work with virtual machines
@@ -7034,18 +4540,6 @@ anexia vm delete <name-or-id> [flags]
   -h, --help[=true|false]      help for delete
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia vm](#anexia-vm)	 - Work with virtual machines
@@ -7062,18 +4556,6 @@ anexia vm free-ip [flags]
 
 ```
   -h, --help[=true|false]   help for free-ip
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -7100,18 +4582,6 @@ anexia vm free-ip help [command] [flags]
   -h, --help[=true|false]   help for help
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia vm free-ip](#anexia-vm-free-ip)	 - Browse available VM IP addresses
@@ -7133,18 +4603,6 @@ anexia vm free-ip list [flags]
       --vlan string         VLAN name or ID (required)
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia vm free-ip](#anexia-vm-free-ip)	 - Browse available VM IP addresses
@@ -7161,18 +4619,6 @@ anexia vm get <name-or-id> [flags]
 
 ```
   -h, --help[=true|false]   help for get
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -7198,18 +4644,6 @@ anexia vm help [command] [flags]
   -h, --help[=true|false]   help for help
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia vm](#anexia-vm)	 - Work with virtual machines
@@ -7231,18 +4665,6 @@ anexia vm list [flags]
       --tag string          match a tag
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia vm](#anexia-vm)	 - Work with virtual machines
@@ -7259,18 +4681,6 @@ anexia vm nic-type [flags]
 
 ```
   -h, --help[=true|false]   help for nic-type
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -7297,18 +4707,6 @@ anexia vm nic-type help [command] [flags]
   -h, --help[=true|false]   help for help
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia vm nic-type](#anexia-vm-nic-type)	 - Browse VM NIC types
@@ -7326,18 +4724,6 @@ anexia vm nic-type list [flags]
 ```
   -h, --help[=true|false]   help for list
       --limit int           maximum results (0 means all)
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -7360,18 +4746,6 @@ anexia vm restart <name-or-id> [flags]
       --wait-timeout duration   maximum time to wait for completion (default 15m0s)
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia vm](#anexia-vm)	 - Work with virtual machines
@@ -7390,18 +4764,6 @@ anexia vm start <name-or-id> [flags]
   -h, --help[=true|false]       help for start
       --wait[=true|false]       wait for completion
       --wait-timeout duration   maximum time to wait for completion (default 15m0s)
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -7424,18 +4786,6 @@ anexia vm stop <name-or-id> [flags]
       --wait-timeout duration   maximum time to wait for completion (default 15m0s)
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia vm](#anexia-vm)	 - Work with virtual machines
@@ -7452,18 +4802,6 @@ anexia vm template [flags]
 
 ```
   -h, --help[=true|false]   help for template
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -7489,18 +4827,6 @@ anexia vm template get <name-or-id> [flags]
       --type string         templates or from_scratch (default "templates")
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia vm template](#anexia-vm-template)	 - Browse VM templates
@@ -7524,18 +4850,6 @@ anexia vm template help [command] [flags]
   -h, --help[=true|false]   help for help
 ```
 
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
-```
-
 ### SEE ALSO
 
 * [anexia vm template](#anexia-vm-template)	 - Browse VM templates
@@ -7555,18 +4869,6 @@ anexia vm template list [flags]
       --limit int           maximum results (0 means all)
       --location string     vSphere location code, name or ID (required)
       --type string         templates or from_scratch (default "templates")
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
@@ -7596,18 +4898,6 @@ anexia vm update <name-or-id> [flags]
       --memory float                memory in GiB
       --nic-type string             type for the new NIC (default "virtio")
       --sockets int                 number of CPU sockets
-```
-
-### Options inherited from parent commands
-
-```
-      --api-base-url string       Anexia Engine base URL
-      --config string             path to the config file
-      --no-headers[=true|false]   omit the header row in table and tsv output
-  -o, --output string             output format: table, json, yaml, tsv (default "table")
-      --timeout duration          timeout per API request (default 30s unless the command sets a longer default)
-      --token string              Anexia API token
-  -y, --yes[=true|false]          skip confirmation prompts
 ```
 
 ### SEE ALSO
