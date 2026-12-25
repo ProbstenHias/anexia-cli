@@ -24,6 +24,7 @@ func newRawAPICommand(opts *globalOptions) *cobra.Command {
 		Long:  "Send a raw request to the configured Engine. Successful responses go to stdout unchanged, regardless of --output. Mutating requests require confirmation.",
 		Args:  cobra.ExactArgs(2),
 	}
+	cmd.ValidArgsFunction = firstCompletion(httpMethodCompletion())
 	input := cmd.Flags().String("input", "", "request body file, or - for standard input")
 	cmd.RunE = func(cmd *cobra.Command, args []string) error {
 		method := strings.ToUpper(args[0])

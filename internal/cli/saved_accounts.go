@@ -6,6 +6,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/ProbstenHias/anexia-cli/internal/command"
 	"github.com/ProbstenHias/anexia-cli/internal/config"
 	"github.com/ProbstenHias/anexia-cli/internal/confirm"
 	"github.com/ProbstenHias/anexia-cli/internal/output"
@@ -23,9 +24,17 @@ func accountListColumns() []string { return []string{"name", "active", "token", 
 func newAccountCommand(opts *globalOptions) *cobra.Command {
 	return resource.Noun("account", "accounts", "Manage saved Anexia accounts",
 		output.Selectable(&cobra.Command{Use: "list", Short: "List saved accounts", Args: cobra.NoArgs, RunE: opts.listAccounts}, false, accountListColumns()...),
-		&cobra.Command{Use: "use <name>", Short: "Set the active account", Args: cobra.ExactArgs(1), RunE: opts.useAccount},
-		&cobra.Command{Use: "remove <name>", Short: "Remove a saved account", Args: cobra.ExactArgs(1), RunE: opts.removeAccount},
+		&cobra.Command{Use: "use <name>", Short: "Set the active account", Args: cobra.ExactArgs(1), ValidArgsFunction: firstCompletion(opts.completeAccounts), RunE: opts.useAccount},
+		&cobra.Command{Use: "remove <name>", Short: "Remove a saved account", Args: cobra.ExactArgs(1), ValidArgsFunction: firstCompletion(opts.completeAccounts), RunE: opts.removeAccount},
 	)
+}
+
+func (g *globalOptions) completeAccounts(cmd *cobra.Command, args []string, prefix string) ([]string, cobra.ShellCompDirective) {
+	cfg, err := config.Load(g.configPath)
+	if err != nil {
+		return nil, cobra.ShellCompDirectiveNoFileComp
+	}
+	return command.CompleteValues(cfg.AccountNames()...)(cmd, args, prefix)
 }
 
 func (g *globalOptions) listAccounts(cmd *cobra.Command, _ []string) error {

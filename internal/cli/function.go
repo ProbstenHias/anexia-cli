@@ -46,14 +46,7 @@ func (r e5eResource[T, P]) list(ctx context.Context, cmd *cobra.Command, limit i
 }
 
 func (r e5eResource[T, P]) resolve(ctx context.Context, cmd *cobra.Command, input string) (string, error) {
-	id, err := command.Resolve(ctx, r.noun, input, func(ctx context.Context) ([]command.Identity, error) {
-		items, err := r.list(ctx, cmd, 0)
-		identities := make([]command.Identity, 0, len(items))
-		for i := range items {
-			identities = append(identities, r.identity(&items[i]))
-		}
-		return identities, err
-	})
+	id, err := command.Resolve(ctx, r.noun, input, func(ctx context.Context) ([]command.Identity, error) { return r.identities(ctx, cmd) })
 	if err != nil {
 		return "", err
 	}
@@ -80,7 +73,7 @@ func (r e5eResource[T, P]) get(ctx context.Context, cmd *cobra.Command, input st
 }
 
 func (r e5eResource[T, P]) reads() []*cobra.Command {
-	return []*cobra.Command{
+	children := []*cobra.Command{
 		command.List(r.opts, r.plural, r.columns, func(ctx context.Context, cmd *cobra.Command, limit int) ([]T, error) {
 			items, err := r.list(ctx, cmd, limit)
 			if r.redact != nil {
@@ -117,6 +110,10 @@ func (r e5eResource[T, P]) reads() []*cobra.Command {
 			return err
 		}),
 	}
+	for _, child := range children[1:] {
+		child.ValidArgsFunction = firstCompletion(r.completion())
+	}
+	return children
 }
 
 func appResource(opts *globalOptions) e5eResource[e5e.Application, *e5e.Application] {
@@ -160,6 +157,7 @@ func newFunctionAppCommand(opts *globalOptions) *cobra.Command {
 	}
 	create := command.Create(opts, r.noun, r.columns, func(ctx context.Context, cmd *cobra.Command) (e5e.Application, error) { return save(ctx, cmd, "") })
 	update := command.Update(opts, r.noun, r.columns, save)
+	update.ValidArgsFunction = firstCompletion(r.completion())
 	for _, cmd := range []*cobra.Command{create, update} {
 		cmd.Flags().String("name", "", "application name")
 		command.Required(cmd, "name")
@@ -193,4 +191,19 @@ func redactFunction(f *e5e.Function) {
 			variable.Value = ""
 		}
 	}
+}
+
+func (r e5eResource[T, P]) identities(ctx context.Context, cmd *cobra.Command) ([]command.Identity, error) {
+	items, err := r.list(ctx, cmd, 0)
+	identities := make([]command.Identity, 0, len(items))
+	for i := range items {
+		identities = append(identities, r.identity(&items[i]))
+	}
+	return identities, err
+}
+
+func (r e5eResource[T, P]) completion() cobra.CompletionFunc {
+	return command.CompleteIdentities(func(ctx context.Context, cmd *cobra.Command, _ []string, _ string) ([]command.Identity, error) {
+		return r.identities(ctx, cmd)
+	})
 }

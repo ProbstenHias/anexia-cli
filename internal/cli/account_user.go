@@ -51,6 +51,8 @@ func newAccountUserCommand(opts *globalOptions) *cobra.Command {
 		}
 		return sdk.V1().Core().User().Delete(ctx, path)
 	})
+	get.ValidArgsFunction = firstCompletion(accountUserCompletion(opts))
+	remove.ValidArgsFunction = firstCompletion(accountUserCompletion(opts))
 	return resource.Noun("user", "users", "Manage users", newAccountUserList(opts), get, newAccountUserCreate(opts), remove)
 }
 
@@ -95,14 +97,7 @@ func readAccountUser(ctx context.Context, cmd *cobra.Command, opts *globalOption
 		return core.UserGetResponse{}, err
 	}
 	a := sdk.V1().Core().User()
-	id, err := command.Resolve(ctx, "user", input, func(ctx context.Context) ([]command.Identity, error) {
-		users, err := command.Walk(ctx, cmd.ErrOrStderr(), 0, command.SDKPage(a.ListPageFetcher(core.UserListParams{})))
-		items := make([]command.Identity, 0, len(users))
-		for _, u := range users {
-			items = append(items, command.Identity{ID: u.Identifier, Name: accountUserName(u.FirstName, u.LastName, u.Email), Code: u.Email})
-		}
-		return items, err
-	})
+	id, err := command.Resolve(ctx, "user", input, func(ctx context.Context) ([]command.Identity, error) { return accountUserIdentities(ctx, cmd, a, "") })
 	if err != nil {
 		return core.UserGetResponse{}, err
 	}
@@ -170,5 +165,30 @@ func newAccountUserCreate(opts *globalOptions) *cobra.Command {
 	flags.BoolVar(&req.APIAccess.Token, "api-token", false, "enable token API access")
 	flags.BoolVar(&req.APIAccess.Signature, "api-signature", false, "enable signature API access")
 	command.Required(create, "email", "last-name")
+	registerCompletion(create, "permission-group", accountGroupCompletion(opts))
+	registerCompletion(create, "type", command.CompleteValues("user", "service-user", "hidden-service-user"))
 	return create
+}
+
+func accountUserIdentities(ctx context.Context, cmd *cobra.Command, a core.UserAPI, input string) ([]command.Identity, error) {
+	fetch := a.ListPageFetcher(core.UserListParams{})
+	if input != "" {
+		fetch = a.SearchPageFetcher(core.UserSearchParams{Query: input})
+	}
+	users, err := command.Walk(ctx, cmd.ErrOrStderr(), 0, command.SDKPage(fetch))
+	items := make([]command.Identity, 0, len(users))
+	for _, u := range users {
+		items = append(items, command.Identity{ID: u.Identifier, Name: accountUserName(u.FirstName, u.LastName, u.Email), Code: u.Email})
+	}
+	return items, err
+}
+
+func accountUserCompletion(opts *globalOptions) cobra.CompletionFunc {
+	return command.CompleteIdentities(func(ctx context.Context, cmd *cobra.Command, _ []string, prefix string) ([]command.Identity, error) {
+		sdk, err := opts.SDK(cmd.Flags())
+		if err != nil {
+			return nil, err
+		}
+		return accountUserIdentities(ctx, cmd, sdk.V1().Core().User(), prefix)
+	})
 }

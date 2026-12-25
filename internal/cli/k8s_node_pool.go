@@ -97,6 +97,9 @@ func newKubernetesNodePoolCommand(opts *globalOptions) *cobra.Command {
 	fill = nodePoolCreateFlags(create.Flags())
 	command.Required(create, "name", "cluster", "cpus", "memory", "disk")
 	command.WaitFlags(create)
+	clusterComplete := kubernetesClusterCompletion(opts)
+	registerCompletion(list, "cluster", clusterComplete)
+	registerCompletion(create, "cluster", clusterComplete)
 	remove := command.Delete(opts, "node pool", true, func(ctx context.Context, cmd *cobra.Command, input string) (command.Identity, error) {
 		p, err := read(ctx, cmd, input)
 		return command.Identity{ID: p.Identifier, Name: p.Name}, err
@@ -122,7 +125,9 @@ func newKubernetesNodePoolCommand(opts *globalOptions) *cobra.Command {
 	})
 	command.WaitFlags(remove)
 	remove.PreRunE = func(cmd *cobra.Command, _ []string) error { return k8sValidateWait(cmd) }
-	return resource.Noun("node-pool", "node-pools", "Work with Kubernetes node pools", list, get, create, remove, newK8sNodePoolUpdate(opts, columns), newK8sNodePoolChild(opts, "disk"), newK8sNodePoolChild(opts, "network"))
+	group := resource.Noun("node-pool", "node-pools", "Work with Kubernetes node pools", list, get, create, remove, newK8sNodePoolUpdate(opts, columns), newK8sNodePoolChild(opts, "disk"), newK8sNodePoolChild(opts, "network"))
+	completeK8sSelectors(group, kubernetesNodePoolCompletion(opts))
+	return group
 }
 
 func k8sNodePools(ctx context.Context, cmd *cobra.Command, a api.API, filter *kubernetesv1.NodePool, limit int) ([]kubernetesv1.NodePool, error) {

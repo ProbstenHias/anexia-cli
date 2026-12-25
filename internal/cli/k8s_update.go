@@ -202,6 +202,10 @@ func newK8sNodePoolUpdate(opts *globalOptions, columns []resource.Column[k8sv1.N
 		return p, nil
 	})
 	k8sSettingFlags(update, texts, bools)
+	registerCompletion(update, "sync-source", command.CompleteValues("engine", "cluster"))
+	registerCompletion(update, "cpu-performance-type", command.CompleteValues("best-effort", "standard", "enterprise", "performance", "performance-plus"))
+	registerCompletion(update, "operating-system", command.CompleteValues("Flatcar Linux"))
+	registerCompletion(update, "disk-performance-type", k8sDiskTierCompletion())
 	for flag, setting := range numbers {
 		update.Flags().Uint64(flag, 0, setting.help)
 	}

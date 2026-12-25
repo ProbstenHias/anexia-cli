@@ -57,19 +57,16 @@ func newKubernetesKubeconfigCommand(opts *globalOptions) *cobra.Command {
 		}
 		return nil
 	}
-	return resource.Noun("kubeconfig", "kubeconfigs", "Manage cluster kubeconfigs", get,
+	group := resource.Noun("kubeconfig", "kubeconfigs", "Manage cluster kubeconfigs", get,
 		k8sKubeconfigTrigger(opts, "rotate", sdkK8s.ClustersAPI.RotateKubeconfig),
 		k8sKubeconfigTrigger(opts, "delete", sdkK8s.ClustersAPI.RemoveKubeconfig))
+	completeK8sSelectors(group, kubernetesSDKClusterCompletion(opts))
+	return group
 }
 
 func k8sSDKClusterID(ctx context.Context, cmd *cobra.Command, clusters sdkK8s.ClustersAPI, input string) (string, error) {
 	id, err := command.Resolve(ctx, "cluster", input, func(ctx context.Context) ([]command.Identity, error) {
-		items, err := command.Walk(ctx, cmd.ErrOrStderr(), 0, command.SDKPage(clusters.ListPageFetcher(sdkK8s.ClusterListParams{})))
-		ids := make([]command.Identity, 0, len(items))
-		for _, item := range items {
-			ids = append(ids, command.Identity{ID: item.Identifier, Name: item.Name})
-		}
-		return ids, err
+		return k8sSDKClusterIdentities(ctx, cmd, clusters)
 	})
 	if err != nil {
 		return "", err

@@ -19,12 +19,16 @@ import (
 )
 
 func newNetworkPrefixCommand(opts *globalOptions) *cobra.Command {
+	get, update, remove := newNetworkPrefixGetCommand(opts), newNetworkPrefixUpdateCommand(opts), newNetworkPrefixDeleteCommand(opts)
+	for _, cmd := range []*cobra.Command{get, update, remove} {
+		cmd.ValidArgsFunction = firstCompletion(prefixCompletion(opts))
+	}
 	return resource.Noun("prefix", "prefixes", "Work with Anexia IP prefixes",
 		newNetworkPrefixListCommand(opts),
-		newNetworkPrefixGetCommand(opts),
+		get,
 		newNetworkPrefixCreateCommand(opts),
-		newNetworkPrefixUpdateCommand(opts),
-		newNetworkPrefixDeleteCommand(opts),
+		update,
+		remove,
 	)
 }
 
@@ -65,14 +69,7 @@ func prefixPath(ctx context.Context, cmd *cobra.Command, api prefix.API, input s
 		}
 	}
 
-	id, err := command.Resolve(ctx, "prefix", input, func(ctx context.Context) ([]command.Identity, error) {
-		items, err := listPrefixes(ctx, cmd, api, 0, input)
-		ids := make([]command.Identity, 0, len(items))
-		for _, p := range items {
-			ids = append(ids, command.Identity{ID: p.ID, Name: p.Name})
-		}
-		return ids, err
-	})
+	id, err := command.Resolve(ctx, "prefix", input, func(ctx context.Context) ([]command.Identity, error) { return prefixIdentities(ctx, cmd, api, input) })
 	if err != nil {
 		return "", err
 	}
@@ -257,6 +254,10 @@ func newNetworkPrefixCreateCommand(opts *globalOptions) *cobra.Command {
 		return networkCreateResult{object: info, name: info.Name, id: info.ID, description: info.CustomerDescription}, nil
 	})
 	f.register(cmd.Flags())
+	registerCompletion(cmd, "location", locationCompletion(opts))
+	registerCompletion(cmd, "vlan", vlanCompletion(opts))
+	registerCompletion(cmd, "type", command.CompleteValues("public", "private"))
+	registerCompletion(cmd, "ip-version", command.CompleteValues("4", "6"))
 	command.Required(cmd, "ip-version", "size", "type")
 	opts.requirePlacementLocation(cmd)
 	wait, timeout = command.WaitFlags(cmd)
@@ -321,5 +322,44 @@ func newNetworkPrefixDeleteCommand(opts *globalOptions) *cobra.Command {
 			return err
 		}
 		return prefix.NewAPI(c).Delete(ctx, path)
+	})
+}
+
+func prefixIdentities(ctx context.Context, cmd *cobra.Command, api prefix.API, input string) ([]command.Identity, error) {
+	items, err := listPrefixes(ctx, cmd, api, 0, input)
+	ids := make([]command.Identity, 0, len(items))
+	for _, p := range items {
+		ids = append(ids, command.Identity{ID: p.ID, Name: p.Name})
+	}
+	return ids, err
+}
+
+func prefixCompletion(opts *globalOptions) cobra.CompletionFunc {
+	return command.CompleteIdentities(func(ctx context.Context, cmd *cobra.Command, _ []string, input string) ([]command.Identity, error) {
+		c, err := opts.Client(cmd.Flags())
+		if err != nil {
+			return nil, err
+		}
+		return prefixIdentities(ctx, cmd, prefix.NewAPI(c), input)
+	})
+}
+
+func kubernetesPrefixCompletion(opts *globalOptions, ipv6 bool) cobra.CompletionFunc {
+	return command.CompleteIdentities(func(ctx context.Context, cmd *cobra.Command, _ []string, input string) ([]command.Identity, error) {
+		c, err := opts.Client(cmd.Flags())
+		if err != nil {
+			return nil, err
+		}
+		ids, err := prefixIdentities(ctx, cmd, prefix.NewAPI(c), input)
+		filtered := ids[:0]
+		for _, item := range ids {
+			p, e := netip.ParsePrefix(item.Name)
+			if e != nil || p.Addr().Is6() != ipv6 {
+				continue
+			}
+			item.CompleteID = true
+			filtered = append(filtered, item)
+		}
+		return filtered, err
 	})
 }

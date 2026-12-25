@@ -59,7 +59,7 @@ func storageRemove[T any, P storageObject[T]](opts *globalOptions, noun string, 
 }
 
 func storageReferences(ctx context.Context, cmd *cobra.Command, a api.API, backend, tenant string) (backendRef, tenantRef common.PartialResource, err error) {
-	b, err := storageID(ctx, cmd, a, "backend", backend, &storage.S3Backend{}, func(b *storage.S3Backend) command.Identity { return command.Identity{ID: b.Identifier, Name: b.Name} })
+	b, err := storageID(ctx, cmd, a, "backend", backend, &storage.S3Backend{}, storageBackendIdentity)
 	if err != nil {
 		return common.PartialResource{}, common.PartialResource{}, err
 	}
@@ -118,6 +118,8 @@ func newStorageUser(opts *globalOptions) *cobra.Command {
 	create.Flags().BoolVar(&createEnabled, "enabled", false, "enable the user")
 	create.Flags().StringVar(&backend, "backend", "", "backend name or identifier")
 	create.Flags().StringVar(&tenant, "tenant", "", "tenant name or identifier")
+	registerCompletion(create, "backend", storageCompletion(opts, &storage.S3Backend{}, storageBackendIdentity))
+	registerCompletion(create, "tenant", storageCompletion(opts, &storage.Tenant{}, tenantIdentity))
 	command.Required(create, "name", "full-name", "backend", "tenant")
 	var patch storage.User
 	var updateEnabled bool
@@ -150,5 +152,6 @@ func newStorageUser(opts *globalOptions) *cobra.Command {
 	update.Flags().StringVar(&patch.FullName, "full-name", "", "new full name")
 	update.Flags().BoolVar(&updateEnabled, "enabled", false, "set whether the user is enabled")
 	noun.AddCommand(create, update, storageRemove(opts, "user", storageUserObject, storageUserIdentity))
+	completeStorageSelectors(noun, storageCompletion(opts, storageUserObject(""), storageUserIdentity))
 	return noun
 }
