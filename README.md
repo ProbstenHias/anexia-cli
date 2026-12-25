@@ -142,6 +142,8 @@ Use `anexia login --account work` to save credentials for an account. Plain `ane
 
 Credentials are selected in this order: `--token`, `--account`, `ANEXIA_TOKEN`, `ANEXIA_ACCOUNT`, the saved active account, then `default`. `--token` and `--account` may be combined only for login. An explicit token uses the legacy default endpoint unless `--api-base-url` or `ANEXIA_API_BASE_URL` overrides it. Empty environment values are ignored. Prefer login to passing a token on the command line.
 
+Use `anexia whoami` to check the identity of the current token. `anexia logout` removes the saved token without revoking it at the Engine.
+
 Run `anexia config path` to see the file path. The CLI checks `--config`, then `ANEXIA_CONFIG`, then `$XDG_CONFIG_HOME/anexia/config.yaml`, then `~/.config/anexia/config.yaml`.
 
 ## Command overview

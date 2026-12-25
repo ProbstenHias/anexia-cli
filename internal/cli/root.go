@@ -247,7 +247,7 @@ func NewRootCommand(d Deps) *cobra.Command {
 	addGroup(root, "network", "Networking:", append(newNetworkCommands(opts), newDNSCommand(opts), newLBCommand(opts), newAPIGatewayCommand(opts))...)
 	addGroup(root, "inventory", "Inventory and accounts:", append(newInventoryCommands(opts), newAccountCommands(opts)...)...)
 	addGroup(root, "storage", "Storage:", newStorageCommand(opts))
-	addGroup(root, "local", "Local setup:", newLoginCommand(opts), newAccountCommand(opts), newConfigCommand(opts), newVersionCommand(), newCompletionCommand(root), help)
+	addGroup(root, "local", "Local setup:", newLoginCommand(opts), newLogoutCommand(opts), newWhoamiCommand(opts), newAccountCommand(opts), newConfigCommand(opts), newVersionCommand(), newCompletionCommand(root), help)
 
 	markUsageErrors(root)
 

@@ -12,7 +12,7 @@ anexia <group> <noun> <verb> [<name-or-id>] [flags]
 
 | Command | Contents |
 | --- | --- |
-| `login`, `account`, `config`, `version`, `completion` | local setup |
+| `login`, `logout`, `whoami`, `account`, `config`, `version`, `completion` | local setup |
 | `location` | `list`, `get`; `get` also shows availability zones and disk types |
 | `vm` | `list`, `get`, `create`, `update`, `delete`, `start`, `stop`, `restart`; `template`, `cpu-type`, `nic-type`, `free-ip`: what you choose from when creating one |
 | `vlan`, `prefix`, `address` | CRUD; `address reserve` |
@@ -105,3 +105,8 @@ with a letter or digit and can also contain underscores and hyphens.
 `active_account`. `config view` shows the whole file with all tokens masked;
 `config path` is unchanged. Removing `default` clears its settings but leaves
 the reserved default account available for future login.
+
+`whoami` shows the identity for the resolved token. `logout` removes only the
+saved token for `--account`, `ANEXIA_ACCOUNT`, or the active account, in that
+order. It keeps the endpoint and account selection, and does not revoke the
+token at the Engine.
