@@ -11,41 +11,20 @@ import (
 	"github.com/ProbstenHias/anexia-cli/internal/cli"
 )
 
-func TestNetworkSelectorCompletions(t *testing.T) {
-	root := cli.NewRootCommand(cli.Deps{})
-	for _, noun := range []string{"prefix", "address"} {
-		for _, verb := range []string{"get", "update", "delete"} {
-			cmd, _, err := root.Find([]string{noun, verb})
-			if err != nil {
-				t.Fatal(err)
-			}
-			if cmd.ValidArgsFunction == nil || reflect.ValueOf(cmd.ValidArgsFunction).Pointer() == reflect.ValueOf(cobra.NoFileCompletions).Pointer() {
-				t.Errorf("%s: missing selector completion", cmd.CommandPath())
-			}
-		}
-	}
-	var visit func(*cobra.Command)
-	visit = func(cmd *cobra.Command) {
-		cmd.LocalFlags().VisitAll(func(f *pflag.Flag) {
-			complete, ok := cmd.GetFlagCompletionFunc(f.Name)
-			if !ok {
-				t.Errorf("%s --%s: no completion registered", cmd.CommandPath(), f.Name)
-				return
-			}
-			if strings.Contains(" location vlan add-vlan prefix ", " "+f.Name+" ") && reflect.ValueOf(complete).Pointer() == reflect.ValueOf(cobra.NoFileCompletions).Pointer() {
-				t.Errorf("%s --%s: missing resource completion", cmd.CommandPath(), f.Name)
-			}
-		})
-		for _, child := range cmd.Commands() {
-			visit(child)
-		}
-	}
-	visit(root)
-}
-
-func TestVMStorageCompletions(t *testing.T) {
+func TestCommandTreeCompletions(t *testing.T) {
 	root := cli.NewRootCommand(cli.Deps{})
 	free := map[string]string{
+		"api-base-url": "endpoint URL", "query": "jq expression", "token": "secret", "address": "new address or contact detail", "rdns": "DNS name", "search": "search text",
+		"organization": "no organization listing wired in the CLI", "status": "opaque Engine status filter", "order": "opaque server sort field",
+		"mock-body": "response text", "mock-language": "unvalidated response language", "rewrite-url": "target URL", "slug": "new deployment slug", "path": "new route path",
+		"comment": "user text", "region": "DNS provider region without a selector list", "rdata": "record data", "admin-email": "SOA contact", "master-ns": "SOA server", "notify-allowed-ip": "literal IP",
+		"entrypoint": "code entrypoint", "env": "user data", "git-branch": "external Git ref", "git-url": "external Git URL", "hostname": "literal host mapping", "runtime": "Engine runtime without a CLI listing",
+		"s3-bucket": "external S3 bucket", "s3-endpoint": "external S3 endpoint", "s3-object": "external S3 key", "secret-env": "secret input specification",
+		"api-server-allowlist": "literal CIDRs", "version": "cluster version without a CLI listing", "size": "prefix length", "vlan-description": "user text",
+		"city": "contact detail", "country": "contact detail", "email": "contact detail", "fax": "contact detail", "first-name": "contact detail", "language": "contact detail", "last-name": "contact detail", "mobile-phone": "contact detail", "phone": "contact detail", "position": "contact detail", "zip": "contact detail",
+		"anexia address reserve --ip": "literal IP to reserve", "anexia resource list --type": "no independent resource-type listing",
+		"anexia config get": "local setting", "anexia config set": "local setting and free-form value", "anexia dns zone import": "new zone name",
+
 		"name": "new name or arbitrary search", "tag": "arbitrary tag search", "dns": "literal DNS server address",
 		"description": "user text", "full-name": "user text", "expires": "date or duration",
 		"ssh-key": "file", "password-file": "file", "script": "file",
@@ -53,7 +32,7 @@ func TestVMStorageCompletions(t *testing.T) {
 	noFile := reflect.ValueOf(cobra.NoFileCompletions).Pointer()
 	var visit func(*cobra.Command)
 	visit = func(cmd *cobra.Command) {
-		if strings.Contains(cmd.Use, "<name-or-id>") && (cmd.ValidArgsFunction == nil || reflect.ValueOf(cmd.ValidArgsFunction).Pointer() == noFile) {
+		if strings.ContainsAny(cmd.Use, "<[") && free[cmd.CommandPath()] == "" && (cmd.ValidArgsFunction == nil || reflect.ValueOf(cmd.ValidArgsFunction).Pointer() == noFile) {
 			t.Errorf("%s: missing selector completion", cmd.CommandPath())
 		}
 		cmd.LocalFlags().VisitAll(func(f *pflag.Flag) {
@@ -64,7 +43,7 @@ func TestVMStorageCompletions(t *testing.T) {
 			}
 			switch f.Value.Type() {
 			case "string", "stringArray", "stringSlice":
-				if free[f.Name] == "" && reflect.ValueOf(completion).Pointer() == noFile {
+				if free[f.Name] == "" && free[cmd.CommandPath()+" --"+f.Name] == "" && reflect.ValueOf(completion).Pointer() == noFile {
 					t.Errorf("%s --%s: missing value completion", cmd.CommandPath(), f.Name)
 				}
 			}
@@ -73,11 +52,5 @@ func TestVMStorageCompletions(t *testing.T) {
 			visit(child)
 		}
 	}
-	for _, noun := range []string{"vm", "storage", "function", "api-gateway", "resource", "tag", "service", "user", "permission-group", "k8s"} {
-		cmd, _, err := root.Find([]string{noun})
-		if err != nil {
-			t.Fatal(err)
-		}
-		visit(cmd)
-	}
+	visit(root)
 }

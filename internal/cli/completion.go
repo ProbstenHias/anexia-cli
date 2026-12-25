@@ -37,7 +37,7 @@ func registerFlagCompletions(cmd *cobra.Command) {
 		}
 		complete := cobra.NoFileCompletions
 		switch {
-		case f.Name == "archive", f.Name == "file", f.Name == "config", f.Name == "ssh-key", f.Name == "script", strings.HasSuffix(f.Name, "-file"):
+		case f.Name == "input", f.Name == "archive", f.Name == "file", f.Name == "config", f.Name == "ssh-key", f.Name == "script", strings.HasSuffix(f.Name, "-file"):
 			complete = func(_ *cobra.Command, _ []string, _ string) ([]string, cobra.ShellCompDirective) {
 				return nil, cobra.ShellCompDirectiveDefault
 			}
@@ -62,5 +62,5 @@ func positionalCompletions(completions ...cobra.CompletionFunc) cobra.Completion
 }
 
 func httpMethodCompletion() cobra.CompletionFunc {
-	return command.CompleteValues("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "CONNECT", "TRACE")
+	return command.CompleteValues("GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
 }

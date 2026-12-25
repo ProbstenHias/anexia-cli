@@ -12,6 +12,7 @@ import (
 	corev1 "go.anx.io/go-anxcloud/pkg/apis/core/v1"
 	kubernetesv1 "go.anx.io/go-anxcloud/pkg/apis/kubernetes/v1"
 
+	"github.com/ProbstenHias/anexia-cli/internal/command"
 	"github.com/ProbstenHias/anexia-cli/internal/confirm"
 	"github.com/ProbstenHias/anexia-cli/internal/errmap"
 	"github.com/ProbstenHias/anexia-cli/internal/resource"
@@ -49,6 +50,11 @@ func newKubernetesClusterCommand(opts *globalOptions) *cobra.Command {
 	for _, child := range cmd.Commands() {
 		if child.Name() == "create" {
 			registerCompletion(child, "location", coreLocationCompletion(opts, true))
+			for _, flag := range []string{"internal-ipv4-prefix", "external-ipv4-prefix", "external-ipv6-prefix"} {
+				registerCompletion(child, flag, kubernetesPrefixCompletion(opts))
+			}
+		} else if child.Name() != "list" {
+			child.ValidArgsFunction = firstCompletion(kubernetesClusterCompletion(opts))
 		}
 	}
 	return cmd
@@ -121,10 +127,11 @@ func newKubernetesKubeconfigCommand(opts *globalOptions) *cobra.Command {
 // library requests and polls for it when the cluster has none.
 func newKubernetesKubeconfigGetCommand(opts *globalOptions) *cobra.Command {
 	cmd := &cobra.Command{
-		Use:   "get <cluster-id>",
-		Short: "Get a cluster kubeconfig",
-		Long:  "Get a cluster kubeconfig. This triggers the Engine's request-kubeconfig rule and polls until the kubeconfig appears, bounded by --timeout.",
-		Args:  cobra.ExactArgs(1),
+		Use:               "get <cluster-id>",
+		ValidArgsFunction: firstCompletion(kubernetesClusterCompletion(opts)),
+		Short:             "Get a cluster kubeconfig",
+		Long:              "Get a cluster kubeconfig. This triggers the Engine's request-kubeconfig rule and polls until the kubeconfig appears, bounded by --timeout.",
+		Args:              cobra.ExactArgs(1),
 	}
 	cmd.RunE = func(cmd *cobra.Command, args []string) error {
 		if err := validateKubeconfigCluster(args[0]); err != nil {
@@ -166,10 +173,11 @@ func validateKubeconfigCluster(id string) error {
 // newKubernetesKubeconfigDeleteCommand confirms before firing the remove rule.
 func newKubernetesKubeconfigDeleteCommand(opts *globalOptions) *cobra.Command {
 	cmd := &cobra.Command{
-		Use:     "delete <cluster-id>",
-		Aliases: []string{"destroy"},
-		Short:   "Delete a cluster kubeconfig",
-		Args:    cobra.ExactArgs(1),
+		Use:               "delete <cluster-id>",
+		ValidArgsFunction: firstCompletion(kubernetesClusterCompletion(opts)),
+		Aliases:           []string{"destroy"},
+		Short:             "Delete a cluster kubeconfig",
+		Args:              cobra.ExactArgs(1),
 	}
 	cmd.RunE = func(cmd *cobra.Command, args []string) error {
 		if err := validateKubeconfigCluster(args[0]); err != nil {
@@ -194,4 +202,14 @@ func newKubernetesKubeconfigDeleteCommand(opts *globalOptions) *cobra.Command {
 		return nil
 	}
 	return cmd
+}
+
+func kubernetesClusterCompletion(opts *globalOptions) cobra.CompletionFunc {
+	return kubernetesCompletion(opts, &kubernetesv1.Cluster{}, func(item kubernetesv1.Cluster) command.Identity {
+		return command.Identity{ID: item.Identifier, Name: item.Name, CompleteID: true}
+	})
+}
+
+func kubernetesCompletion[T any, P storageObject[T]](opts *globalOptions, filter P, identity func(T) command.Identity) cobra.CompletionFunc {
+	return storageCompletion(opts, filter, func(item *T) command.Identity { return identity(*item) })
 }

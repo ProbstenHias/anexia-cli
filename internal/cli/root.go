@@ -51,6 +51,7 @@ func (d Deps) stderr() io.Writer {
 // resource.Env interface the generated commands run against.
 type globalOptions struct {
 	debug        bool
+	completing   bool
 	version      string
 	notices      io.Writer
 	configPath   string
@@ -106,7 +107,7 @@ func (g *globalOptions) options(flags *pflag.FlagSet) (anx.Options, error) {
 }
 
 func (g *globalOptions) engineOptions(token, baseURL string) anx.Options {
-	return anx.Options{Token: token, BaseURL: baseURL, Timeout: g.timeout, Version: g.version, Debug: g.debug, Notices: g.notices}
+	return anx.Options{Token: token, BaseURL: baseURL, Timeout: g.timeout, Version: g.version, Debug: g.debug && !g.completing, Notices: g.notices}
 }
 
 // Writer builds an output writer for the requested format.
@@ -222,6 +223,8 @@ func NewRootCommand(d Deps) *cobra.Command {
 		// tree and global flag values are checked exactly once.
 		PersistentPreRunE: func(cmd *cobra.Command, _ []string) error {
 			if cmd.Name() == cobra.ShellCompRequestCmd {
+				opts.completing = true
+				opts.notices = io.Discard
 				cmd.Root().SetErr(io.Discard)
 				return nil
 			}

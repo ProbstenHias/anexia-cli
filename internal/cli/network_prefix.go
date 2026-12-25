@@ -257,6 +257,7 @@ func newNetworkPrefixCreateCommand(opts *globalOptions) *cobra.Command {
 	command.Required(cmd, "location", "ip-version", "size", "type")
 	registerCompletion(cmd, "location", locationCompletion(opts))
 	registerCompletion(cmd, "vlan", vlanCompletion(opts))
+	registerCompletion(cmd, "type", command.CompleteValues("public", "private"))
 	registerCompletion(cmd, "ip-version", command.CompleteValues("4", "6"))
 	wait, timeout = command.WaitFlags(cmd)
 	return reportNetworkCreateWaitError(cmd, opts)
@@ -339,5 +340,19 @@ func prefixCompletion(opts *globalOptions) cobra.CompletionFunc {
 			return nil, err
 		}
 		return prefixIdentities(ctx, cmd, prefix.NewAPI(c), input)
+	})
+}
+
+func kubernetesPrefixCompletion(opts *globalOptions) cobra.CompletionFunc {
+	return command.CompleteIdentities(func(ctx context.Context, cmd *cobra.Command, _ []string, input string) ([]command.Identity, error) {
+		c, err := opts.Client(cmd.Flags())
+		if err != nil {
+			return nil, err
+		}
+		ids, err := prefixIdentities(ctx, cmd, prefix.NewAPI(c), input)
+		for i := range ids {
+			ids[i].CompleteID = true
+		}
+		return ids, err
 	})
 }

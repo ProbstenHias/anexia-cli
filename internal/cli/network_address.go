@@ -90,6 +90,7 @@ func addressList(opts *globalOptions) *cobra.Command {
 	flags.StringVar(&filter.Status, "status", "", "address status")
 	flags.StringVar(&filter.RdnsName, "rdns", "", "reverse DNS name")
 	flags.StringVar(&role, "role", "", "address role")
+	registerCompletion(cmd, "role", command.CompleteValues("default", "reserved", "gateway", "router"))
 	flags.IntVar(&version, "ip-version", 0, "IP version, 4 or 6")
 	registerCompletion(cmd, "ip-version", command.CompleteValues("4", "6"))
 	flags.BoolVar(&private, "private", false, "filter by private or public address")
@@ -286,6 +287,7 @@ func addressCreate(opts *globalOptions) *cobra.Command {
 	flags.StringVar(&request.DescriptionCustomer, "description", "", "customer description")
 	flags.StringVar(&request.RdnsName, "rdns", "", "reverse DNS name")
 	flags.StringVar(&role, "role", "default", "address role")
+	registerCompletion(cmd, "role", command.CompleteValues("default", "reserved", "gateway", "router"))
 	command.Required(cmd, "prefix", "address")
 	wait, timeout = command.WaitFlags(cmd)
 	return reportNetworkCreateWaitError(cmd, opts)
@@ -334,6 +336,7 @@ func addressUpdate(opts *globalOptions) *cobra.Command {
 	cmd.Flags().StringVar(&description, "description", "", "customer description; empty clears it")
 	cmd.Flags().StringVar(&rdns, "rdns", "", "reverse DNS name; empty clears it")
 	cmd.Flags().StringVar(&role, "role", "", "address role")
+	registerCompletion(cmd, "role", command.CompleteValues("default", "reserved", "gateway", "router"))
 	return cmd
 }
 
