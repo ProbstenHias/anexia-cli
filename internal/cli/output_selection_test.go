@@ -23,6 +23,7 @@ func TestOutputSelection(t *testing.T) {
 		{"yaml fields", []string{"-o", "yaml", "--query", ".[0] | {city_code}"}, "city_code: VIE\n"},
 		{"multiple results", []string{"-o", "json", "--query", ".[].code"}, "[\n  \"ANX04\",\n  \"ANX63\"\n]\n"},
 		{"exact integer", []string{"-o", "yaml", "--query", "12345678901234567890123"}, "12345678901234567890123\n"},
+		{"halt", []string{"-o", "json", "--query", ".[0].code, halt"}, "\"ANX04\"\n"},
 		{"null", []string{"-o", "json", "--query", ".[0].missing"}, "null\n"},
 		{"tsv order", []string{"-o", "tsv", "--columns", "code, name"}, "code\tname\nANX04\tVienna\nANX63\tFrankfurt\n"},
 		{"table order", []string{"--columns", "code,name"}, "CODE    NAME\nANX04   Vienna\nANX63   Frankfurt\n"},
@@ -61,14 +62,19 @@ func TestOutputSelectionBeforeRequests(t *testing.T) {
 	}
 }
 
-func TestOutputSelectionReportsSuccessfulMutation(t *testing.T) {
+func TestOutputSelectionKeepsResultOfSuccessfulMutation(t *testing.T) {
 	isolate(t)
 	const id = "0123456789abcdef0123456789abcdef"
-	srv, last := server(t, http.StatusOK, `{"identifier":"`+id+`"}`)
-	_, _, err := run(t, "prefix", "create", "--location", id, "--size", "/29", "--ip-version", "4", "--type", "public", "--new-vlan", "--token", "tok", "--api-base-url", srv.URL, "-o", "json", "--query", ". + 1")
-	require.Equal(t, http.MethodPost, last.method)
-	require.ErrorContains(t, err, "operation succeeded")
-	require.ErrorContains(t, err, "evaluating --query")
+	for _, query := range []string{". + 1", "nan"} {
+		t.Run(query, func(t *testing.T) {
+			srv, last := server(t, http.StatusOK, `{"identifier":"`+id+`"}`)
+			out, _, err := run(t, "prefix", "create", "--location", id, "--size", "/29", "--ip-version", "4", "--type", "public", "--new-vlan", "--token", "tok", "--api-base-url", srv.URL, "-o", "json", "--query", query)
+			require.Equal(t, http.MethodPost, last.method)
+			require.Contains(t, out, id)
+			require.Equal(t, errmap.ExitUsage, errmap.ExitCode(err))
+			require.ErrorContains(t, err, "the request succeeded, but evaluating --query failed")
+		})
+	}
 }
 
 func TestOutputSelectionColumnWithSpace(t *testing.T) {

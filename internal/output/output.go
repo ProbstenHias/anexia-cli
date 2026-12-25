@@ -4,6 +4,7 @@ package output
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"strconv"
@@ -160,10 +161,18 @@ func (w *Writer) Object(v any) error {
 	if w.selection.query != nil {
 		result, err := w.selection.evaluate(v)
 		if err != nil {
+			if w.selection.mutation {
+				// The response can hold values the API never returns again, such as secrets.
+				return errors.Join(err, w.encode(v))
+			}
 			return err
 		}
 		v = result
 	}
+	return w.encode(v)
+}
+
+func (w *Writer) encode(v any) error {
 	if w.format == FormatYAML {
 		return w.yaml(v)
 	}

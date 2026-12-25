@@ -110,6 +110,12 @@ func (s Selection) evaluate(v any) (any, error) {
 	var values []any
 	for v, ok := iter.Next(); ok; v, ok = iter.Next() {
 		if err, ok := v.(error); ok {
+			if halt, ok := errors.AsType[*gojq.HaltError](err); ok && halt.Value() == nil {
+				break
+			}
+			return nil, s.queryError(err)
+		}
+		if _, err := json.Marshal(v); err != nil {
 			return nil, s.queryError(err)
 		}
 		values = append(values, v)
@@ -140,7 +146,7 @@ func queryInput(v any) (any, error) {
 
 func (s Selection) queryError(err error) error {
 	if s.mutation {
-		return errmap.Usagef("operation succeeded, but evaluating --query failed: %v", err)
+		return errmap.Usagef("the request succeeded, but evaluating --query failed, so the full result was printed: %v", err)
 	}
 	return errmap.Usagef("evaluating --query: %v", err)
 }
