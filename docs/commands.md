@@ -1735,7 +1735,7 @@ anexia k8s cluster update <name-or-id> [flags]
 ### Options
 
 ```
-      --api-server-allowlist string              space-separated CIDRs allowed to reach the API server; empty removes restrictions
+      --api-server-allowlist string              space-separated CIDRs allowed to reach the API server; replace the existing set
       --enable-autoscaling[=true|false]          allow node pools configured for autoscaling to change size
       --enable-persistent-storage[=true|false]   enable persistent storage for cluster workloads
   -h, --help[=true|false]                        help for update
@@ -2218,7 +2218,7 @@ anexia k8s node-pool update <name-or-id> [flags]
 ### Options
 
 ```
-      --annotations string                Kubernetes annotations to attach to nodes
+      --annotations string                Kubernetes annotations in Engine text format (key=value); replace the existing set
       --autoscaler-enabled[=true|false]   let the Kubernetes autoscaler change the node count
       --autoscaler-max-nodes uint         maximum node count when autoscaling
       --autoscaler-min-nodes uint         minimum node count when autoscaling
@@ -2233,14 +2233,14 @@ anexia k8s node-pool update <name-or-id> [flags]
       --dns-override-ipv4[=true|false]    use the configured IPv4 DNS servers instead of defaults
       --dns-override-ipv6[=true|false]    use the configured IPv6 DNS servers instead of defaults
   -h, --help[=true|false]                 help for update
-      --labels string                     Kubernetes labels to attach to nodes for selection and scheduling
+      --labels string                     Kubernetes labels in Engine text format (key=value); replace the existing set
       --memory uint                       RAM per node in GiB (2 to 64)
       --name string                       new node pool name
       --operating-system string           operating system for nodes (Flatcar Linux)
       --replicas uint                     desired number of nodes
-      --ssh-public-keys string            SSH public keys allowed to log in to nodes
+      --ssh-public-keys string            OpenSSH public keys in Engine text format; replace the existing set
       --sync-source string                which system manages the node pool configuration: engine or cluster
-      --taints string                     Kubernetes taints that control which workloads may run on these nodes
+      --taints string                     Kubernetes taints in Engine text format (key=value:effect); replace the existing set
 ```
 
 ### SEE ALSO
