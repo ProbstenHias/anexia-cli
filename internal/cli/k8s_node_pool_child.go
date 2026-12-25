@@ -70,11 +70,7 @@ func newK8sNodePoolChild(opts *globalOptions, noun string) *cobra.Command {
 		}
 		id, err := command.Resolve(ctx, noun, input, func(ctx context.Context) ([]command.Identity, error) {
 			objects, err := k8sListChildren(ctx, cmd, a, collection, poolID, 0)
-			ids := make([]command.Identity, 0, len(objects))
-			for _, obj := range objects {
-				ids = append(ids, command.Identity{ID: obj.text("identifier"), Name: obj.text("name")})
-			}
-			return ids, err
+			return k8sChildIdentities(objects), err
 		})
 		if err != nil {
 			return nil, err
@@ -173,6 +169,26 @@ func newK8sNodePoolChild(opts *globalOptions, noun string) *cobra.Command {
 	for _, cmd := range group.Commands() {
 		cmd.Flags().StringVar(&pool, "node-pool", "", "node pool name or identifier")
 		command.Required(cmd, "node-pool")
+		registerCompletion(cmd, "node-pool", kubernetesNodePoolCompletion(opts))
+	}
+	completeK8sSelectors(group, command.CompleteIdentities(func(ctx context.Context, cmd *cobra.Command, _ []string, _ string) ([]command.Identity, error) {
+		if pool == "" {
+			return nil, nil
+		}
+		a, id, err := scope(ctx, cmd)
+		if err != nil {
+			return nil, err
+		}
+		items, err := k8sListChildren(ctx, cmd, a, collection, id, 0)
+		return k8sChildIdentities(items), err
+	}))
+	for _, cmd := range []*cobra.Command{create, update} {
+		if noun == "disk" {
+			registerCompletion(cmd, "performance-type", k8sDiskTierCompletion())
+		} else {
+			registerCompletion(cmd, "vlan", vlanCompletion(opts))
+			registerCompletion(cmd, "bandwidth-limit", command.CompleteValues("100mbit", "1gbit", "10gbit"))
+		}
 	}
 	if noun == "disk" {
 		command.Required(create, "name", "size")

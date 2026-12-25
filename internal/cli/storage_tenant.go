@@ -65,7 +65,9 @@ func newStorageTenant(opts *globalOptions) *cobra.Command {
 		}
 		return a.Destroy(ctx, &storage.Tenant{Identifier: id})
 	})
-	return resource.Noun("tenant", "tenants", "Work with storage tenants", list, command.Get(opts, "tenant", columns, get), tenantUpdate(opts, columns), remove)
+	group := resource.Noun("tenant", "tenants", "Work with storage tenants", list, command.Get(opts, "tenant", columns, get), tenantUpdate(opts, columns), remove)
+	completeStorageSelectors(group, storageCompletion(opts, &storage.Tenant{}, tenantIdentity))
+	return group
 }
 
 func resolveStorageTenant(ctx context.Context, cmd *cobra.Command, a api.API, input string) (string, error) {

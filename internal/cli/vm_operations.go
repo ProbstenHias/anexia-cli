@@ -86,6 +86,7 @@ func newVMList(opts *globalOptions) *cobra.Command {
 	cmd.Flags().StringVar(&name, "name", "", "match part of the VM name, ignoring case")
 	cmd.Flags().StringVar(&tag, "tag", "", "match a tag")
 	cmd.Flags().StringVar(&location, "location", "", "location code, name or ID")
+	registerCompletion(cmd, "location", locationCompletion(opts))
 	cmd.MarkFlagsMutuallyExclusive("name", "tag")
 	return cmd
 }
@@ -133,15 +134,7 @@ func listVMs(ctx context.Context, cmd *cobra.Command, opts *globalOptions, name,
 }
 
 func vmPath(ctx context.Context, cmd *cobra.Command, opts *globalOptions, input string) (string, error) {
-	id, err := command.Resolve(ctx, "VM", input, func(ctx context.Context) ([]command.Identity, error) {
-		items, err := listVMs(ctx, cmd, opts, input, "", 0)
-		matches := make([]command.Identity, 0, len(items))
-		for i := range items {
-			item := &items[i]
-			matches = append(matches, command.Identity{ID: item.Identifier, Name: item.Name})
-		}
-		return matches, err
-	})
+	id, err := command.Resolve(ctx, "VM", input, func(ctx context.Context) ([]command.Identity, error) { return vmIdentities(ctx, cmd, opts, input) })
 	if err != nil {
 		return "", err
 	}
@@ -215,4 +208,29 @@ func newVMDelete(opts *globalOptions) *cobra.Command {
 	})
 	cmd.Flags().BoolVar(&delayed, "delayed", false, "delete after the Engine's 24-hour delay")
 	return cmd
+}
+
+func vmIdentities(ctx context.Context, cmd *cobra.Command, opts *globalOptions, input string) ([]command.Identity, error) {
+	items, err := listVMs(ctx, cmd, opts, input, "", 0)
+	matches := make([]command.Identity, 0, len(items))
+	for i := range items {
+		item := &items[i]
+		matches = append(matches, command.Identity{ID: item.Identifier, Name: item.Name})
+	}
+	return matches, err
+}
+
+func vmCompletion(opts *globalOptions) cobra.CompletionFunc {
+	return command.CompleteIdentities(func(ctx context.Context, cmd *cobra.Command, _ []string, prefix string) ([]command.Identity, error) {
+		items, err := vmIdentities(ctx, cmd, opts, prefix)
+		if err != nil || prefix == "" || len(prefix) > 32 || strings.Trim(prefix, "0123456789abcdefABCDEF") != "" {
+			return items, err
+		}
+		for _, item := range items {
+			if strings.HasPrefix(strings.ToLower(item.Name), strings.ToLower(prefix)) {
+				return items, nil
+			}
+		}
+		return vmIdentities(ctx, cmd, opts, "")
+	})
 }

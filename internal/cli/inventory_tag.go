@@ -39,12 +39,14 @@ func pathValue(v string) string {
 
 // The new SDK drops service_identifier from tag deletion requests.
 func newInventoryTagCommand(opts *globalOptions) *cobra.Command {
-	return resource.Noun("tag", "tags", "Work with Anexia tags",
+	group := resource.Noun("tag", "tags", "Work with Anexia tags",
 		newCoreTagListCommand(opts),
 		newCoreTagGetCommand(opts),
 		newCoreTagCreateCommand(opts),
 		newCoreTagDeleteCommand(opts),
 	)
+	completeStorageSelectors(group, tagCompletion(opts))
+	return group
 }
 
 func newCoreTagListCommand(opts *globalOptions) *cobra.Command {
@@ -76,6 +78,7 @@ func newCoreTagListCommand(opts *globalOptions) *cobra.Command {
 	flags := cmd.Flags()
 	flags.StringVar(&name, "name", "", "filter by tag name")
 	flags.StringVar(&service, "service", "", "filter by service name or identifier")
+	registerCompletion(cmd, "service", serviceCompletion(opts))
 	flags.StringVar(&organization, "organization", "", "filter by organization identifier")
 	flags.StringVar(&order, "order", "", "field to order by")
 	flags.BoolVar(&descending, "descending", false, "reverse the sort order")
@@ -136,6 +139,7 @@ func newCoreTagCreateCommand(opts *globalOptions) *cobra.Command {
 	flags := cmd.Flags()
 	flags.StringVar(&name, "name", "", "tag name")
 	flags.StringVar(&service, "service", "", "service name or identifier the tag belongs to")
+	registerCompletion(cmd, "service", serviceCompletion(opts))
 	flags.StringVar(&organization, "organization", "", "organization identifier to assign the tag to")
 
 	command.Required(cmd, "name", "service")
@@ -163,31 +167,11 @@ func resolveTagService(ctx context.Context, cmd *cobra.Command, opts *globalOpti
 	if input == "" {
 		return "", nil
 	}
-	return command.Resolve(ctx, "service", input, func(ctx context.Context) ([]command.Identity, error) {
-		c, err := opts.Client(cmd.Flags())
-		if err != nil {
-			return nil, err
-		}
-		items, err := command.Walk(ctx, cmd.ErrOrStderr(), 0, legacyservice.NewAPI(c).List)
-		matches := make([]command.Identity, 0, len(items))
-		for _, item := range items {
-			matches = append(matches, command.Identity{ID: item.ID, Name: item.Name})
-		}
-		return matches, err
-	})
+	return command.Resolve(ctx, "service", input, func(ctx context.Context) ([]command.Identity, error) { return serviceIdentities(ctx, cmd, opts) })
 }
 
 func readInventoryTag(ctx context.Context, cmd *cobra.Command, a tags.API, input string) (tags.Info, error) {
-	id, err := command.Resolve(ctx, "tag", input, func(ctx context.Context) ([]command.Identity, error) {
-		items, err := command.Walk(ctx, cmd.ErrOrStderr(), 0, func(ctx context.Context, page, limit int) ([]tags.Summary, error) {
-			return a.List(ctx, page, limit, queryValue(input), "", "", "", false)
-		})
-		matches := make([]command.Identity, 0, len(items))
-		for _, item := range items {
-			matches = append(matches, command.Identity{ID: item.Identifier, Name: item.Name})
-		}
-		return matches, err
-	})
+	id, err := command.Resolve(ctx, "tag", input, func(ctx context.Context) ([]command.Identity, error) { return tagIdentities(ctx, cmd, a, input) })
 	if err != nil {
 		return tags.Info{}, err
 	}
@@ -238,5 +222,46 @@ func newCoreTagDeleteCommand(opts *globalOptions) *cobra.Command {
 		return tags.NewAPI(c).Delete(ctx, pathValue(id), queryValue(serviceID))
 	})
 	cmd.Flags().StringVar(&service, "service", "", "service name or identifier the tag belongs to")
+	registerCompletion(cmd, "service", serviceCompletion(opts))
 	return cmd
+}
+
+func serviceIdentities(ctx context.Context, cmd *cobra.Command, opts *globalOptions) ([]command.Identity, error) {
+	c, err := opts.Client(cmd.Flags())
+	if err != nil {
+		return nil, err
+	}
+	items, err := command.Walk(ctx, cmd.ErrOrStderr(), 0, legacyservice.NewAPI(c).List)
+	matches := make([]command.Identity, 0, len(items))
+	for _, item := range items {
+		matches = append(matches, command.Identity{ID: item.ID, Name: item.Name})
+	}
+	return matches, err
+}
+
+func tagIdentities(ctx context.Context, cmd *cobra.Command, a tags.API, input string) ([]command.Identity, error) {
+	items, err := command.Walk(ctx, cmd.ErrOrStderr(), 0, func(ctx context.Context, page, limit int) ([]tags.Summary, error) {
+		return a.List(ctx, page, limit, queryValue(input), "", "", "", false)
+	})
+	matches := make([]command.Identity, 0, len(items))
+	for _, item := range items {
+		matches = append(matches, command.Identity{ID: item.Identifier, Name: item.Name})
+	}
+	return matches, err
+}
+
+func serviceCompletion(opts *globalOptions) cobra.CompletionFunc {
+	return command.CompleteIdentities(func(ctx context.Context, cmd *cobra.Command, _ []string, prefix string) ([]command.Identity, error) {
+		return serviceIdentities(ctx, cmd, opts)
+	})
+}
+
+func tagCompletion(opts *globalOptions) cobra.CompletionFunc {
+	return command.CompleteIdentities(func(ctx context.Context, cmd *cobra.Command, _ []string, prefix string) ([]command.Identity, error) {
+		c, err := opts.Client(cmd.Flags())
+		if err != nil {
+			return nil, err
+		}
+		return tagIdentities(ctx, cmd, tags.NewAPI(c), prefix)
+	})
 }

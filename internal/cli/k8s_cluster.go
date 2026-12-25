@@ -92,6 +92,10 @@ func newKubernetesClusterCommand(opts *globalOptions) *cobra.Command {
 	command.Required(create, "name")
 	opts.requirePlacementLocation(create)
 	command.WaitFlags(create)
+	registerCompletion(create, "location", coreLocationCompletion(opts, true))
+	registerCompletion(create, "internal-ipv4-prefix", kubernetesPrefixCompletion(opts, false))
+	registerCompletion(create, "external-ipv4-prefix", kubernetesPrefixCompletion(opts, false))
+	registerCompletion(create, "external-ipv6-prefix", kubernetesPrefixCompletion(opts, true))
 	remove := command.Delete(opts, "cluster", true, func(ctx context.Context, cmd *cobra.Command, input string) (command.Identity, error) {
 		c, err := read(ctx, cmd, input)
 		return command.Identity{ID: c.Identifier, Name: c.Name}, err
@@ -117,7 +121,9 @@ func newKubernetesClusterCommand(opts *globalOptions) *cobra.Command {
 	})
 	command.WaitFlags(remove)
 	remove.PreRunE = func(cmd *cobra.Command, _ []string) error { return k8sValidateWait(cmd) }
-	return resource.Noun("cluster", "clusters", "Work with Kubernetes clusters", list, get, create, remove, newKubernetesClusterUpgradeCommand(opts), newK8sClusterSettings(opts, columns))
+	group := resource.Noun("cluster", "clusters", "Work with Kubernetes clusters", list, get, create, remove, newKubernetesClusterUpgradeCommand(opts), newK8sClusterSettings(opts, columns))
+	completeK8sSelectors(group, kubernetesClusterCompletion(opts))
+	return group
 }
 
 func k8sReadCluster(ctx context.Context, cmd *cobra.Command, a api.API, input string) (k8sv1.Cluster, error) {

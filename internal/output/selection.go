@@ -150,3 +150,20 @@ func (s Selection) queryError(err error) error {
 	}
 	return errmap.Usagef("evaluating --query: %v", err)
 }
+
+// CompleteColumns completes the current element of a comma-separated projection.
+func CompleteColumns(cmd *cobra.Command, _ []string, prefix string) ([]string, cobra.ShellCompDirective) {
+	registered, ok := cmd.Annotations[columnsAnnotation]
+	if !ok {
+		return nil, cobra.ShellCompDirectiveNoFileComp
+	}
+	split := strings.LastIndexByte(prefix, ',') + 1
+	prior, current := prefix[:split], strings.TrimSpace(prefix[split:])
+	var matches []string
+	for column := range strings.SplitSeq(registered, ",") {
+		if column != "" && strings.HasPrefix(strings.ToLower(column), strings.ToLower(current)) {
+			matches = append(matches, prior+column)
+		}
+	}
+	return matches, cobra.ShellCompDirectiveNoFileComp
+}

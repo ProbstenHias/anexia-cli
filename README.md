@@ -28,6 +28,8 @@ apk add --allow-untrusted ./anexia_*.apk        # Alpine
 ```
 
 The Homebrew cask and Linux packages install Bash, Zsh, and Fish completions and the `anexia(1)` man pages.
+Press Tab to complete commands, flags, output formats, and resource names or IDs. Some choices use context you already typed, such as a location for VM templates or a zone for DNS records.
+Live suggestions use your configured credentials and only read from the Engine. If the Engine is slow or unavailable, completion returns without an error.
 
 The packages are not signed and do not update themselves. Install the newer file to upgrade.
 

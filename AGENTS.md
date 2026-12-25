@@ -16,6 +16,8 @@
 3. Use `command.List`, `Get`, `Create`, `Update`, and `Delete` for standard verbs. Use `Walk` for pagination, `Resolve` for name or ID lookup, and `PathID` for SDK path IDs. Use `Required` for required flags, `RequireChanges` for updates, `WaitFlags` and `Poll` for asynchronous operations, and `ReadInput` for file or stdin input. Keep update payloads limited to fields the user changed unless the API requires the whole object.
 4. Exercise the real command tree with `net/http/httptest` and fake credentials. Cover the relevant success and error paths. The command-tree conformance tests check shared rules.
 
+5. Use `command.CompleteIdentities` with the same listing used by `command.Resolve` for resource selectors.
+
 ## Checks and limits
 
 - `make help` lists targets. Use `make test` for race tests, `make fmt` to format, and `make ci` for lint and coverage before handing off.
