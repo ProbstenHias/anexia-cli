@@ -131,6 +131,7 @@ func storageKeyCreate(opts *globalOptions, columns []resource.Column[storageKey]
 	flags.StringVar(&expires, "expires", "", "expiry as a Go duration or UTC date (YYYY-MM-DD); the Engine rounds to the end of the day")
 	flags.StringVar(&description, "description", "", "key description")
 	command.Required(create, "backend", "tenant", "user")
+	create.Example = "  anexia storage key create --backend Europe --tenant storefront --user backup --expires 24h"
 	return create
 }
 
@@ -154,5 +155,6 @@ func storageKeyUpdate(opts *globalOptions, columns []resource.Column[storageKey]
 		return *k, err
 	})
 	update.Flags().StringVar(&description, "description", "", "key description")
+	update.Example = "  anexia storage key update backup --description 'Nightly backups'"
 	return update
 }

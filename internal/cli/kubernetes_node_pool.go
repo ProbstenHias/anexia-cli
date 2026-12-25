@@ -48,6 +48,9 @@ func newKubernetesNodePoolCommand(opts *globalOptions) *cobra.Command {
 		},
 	})
 	for _, child := range group.Commands() {
+		if child.Name() == "create" {
+			child.Example = "  anexia k8s node-pool create --cluster 0123456789abcdef0123456789abcdef --name workers --cpus 2 --memory 4 --disk 40 --replicas 2"
+		}
 		if child.Flags().Lookup("cluster") != nil {
 			registerCompletion(child, "cluster", kubernetesClusterCompletion(opts))
 		}

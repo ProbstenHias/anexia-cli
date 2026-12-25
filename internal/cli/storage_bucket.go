@@ -153,6 +153,7 @@ func bucketCreate(opts *globalOptions, columns []resource.Column[storageBucket])
 	registerCompletion(create, "region", storageCompletion(opts, &storage.Region{}, storageRegionIdentity))
 	flags.register(create)
 	command.Required(create, "name", "region", "backend", "tenant")
+	create.Example = "  anexia storage bucket create --name assets --region anx-anx04-sc --backend Europe --tenant storefront"
 	return create
 }
 
@@ -209,6 +210,7 @@ func bucketUpdate(opts *globalOptions, columns []resource.Column[storageBucket])
 		return b, err
 	})
 	flags.register(update)
+	update.Example = "  anexia storage bucket update assets-a1b2c3 --versioning"
 	return update
 }
 

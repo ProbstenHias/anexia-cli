@@ -46,6 +46,11 @@ func newFunctionWriteCommand(opts *globalOptions, create bool) *cobra.Command {
 	} else {
 		cmd = command.Update(opts, r.noun, r.columns, save)
 	}
+	if create {
+		cmd.Example = "  anexia function create --name health --app storefront --runtime python --entrypoint main --archive source.zip"
+	} else {
+		cmd.Example = "  anexia function update health --archive source.zip"
+	}
 	fields.register(cmd)
 	registerCompletion(cmd, "app", appResource(opts).completion())
 	if !create {

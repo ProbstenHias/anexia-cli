@@ -68,6 +68,7 @@ func newRawAPICommand(opts *globalOptions) *cobra.Command {
 		defer func() { _ = res.Body.Close() }()
 		return opts.Fail(writeRawResponse(cmd.OutOrStdout(), res))
 	}
+	cmd.Example = "  anexia api GET /api/core/v1/location.json"
 	return cmd
 }
 

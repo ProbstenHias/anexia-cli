@@ -261,7 +261,7 @@ anexia address reserve [flags]
 ### Examples
 
 ```
-  anexia address reserve --location ANX04 --vlan frontend --count 2
+  anexia address reserve --location ANX04 --vlan VLAN1234 --count 2
 ```
 
 ### Options
@@ -1953,6 +1953,7 @@ anexia k8s cluster update <id> [flags]
 ### Examples
 
 ```
+  # Trigger the next Kubernetes minor version without waiting for the rollout.
   anexia k8s cluster update 0123456789abcdef0123456789abcdef
 ```
 
@@ -2453,7 +2454,7 @@ anexia prefix create [flags]
 ### Examples
 
 ```
-  anexia prefix create --location ANX04 --ip-version 4 --size 24 --type private --vlan frontend --wait
+  anexia prefix create --location ANX04 --ip-version 4 --size 24 --type private --vlan VLAN1234 --wait
 ```
 
 ### Options
@@ -2859,7 +2860,7 @@ anexia storage bucket create [flags]
 ### Examples
 
 ```
-  anexia storage bucket create --name assets --region europe --backend s3-primary --tenant storefront
+  anexia storage bucket create --name assets --region anx-anx04-sc --backend Europe --tenant storefront
 ```
 
 ### Options
@@ -2946,7 +2947,7 @@ anexia storage bucket update <name-or-id> [flags]
 ### Examples
 
 ```
-  anexia storage bucket update assets --versioning
+  anexia storage bucket update assets-a1b2c3 --versioning
 ```
 
 ### Options
@@ -3053,7 +3054,7 @@ anexia storage key create [flags]
 ### Examples
 
 ```
-  anexia storage key create --backend s3-primary --tenant storefront --user backup --expires 24h
+  anexia storage key create --backend Europe --tenant storefront --user backup --expires 24h
 ```
 
 ### Options
@@ -3475,7 +3476,7 @@ anexia storage user create [flags]
 ### Examples
 
 ```
-  anexia storage user create --name backup --full-name 'Backup service' --backend s3-primary --tenant storefront
+  anexia storage user create --name backup --full-name 'Backup service' --backend Europe --tenant storefront
 ```
 
 ### Options
@@ -3607,7 +3608,7 @@ anexia tag create [flags]
 ### Examples
 
 ```
-  anexia tag create --name production --service vsphere
+  anexia tag create --name production --service IPAM
 ```
 
 ### Options
@@ -3943,7 +3944,7 @@ anexia vlan update <name-or-id> [flags]
 ### Examples
 
 ```
-  anexia vlan update frontend --description 'Public frontend network'
+  anexia vlan update VLAN1234 --description 'Public frontend network'
 ```
 
 ### Options
@@ -4037,7 +4038,7 @@ anexia vm create [flags]
 ### Examples
 
 ```
-  anexia vm create --name web-01 --location ANX04 --template 'Ubuntu 24.04' --cpus 2 --memory 4 --disk 40 --vlan frontend --wait
+  anexia vm create --name web-01 --location ANX04 --template 'Ubuntu 24.04' --cpus 2 --memory 4 --disk 40 --vlan VLAN1234 --ssh-key ~/.ssh/id_ed25519.pub --wait
 ```
 
 ### Options

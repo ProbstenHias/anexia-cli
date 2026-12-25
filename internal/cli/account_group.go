@@ -123,6 +123,7 @@ func newAccountGroupCreate(opts *globalOptions) *cobra.Command {
 	flags.StringArrayVar(&permissions, "permission", nil, "permission name or identifier (repeatable)")
 	command.Required(create, "name")
 	registerCompletion(create, "permission", permissionCompletion(opts, false))
+	create.Example = "  anexia permission-group create --name operators --comment 'Storefront operators'"
 	return create
 }
 
@@ -182,6 +183,7 @@ func newAccountGroupUpdate(opts *globalOptions, columns []resource.Column[core.P
 	flags.StringArrayVar(&remove, "remove-permission", nil, "permission name or identifier to remove (repeatable)")
 	registerCompletion(update, "add-permission", permissionCompletion(opts, false))
 	registerCompletion(update, "remove-permission", permissionCompletion(opts, true))
+	update.Example = "  anexia permission-group update operators --comment 'Production operators'"
 	return update
 }
 

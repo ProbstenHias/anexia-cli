@@ -131,6 +131,7 @@ func interfaceCreate(opts *globalOptions, columns []resource.Column[ssi.StorageS
 		return interfaceAddressIdentities(ctx, cmd, opts, prefix)
 	}))
 	command.Required(create, "name", "ip-address")
+	create.Example = "  anexia storage server-interface create --name storage-net --ip-address 192.0.2.20"
 	return create
 }
 
@@ -175,6 +176,7 @@ func interfaceUpdate(opts *globalOptions, columns []resource.Column[ssi.StorageS
 	registerCompletion(update, "ip-address", command.CompleteIdentities(func(ctx context.Context, cmd *cobra.Command, _ []string, prefix string) ([]command.Identity, error) {
 		return interfaceAddressIdentities(ctx, cmd, opts, prefix)
 	}))
+	update.Example = "  anexia storage server-interface update storage-net --ip-address 192.0.2.21"
 	return update
 }
 
