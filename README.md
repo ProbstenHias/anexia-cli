@@ -81,7 +81,7 @@ anexia login
 anexia location list --limit 5
 ```
 
-The login prompt hides your API token. The CLI verifies it and saves it in your config file.
+The login prompt hides your API token. The CLI verifies it and saves it in your OS keychain. If the keychain is unavailable, login saves it in the config file with mode `0600` where supported. Login reports which storage it used.
 
 ## Common tasks
 

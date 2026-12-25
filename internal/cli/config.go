@@ -67,7 +67,16 @@ func newConfigSetCommand(opts *globalOptions) *cobra.Command {
 				return err
 			}
 
-			if err := cfg.SetForAccount(args[0], args[1], explicitAccount(cmd)); err != nil {
+			selected := explicitAccount(cmd)
+			var name, previous string
+			if args[0] == "token" {
+				accountName, account, err := cfg.StoredAccount(selected)
+				if err != nil {
+					return err
+				}
+				name, previous = accountName, account.TokenKeychain
+			}
+			if err := cfg.SetForAccount(args[0], args[1], selected); err != nil {
 				return configUsage(err)
 			}
 
@@ -75,6 +84,9 @@ func newConfigSetCommand(opts *globalOptions) *cobra.Command {
 				return err
 			}
 
+			if err := opts.deleteKeychain(path, name, previous); err != nil {
+				return err
+			}
 			_, err = fmt.Fprintf(cmd.OutOrStdout(), "set %s in %s\n", args[0], path)
 
 			return err

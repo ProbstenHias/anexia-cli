@@ -55,11 +55,15 @@ func newLogoutCommand(opts *globalOptions) *cobra.Command {
 				return err
 			}
 			message := fmt.Sprintf("no saved API token for account %q", name)
-			if a.Token != "" {
+			if a.Token != "" || a.TokenKeychain != "" {
 				message = fmt.Sprintf("removed saved API token for account %q", name)
-				a.Token = ""
+				previous := a.TokenKeychain
+				a.Token, a.TokenKeychain = "", ""
 				cfg.PutAccount(name, a)
 				if err := config.Save(opts.configPath, cfg); err != nil {
+					return err
+				}
+				if err := opts.deleteKeychain(opts.configPath, name, previous); err != nil {
 					return err
 				}
 			}

@@ -18,9 +18,17 @@ const DefaultAccount = "default"
 var accountName = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_-]*$`)
 
 type Account struct {
-	Location   string `json:"location,omitempty" yaml:"location,omitempty"`
-	Token      string `json:"token" yaml:"token,omitempty"`
-	APIBaseURL string `json:"api_base_url" yaml:"api_base_url,omitempty"`
+	TokenKeychain string `json:"-" yaml:"token_keychain,omitempty"`
+	Location      string `json:"location,omitempty" yaml:"location,omitempty"`
+	Token         string `json:"token" yaml:"token,omitempty"`
+	APIBaseURL    string `json:"api_base_url" yaml:"api_base_url,omitempty"`
+}
+
+func (a Account) TokenDisplay() string {
+	if a.TokenKeychain != "" {
+		return "keychain"
+	}
+	return Mask(a.Token)
 }
 
 func ValidateAccountName(name string) error {
@@ -45,7 +53,7 @@ func (c Config) AccountNames() []string {
 
 func (c Config) Account(name string) (Account, error) {
 	if name == DefaultAccount {
-		return Account{Token: c.Token, APIBaseURL: c.APIBaseURL, Location: c.Location}, nil
+		return Account{Token: c.Token, TokenKeychain: c.TokenKeychain, APIBaseURL: c.APIBaseURL, Location: c.Location}, nil
 	}
 	if a, ok := c.Accounts[name]; ok {
 		return a, nil
@@ -69,7 +77,7 @@ func (c Config) StoredAccount(selected *string) (string, Account, error) {
 
 func (c *Config) PutAccount(name string, a Account) {
 	if name == DefaultAccount {
-		c.Token, c.APIBaseURL, c.Location = a.Token, a.APIBaseURL, a.Location
+		c.Token, c.TokenKeychain, c.APIBaseURL, c.Location = a.Token, a.TokenKeychain, a.APIBaseURL, a.Location
 		return
 	}
 	if c.Accounts == nil {
@@ -89,7 +97,7 @@ func (c *Config) UseAccount(name string) error {
 // RemoveAccount clears the reserved default slot or drops a named account.
 func (c *Config) RemoveAccount(name string) {
 	if name == DefaultAccount {
-		c.Token, c.APIBaseURL, c.Location = "", "", ""
+		c.Token, c.TokenKeychain, c.APIBaseURL, c.Location = "", "", "", ""
 	}
 	delete(c.Accounts, name)
 	if name == c.ActiveName() {
@@ -129,14 +137,18 @@ func Resolve(path string, flags *pflag.FlagSet, environ func() []string) (Config
 	case env["ANEXIA_ACCOUNT"] != "":
 		selected = new(env["ANEXIA_ACCOUNT"])
 	}
-	_, a, err := cfg.StoredAccount(selected)
+	name, a, err := cfg.StoredAccount(selected)
 	if err != nil {
 		return Config{}, err
 	}
 	if token != "" || (flags != nil && flags.Changed("token")) {
-		a.Token = token
+		a.Token, a.TokenKeychain = token, ""
 	}
-	return Config{Token: a.Token, Location: a.Location, APIBaseURL: OverrideBaseURL(a.APIBaseURL, env["ANEXIA_API_BASE_URL"], flags)}, nil
+	var keychainAccount string
+	if a.TokenKeychain != "" {
+		keychainAccount = name
+	}
+	return Config{Token: a.Token, TokenKeychain: a.TokenKeychain, KeychainAccount: keychainAccount, Location: a.Location, APIBaseURL: OverrideBaseURL(a.APIBaseURL, env["ANEXIA_API_BASE_URL"], flags)}, nil
 }
 
 // OverrideBaseURL takes the first endpoint set by flag, environment or file.
@@ -161,7 +173,7 @@ func (c Config) LoginAccount(selected *string) (string, Account, error) {
 		return "", Account{}, errmap.Usage(err)
 	}
 	if name == DefaultAccount {
-		return name, Account{Token: c.Token, APIBaseURL: c.APIBaseURL, Location: c.Location}, nil
+		return name, Account{Token: c.Token, TokenKeychain: c.TokenKeychain, APIBaseURL: c.APIBaseURL, Location: c.Location}, nil
 	}
 	return name, c.Accounts[name], nil
 }
