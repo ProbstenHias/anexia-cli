@@ -11,6 +11,7 @@ Install Go 1.27, Git, and Make. Run `make help` from the checkout. Make runs the
 | `make cover` | Run race tests, write `coverage.out` and `coverage.html`, and enforce 80% total coverage. |
 | `make lint` | Check Go code and formatting. |
 | `make fmt` | Format Go code. |
+| `make docs` | Regenerate `docs/commands.md`. |
 | `make tidy` | Update module metadata after dependency changes. |
 | `make ci` | Run the lint and coverage checks used by CI. |
 | `make clean` | Remove local build, coverage, and release output. |
