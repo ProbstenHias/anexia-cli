@@ -27,6 +27,8 @@ dnf install ./anexia_*.rpm                      # Fedora, RHEL
 apk add --allow-untrusted ./anexia_*.apk        # Alpine
 ```
 
+The Homebrew cask and Linux packages install Bash, Zsh, and Fish completions and the `anexia(1)` man pages.
+
 The packages are not signed and do not update themselves. Install the newer file to upgrade.
 
 ### mise
