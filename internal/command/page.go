@@ -36,7 +36,7 @@ func WalkPages[T any](ctx context.Context, notices io.Writer, limit, size int, f
 		return nil, errmap.Usagef("page size must be positive")
 	}
 	maxPages := 1000
-	completing := ctx.Value(completionLookup{}) != nil
+	truncated, completing := ctx.Value(completionLookup{}).(*int)
 	if completing {
 		maxPages = 10
 		notices = io.Discard
@@ -47,10 +47,12 @@ func WalkPages[T any](ctx context.Context, notices io.Writer, limit, size int, f
 	// Allow one extra request to confirm the end after exactly 1000 pages.
 	for page := 1; page <= maxPages+1; page++ {
 		if completing && page > maxPages {
+			(*truncated)++
 			return items, nil
 		}
 		if err := ctx.Err(); err != nil {
 			if completing && errors.Is(err, context.DeadlineExceeded) {
+				(*truncated)++
 				return items, nil
 			}
 			return nil, err
@@ -63,6 +65,7 @@ func WalkPages[T any](ctx context.Context, notices io.Writer, limit, size int, f
 		batch, err := fetch(ctx, page, size)
 		if err != nil {
 			if completing && errors.Is(ctx.Err(), context.DeadlineExceeded) {
+				(*truncated)++
 				return items, nil
 			}
 			if page == 1 || !errmap.IsNotFound(err) {

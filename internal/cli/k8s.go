@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"net/url"
+	"strings"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
@@ -51,7 +52,7 @@ func newKubernetesClusterCommand(opts *globalOptions) *cobra.Command {
 		if child.Name() == "create" {
 			registerCompletion(child, "location", coreLocationCompletion(opts, true))
 			for _, flag := range []string{"internal-ipv4-prefix", "external-ipv4-prefix", "external-ipv6-prefix"} {
-				registerCompletion(child, flag, kubernetesPrefixCompletion(opts))
+				registerCompletion(child, flag, kubernetesPrefixCompletion(opts, strings.Contains(flag, "ipv6")))
 			}
 		} else if child.Name() != "list" {
 			child.ValidArgsFunction = firstCompletion(kubernetesClusterCompletion(opts))

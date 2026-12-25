@@ -169,26 +169,7 @@ func newVMFreeIP(opts *globalOptions) *cobra.Command {
 		{Name: "identifier", Value: func(ip *ips.IP) string { return ip.Identifier }},
 	}
 	list := command.List(opts, "free IPs", columns, func(ctx context.Context, cmd *cobra.Command, limit int) ([]ips.IP, error) {
-		if strings.TrimSpace(vlan) == "" {
-			return nil, errmap.Usagef("--vlan must not be empty")
-		}
-		loc, err := vmLocationPath(ctx, cmd, opts, location)
-		if err != nil {
-			return nil, err
-		}
-		sdk, err := opts.SDK(cmd.Flags())
-		if err != nil {
-			return nil, err
-		}
-		vid, err := vlanPath(ctx, cmd, sdk.V1().Vlans(), vlan)
-		if err != nil {
-			return nil, err
-		}
-		c, err := opts.Client(cmd.Flags())
-		if err != nil {
-			return nil, err
-		}
-		items, err := ips.NewAPI(c).GetFree(ctx, loc, vid)
+		items, err := listVMFreeIPs(ctx, cmd, opts, location, vlan)
 		return limitVMReferences(items, limit), err
 	})
 	list.Flags().StringVar(&location, "location", "", "vSphere location code, name or ID")
@@ -207,7 +188,7 @@ func limitVMReferences[T any](items []T, limit int) []T {
 }
 
 func vmTemplateCompletion(opts *globalOptions, builds bool) cobra.CompletionFunc {
-	return command.CompleteIdentities(func(ctx context.Context, cmd *cobra.Command, args []string, _ string) ([]command.Identity, error) {
+	return command.CompleteIdentities(func(ctx context.Context, cmd *cobra.Command, args []string, prefix string) ([]command.Identity, error) {
 		location, err := cmd.Flags().GetString("location")
 		if err != nil || location == "" {
 			return nil, err
@@ -239,13 +220,22 @@ func vmTemplateCompletion(opts *globalOptions, builds bool) cobra.CompletionFunc
 			return nil, err
 		}
 		ids := make([]command.Identity, 0, len(items))
+		seen := make(map[string]bool)
 		for _, item := range items {
 			if builds {
 				if strings.EqualFold(selector, item.Name) || strings.EqualFold(selector, item.Identifier) {
 					ids = append(ids, command.Identity{ID: item.Build, Name: item.Build})
 				}
 			} else {
-				ids = append(ids, command.Identity{ID: item.Identifier, Name: item.Name})
+				key := strings.ToLower(item.Name)
+				if prefix != "" && !strings.HasPrefix(key, strings.ToLower(prefix)) {
+					ids = append(ids, command.Identity{ID: item.Identifier, Name: item.Name, CompleteID: true})
+					continue
+				}
+				if !seen[key] {
+					seen[key] = true
+					ids = append(ids, command.Identity{ID: item.Identifier, Name: item.Name})
+				}
 			}
 		}
 		return ids, nil
@@ -277,6 +267,49 @@ func vmNICCompletion(opts *globalOptions) cobra.CompletionFunc {
 		ids := make([]command.Identity, 0, len(types))
 		for _, kind := range types {
 			ids = append(ids, command.Identity{ID: kind})
+		}
+		return ids, err
+	})
+}
+
+func listVMFreeIPs(ctx context.Context, cmd *cobra.Command, opts *globalOptions, location, vlan string) ([]ips.IP, error) {
+	if strings.TrimSpace(vlan) == "" {
+		return nil, errmap.Usagef("--vlan must not be empty")
+	}
+	loc, err := vmLocationPath(ctx, cmd, opts, location)
+	if err != nil {
+		return nil, err
+	}
+	sdk, err := opts.SDK(cmd.Flags())
+	if err != nil {
+		return nil, err
+	}
+	vid, err := vlanPath(ctx, cmd, sdk.V1().Vlans(), vlan)
+	if err != nil {
+		return nil, err
+	}
+	c, err := opts.Client(cmd.Flags())
+	if err != nil {
+		return nil, err
+	}
+	items, err := ips.NewAPI(c).GetFree(ctx, loc, vid)
+	return items, err
+}
+
+func vmFreeIPCompletion(opts *globalOptions) cobra.CompletionFunc {
+	return command.CompleteIdentities(func(ctx context.Context, cmd *cobra.Command, _ []string, _ string) ([]command.Identity, error) {
+		location, err := cmd.Flags().GetString("location")
+		if err != nil || location == "" {
+			return nil, err
+		}
+		vlan, err := cmd.Flags().GetString("vlan")
+		if err != nil || vlan == "" {
+			return nil, err
+		}
+		items, err := listVMFreeIPs(ctx, cmd, opts, location, vlan)
+		ids := make([]command.Identity, 0, len(items))
+		for _, item := range items {
+			ids = append(ids, command.Identity{ID: item.Identifier, Name: item.Text})
 		}
 		return ids, err
 	})

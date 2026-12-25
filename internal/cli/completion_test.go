@@ -108,7 +108,7 @@ func TestCompletionHTTP(t *testing.T) {
 			}
 			started := time.Now()
 			assertCompletion(t, tc.want, append(args, "")...)
-			require.Less(t, time.Since(started), 3*time.Second)
+			require.Less(t, time.Since(started), 6*time.Second)
 			require.EqualValues(t, tc.calls, calls.Load())
 		})
 	}
@@ -154,10 +154,11 @@ func TestCompletionUnsafeAndAmbiguousNames(t *testing.T) {
 	}))
 	defer srv.Close()
 	args := []string{"__complete", "location", "get", "--token", "test", "--api-base-url", srv.URL}
-	assertCompletion(t, "00000000000000000000000000000001\tBerlin\n00000000000000000000000000000002\tberlin\n:4\n", append(args, "ber")...)
-	assertCompletion(t, "00000000000000000000000000000003\tBad line next\n:4\n", append(args, "bad")...)
-	suggestions, _, err := run(t, append(args, "ber")...)
+	assertCompletion(t, ":4\n", append(args, "ber")...)
+	assertCompletion(t, ":4\n", append(args, "bad")...)
+	suggestions, _, err := run(t, append(args, "0000")...)
 	require.NoError(t, err)
+	require.Equal(t, "00000000000000000000000000000001\tBerlin\n00000000000000000000000000000002\tberlin\n00000000000000000000000000000003\tBad line next\n:4\n", suggestions)
 	for suggestion := range strings.SplitSeq(strings.TrimSuffix(suggestions, ":4\n"), "\n") {
 		id, _, ok := strings.Cut(suggestion, "\t")
 		if !ok {
@@ -230,4 +231,19 @@ func TestCommandTreeCompletionOnlyReads(t *testing.T) {
 	}
 	visit(cli.NewRootCommand(cli.Deps{}))
 	require.Positive(t, requests.Load())
+}
+
+func TestDNSRecordIDHasNoTypeCompletion(t *testing.T) {
+	isolate(t)
+	assertCompletion(t, ":4\n", "__complete", "dns", "record", "get", "example.test", "00000000000000000000000000000001", "")
+}
+
+func TestVMIPCompletionRequiresScope(t *testing.T) {
+	isolate(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		t.Errorf("unscoped IP completion sent %s %s", r.Method, r.URL.Path)
+		w.WriteHeader(http.StatusBadRequest)
+	}))
+	defer srv.Close()
+	assertCompletion(t, ":4\n", "__complete", "vm", "create", "--token", "test", "--api-base-url", srv.URL, "--ip", "")
 }

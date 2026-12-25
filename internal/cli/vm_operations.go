@@ -222,6 +222,10 @@ func vmIdentities(ctx context.Context, cmd *cobra.Command, opts *globalOptions, 
 
 func vmCompletion(opts *globalOptions) cobra.CompletionFunc {
 	return command.CompleteIdentities(func(ctx context.Context, cmd *cobra.Command, _ []string, prefix string) ([]command.Identity, error) {
-		return vmIdentities(ctx, cmd, opts, prefix)
+		items, err := vmIdentities(ctx, cmd, opts, prefix)
+		if err != nil || len(items) != 0 || prefix == "" || len(prefix) > 32 || strings.Trim(prefix, "0123456789abcdefABCDEF") != "" {
+			return items, err
+		}
+		return vmIdentities(ctx, cmd, opts, "")
 	})
 }

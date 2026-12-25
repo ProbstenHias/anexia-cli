@@ -125,14 +125,15 @@ func newDNSZoneCommand(opts *globalOptions) *cobra.Command {
 		return a.Destroy(ctx, &clouddnsv1.Zone{Name: name})
 	})
 
+	importZone := newDNSZoneImportCommand(opts)
 	read, apply := command.Get(opts, "zone", details, get), newDNSZoneApplyCommand(opts)
-	for _, entry := range []*cobra.Command{read, update, remove, apply} {
+	for _, entry := range []*cobra.Command{read, update, remove, apply, importZone} {
 		entry.ValidArgsFunction = firstCompletion(zonesCompletion(opts))
 	}
 	for _, entry := range []*cobra.Command{create, update} {
 		registerCompletion(entry, "dnssec-mode", command.CompleteValues("managed", "unvalidated"))
 	}
-	cmd.AddCommand(list, read, create, update, remove, newDNSZoneImportCommand(opts), apply)
+	cmd.AddCommand(list, read, create, update, remove, importZone, apply)
 
 	return cmd
 }

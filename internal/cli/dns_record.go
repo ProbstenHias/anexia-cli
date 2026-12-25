@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/anexia/go-anxsdk/v1/common"
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
 	"go.anx.io/go-anxcloud/pkg/api"
@@ -28,7 +29,12 @@ func newDNSRecordCommand(opts *globalOptions) *cobra.Command {
 	list.ValidArgsFunction = firstCompletion(zones)
 	create.ValidArgsFunction = positionalCompletions(zones, nil, types)
 	for _, entry := range []*cobra.Command{get, update, remove} {
-		entry.ValidArgsFunction = positionalCompletions(zones, records, types)
+		entry.ValidArgsFunction = positionalCompletions(zones, records, func(cmd *cobra.Command, args []string, prefix string) ([]string, cobra.ShellCompDirective) {
+			if common.IsEngineIdentifier(args[1]) {
+				return cobra.NoFileCompletions(cmd, args, prefix)
+			}
+			return types(cmd, args, prefix)
+		})
 	}
 	for _, entry := range []*cobra.Command{list, update} {
 		registerCompletion(entry, "type", types)

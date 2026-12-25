@@ -48,7 +48,7 @@ func newVMUpdate(opts *globalOptions) *cobra.Command {
 	flags.BoolVar(&in.reboot, "allow-reboot", false, "allow the Engine to reboot if necessary (confirmation required)")
 	registerCompletion(cmd, "cpu-type", vmCPUCompletion(opts))
 	registerCompletion(cmd, "nic-type", vmNICCompletion(opts))
-	registerCompletion(cmd, "ip", addressCompletion(opts))
+	registerCompletion(cmd, "ip", cobra.NoFileCompletions)
 	for _, flag := range []string{"add-disk", "change-disk", "delete-disk"} {
 		registerCompletion(cmd, flag, vmUpdateDiskCompletion(opts, flag))
 	}
@@ -248,7 +248,10 @@ func vmUpdateDiskCompletion(opts *globalOptions, flag string) cobra.CompletionFu
 			return nil, nil
 		}
 		segments := strings.Split(prefix, ":")
-		if (flag == "add-disk" && len(segments) != 2) || (flag == "change-disk" && len(segments) == 2) {
+		positive := func(value string) bool { n, err := strconv.Atoi(value); return err == nil && n > 0 }
+		if (flag == "add-disk" && (len(segments) != 2 || !positive(segments[0]))) ||
+			(flag == "change-disk" && len(segments) != 1 && (len(segments) != 3 || !positive(segments[0]) || !positive(segments[1]))) ||
+			(flag == "delete-disk" && len(segments) != 1) {
 			return nil, nil
 		}
 		id, err := vmPath(ctx, cmd, opts, args[0])
@@ -266,6 +269,9 @@ func vmUpdateDiskCompletion(opts *globalOptions, flag string) cobra.CompletionFu
 		if flag == "delete-disk" || (flag == "change-disk" && len(segments) == 1) {
 			ids := make([]command.Identity, 0, len(item.DiskInfo))
 			for _, disk := range item.DiskInfo {
+				if disk.DiskID < 0 || (flag == "change-disk" && disk.DiskID == 0) {
+					continue
+				}
 				ids = append(ids, command.Identity{ID: strconv.Itoa(disk.DiskID)})
 			}
 			return ids, nil

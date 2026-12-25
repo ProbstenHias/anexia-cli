@@ -11,10 +11,12 @@ import (
 
 type completionLookup struct{}
 
+const completionTimeout = 5 * time.Second
+
 // CompleteIdentities completes names, codes and IDs from a context-aware listing.
 func CompleteIdentities(list func(context.Context, *cobra.Command, []string, string) ([]Identity, error)) cobra.CompletionFunc {
 	return func(cmd *cobra.Command, args []string, prefix string) ([]string, cobra.ShellCompDirective) {
-		ctx, cancel := context.WithTimeout(context.WithValue(cmd.Context(), completionLookup{}, true), 2*time.Second)
+		ctx, cancel := context.WithTimeout(context.WithValue(cmd.Context(), completionLookup{}, new(int)), completionTimeout)
 		defer cancel()
 		items, err := list(ctx, cmd, args, prefix)
 		if err != nil {
@@ -61,8 +63,8 @@ func identitySuggestions(items []Identity, prefix string) []string {
 			if candidate == item.ID || candidate == item.Code {
 				description = item.Name
 			}
-			if !safeCompletion(candidate) || seen[candidate] {
-				break
+			if !safeCompletion(candidate) || !strings.HasPrefix(strings.ToLower(candidate), prefix) || seen[candidate] {
+				continue
 			}
 			seen[candidate] = true
 			if candidate == description {
@@ -74,7 +76,10 @@ func identitySuggestions(items []Identity, prefix string) []string {
 				}
 				return r
 			}, description)
-			results = append(results, cobra.CompletionWithDesc(candidate, description))
+			if description != "" {
+				candidate = cobra.CompletionWithDesc(candidate, description)
+			}
+			results = append(results, candidate)
 			break
 		}
 	}

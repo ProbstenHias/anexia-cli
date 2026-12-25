@@ -34,9 +34,17 @@ func Resolve(ctx context.Context, noun, input string, list func(context.Context)
 	if strings.TrimSpace(input) == "" {
 		return "", errmap.Usagef("specify a %s name or identifier", noun)
 	}
+	truncated, _ := ctx.Value(completionLookup{}).(*int)
+	before := 0
+	if truncated != nil {
+		before = *truncated
+	}
 	items, err := list(ctx)
 	if err != nil {
 		return "", err
+	}
+	if truncated != nil && *truncated != before {
+		return "", ErrPageBackstop
 	}
 	var matches []string
 	var id string

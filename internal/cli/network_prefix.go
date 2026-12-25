@@ -343,16 +343,22 @@ func prefixCompletion(opts *globalOptions) cobra.CompletionFunc {
 	})
 }
 
-func kubernetesPrefixCompletion(opts *globalOptions) cobra.CompletionFunc {
+func kubernetesPrefixCompletion(opts *globalOptions, ipv6 bool) cobra.CompletionFunc {
 	return command.CompleteIdentities(func(ctx context.Context, cmd *cobra.Command, _ []string, input string) ([]command.Identity, error) {
 		c, err := opts.Client(cmd.Flags())
 		if err != nil {
 			return nil, err
 		}
 		ids, err := prefixIdentities(ctx, cmd, prefix.NewAPI(c), input)
-		for i := range ids {
-			ids[i].CompleteID = true
+		filtered := ids[:0]
+		for _, item := range ids {
+			p, e := netip.ParsePrefix(item.Name)
+			if e != nil || p.Addr().Is6() != ipv6 {
+				continue
+			}
+			item.CompleteID = true
+			filtered = append(filtered, item)
 		}
-		return ids, err
+		return filtered, err
 	})
 }

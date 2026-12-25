@@ -36,7 +36,7 @@ func newInventoryResourceCommand(opts *globalOptions) *cobra.Command {
 		}
 		return a.Get(ctx, id)
 	})
-	get.ValidArgsFunction = firstCompletion(inventoryResourceCompletion(opts))
+
 	return withRequestTimeout(resource.Noun("resource", "resources", "Work with Anexia resources", newInventoryResourceList(opts), get, newInventoryResourceTags(opts)), 2*time.Minute)
 }
 
@@ -76,7 +76,7 @@ func newInventoryResourceList(opts *globalOptions) *cobra.Command {
 	list.Flags().StringVar(&search, "search", "", "search resource names")
 	list.Flags().StringVar(&tag, "tag", "", "filter by tag name")
 	list.Flags().StringVar(&kind, "type", "", "filter by resource type name or identifier (needs --search or --tag)")
-	registerCompletion(list, "tag", tagCompletion(opts))
+	registerCompletion(list, "tag", inventoryTagNames(opts, false))
 	return list
 }
 
@@ -156,7 +156,7 @@ func newInventoryResourceTags(opts *globalOptions) *cobra.Command {
 		return items, err
 	})
 	list.Use = "list <resource>"
-	list.ValidArgsFunction = firstCompletion(inventoryResourceCompletion(opts))
+
 	list.Args = func(cmd *cobra.Command, args []string) error {
 		if err := cobra.ExactArgs(1)(cmd, args); err != nil {
 			return err
@@ -176,9 +176,9 @@ func inventoryResourceTagChange(opts *globalOptions, verb, help, done string) *c
 		Args:  cobra.MinimumNArgs(2),
 		ValidArgsFunction: func(cmd *cobra.Command, args []string, prefix string) ([]string, cobra.ShellCompDirective) {
 			if len(args) == 0 {
-				return inventoryResourceCompletion(opts)(cmd, args, prefix)
+				return cobra.NoFileCompletions(cmd, args, prefix)
 			}
-			return tagCompletion(opts)(cmd, args, prefix)
+			return inventoryTagNames(opts, verb == "remove")(cmd, args, prefix)
 		},
 		RunE: func(cmd *cobra.Command, args []string) error {
 			for _, name := range args[1:] {
@@ -300,12 +300,40 @@ func inventoryResourceIdentities(ctx context.Context, cmd *cobra.Command, a core
 	return matches, err
 }
 
-func inventoryResourceCompletion(opts *globalOptions) cobra.CompletionFunc {
-	return command.CompleteIdentities(func(ctx context.Context, cmd *cobra.Command, _ []string, prefix string) ([]command.Identity, error) {
-		sdk, err := opts.SDK(cmd.Flags())
-		if err != nil {
-			return nil, err
+func inventoryTagNames(opts *globalOptions, assigned bool) cobra.CompletionFunc {
+	return command.CompleteIdentities(func(ctx context.Context, cmd *cobra.Command, args []string, prefix string) ([]command.Identity, error) {
+		var ids []command.Identity
+		if assigned {
+			if len(args) == 0 || !common.IsEngineIdentifier(args[0]) {
+				return nil, nil
+			}
+			sdk, err := opts.SDK(cmd.Flags())
+			if err != nil {
+				return nil, err
+			}
+			tags, err := sdk.V1().Core().Resources().GetTags(ctx, args[0])
+			if err != nil {
+				return nil, err
+			}
+			for _, tag := range tags {
+				ids = append(ids, command.Identity{Name: tag.Name})
+			}
+		} else {
+			c, err := opts.Client(cmd.Flags())
+			if err != nil {
+				return nil, err
+			}
+			ids, err = tagIdentities(ctx, cmd, tags.NewAPI(c), prefix)
+			if err != nil {
+				return nil, err
+			}
 		}
-		return inventoryResourceIdentities(ctx, cmd, sdk.V1().Core().Resources(), prefix)
+		names := ids[:0]
+		for _, item := range ids {
+			if _, err := command.PathID("tag", item.Name); err == nil {
+				names = append(names, command.Identity{Name: item.Name})
+			}
+		}
+		return names, nil
 	})
 }
