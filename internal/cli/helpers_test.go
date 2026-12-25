@@ -23,6 +23,8 @@ func isolate(t *testing.T) string {
 	t.Setenv("ANEXIA_CONFIG", path)
 	t.Setenv("XDG_CONFIG_HOME", dir)
 	t.Setenv("ANEXIA_TOKEN", "")
+	t.Setenv("ANEXIA_ACCOUNT", "")
+	t.Setenv("ANEXIA_LOCATION", "")
 	t.Setenv("ANEXIA_API_BASE_URL", "")
 
 	return path

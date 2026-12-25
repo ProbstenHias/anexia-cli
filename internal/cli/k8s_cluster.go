@@ -89,7 +89,8 @@ func newKubernetesClusterCommand(opts *globalOptions) *cobra.Command {
 		return c, nil
 	})
 	fill = clusterCreateFlags(create.Flags())
-	command.Required(create, "name", "location")
+	command.Required(create, "name")
+	opts.requirePlacementLocation(create)
 	command.WaitFlags(create)
 	remove := command.Delete(opts, "cluster", true, func(ctx context.Context, cmd *cobra.Command, input string) (command.Identity, error) {
 		c, err := read(ctx, cmd, input)

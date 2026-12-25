@@ -118,7 +118,7 @@ func newVLANCreate(opts *globalOptions) *cobra.Command {
 	cmd.Flags().StringVar(&location, "location", "", "location name, code or identifier")
 	cmd.Flags().StringVar(&payload.DescriptionCustomer, "description", "", "customer description")
 	cmd.Flags().BoolVar(&payload.VMProvisioning, "vm-provisioning", false, "allow VM provisioning")
-	command.Required(cmd, "location")
+	opts.requirePlacementLocation(cmd)
 	return cmd
 }
 

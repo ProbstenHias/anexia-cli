@@ -52,7 +52,7 @@ func TestKubernetesClusterCreateFlags(t *testing.T) {
 		absentField string
 	}{
 		{name: "missing name", flags: []string{"--location", "11111111111111111111111111111111"}, wantError: `required flag(s) "name"`},
-		{name: "missing location", flags: []string{"--name", "demo"}, wantError: `required flag(s) "location"`},
+		{name: "missing location", flags: []string{"--name", "demo"}, wantError: `--location is required`},
 		{
 			name: "payload",
 			flags: []string{
@@ -109,6 +109,52 @@ func TestKubernetesClusterCreateFlags(t *testing.T) {
 				_, present := body[tt.absentField]
 				require.False(t, present, "field %s: got present, want absent", tt.absentField)
 			}
+		})
+	}
+}
+
+func TestKubernetesCreateResolvesPlacementLocation(t *testing.T) {
+	for _, tt := range []struct {
+		name  string
+		flags []string
+		want  string
+	}{
+		{"saved code", nil, "default-id"},
+		{"explicit name", []string{"--location", "Vienna"}, "vienna-id"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			isolate(t)
+			_, _, err := run(t, "config", "set", "location", "ANX01")
+			require.NoError(t, err)
+			posted := make(chan string, 1)
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				switch {
+				case r.URL.Path == "/api/core/v1/location.json":
+					if r.URL.Query().Get("page") == "1" {
+						_, _ = io.WriteString(w, `{"data":{"data":[{"identifier":"default-id","code":"ANX01"},{"identifier":"vienna-id","name":"Vienna"}]}}`)
+						return
+					}
+					_, _ = io.WriteString(w, `{"data":{"data":[]}}`)
+				case r.Method == http.MethodPost:
+					var body struct {
+						Location string `json:"location"`
+					}
+					if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+						t.Error(err)
+						return
+					}
+					posted <- body.Location
+					_, _ = io.WriteString(w, `{"identifier":"c-1"}`)
+				default:
+					http.NotFound(w, r)
+				}
+			}))
+			defer srv.Close()
+			_, _, err = run(t, append([]string{"k8s", "cluster", "create", "--name", "demo", "--token", "tok", "--api-base-url", srv.URL}, tt.flags...)...)
+			require.NoError(t, err)
+			require.Len(t, posted, 1)
+			require.Equal(t, tt.want, <-posted)
 		})
 	}
 }

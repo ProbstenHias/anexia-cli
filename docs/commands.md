@@ -15,6 +15,7 @@ anexia [flags]
 ### Options
 
 ```
+      --account string            Anexia account for this command
       --api-base-url string       Anexia Engine base URL
       --columns string            comma-separated columns for table or tsv output
       --config string             path to the config file
@@ -30,6 +31,7 @@ anexia [flags]
 
 ### SEE ALSO
 
+* [anexia account](#anexia-account)	 - Manage saved Anexia accounts
 * [anexia address](#anexia-address)	 - Work with Anexia IP addresses
 * [anexia api](#anexia-api)	 - Send a raw request to the configured Engine
 * [anexia api-gateway](#anexia-api-gateway)	 - Manage Frontier APIs
@@ -41,6 +43,7 @@ anexia [flags]
 * [anexia lb](#anexia-lb)	 - Load balancing
 * [anexia location](#anexia-location)	 - Work with Anexia locations
 * [anexia login](#anexia-login)	 - Verify and save an Anexia API token
+* [anexia logout](#anexia-logout)	 - Remove the saved API token without revoking it at the Engine
 * [anexia permission-group](#anexia-permission-group)	 - Manage permission groups
 * [anexia prefix](#anexia-prefix)	 - Work with Anexia IP prefixes
 * [anexia resource](#anexia-resource)	 - Work with Anexia resources
@@ -51,6 +54,82 @@ anexia [flags]
 * [anexia version](#anexia-version)	 - Print the anexia version
 * [anexia vlan](#anexia-vlan)	 - Work with Anexia VLANs
 * [anexia vm](#anexia-vm)	 - Work with virtual machines
+* [anexia whoami](#anexia-whoami)	 - Show the identity of the current API token
+
+## anexia account
+
+Manage saved Anexia accounts
+
+```
+anexia account [flags]
+```
+
+### Options
+
+```
+  -h, --help[=true|false]   help for account
+```
+
+### SEE ALSO
+
+* [anexia](#anexia)	 - Command-line interface for the Anexia Engine API
+* [anexia account list](#anexia-account-list)	 - List saved accounts
+* [anexia account remove](#anexia-account-remove)	 - Remove a saved account
+* [anexia account use](#anexia-account-use)	 - Set the active account
+
+## anexia account list
+
+List saved accounts
+
+```
+anexia account list [flags]
+```
+
+### Options
+
+```
+  -h, --help[=true|false]   help for list
+```
+
+### SEE ALSO
+
+* [anexia account](#anexia-account)	 - Manage saved Anexia accounts
+
+## anexia account remove
+
+Remove a saved account
+
+```
+anexia account remove <name> [flags]
+```
+
+### Options
+
+```
+  -h, --help[=true|false]   help for remove
+```
+
+### SEE ALSO
+
+* [anexia account](#anexia-account)	 - Manage saved Anexia accounts
+
+## anexia account use
+
+Set the active account
+
+```
+anexia account use <name> [flags]
+```
+
+### Options
+
+```
+  -h, --help[=true|false]   help for use
+```
+
+### SEE ALSO
+
+* [anexia account](#anexia-account)	 - Manage saved Anexia accounts
 
 ## anexia address
 
@@ -182,7 +261,7 @@ anexia address reserve [flags]
   -h, --help[=true|false]   help for reserve
       --ip strings          specific IP addresses to reserve (repeat or comma-separate)
       --ip-version int      IP version, 4 or 6
-      --location string     location code, name or identifier (required)
+      --location string     location code, name or identifier (required unless ANEXIA_LOCATION or config set location supplies it)
       --prefix string       prefix CIDR or identifier
       --vlan string         VLAN name or identifier (required)
 ```
@@ -892,7 +971,7 @@ Print a config value, with the token masked
 
 ### Synopsis
 
-Print a config value. Valid keys are token, api_base_url. The token is masked.
+Print a config value. Valid keys are token, api_base_url, location, active_account. The token is masked.
 
 ```
 anexia config get <key> [flags]
@@ -932,7 +1011,7 @@ Set a config value
 
 ### Synopsis
 
-Set a config value. Valid keys are token, api_base_url.
+Set a config value. Valid keys are token, api_base_url, location, active_account.
 
 ```
 anexia config set <key> <value> [flags]
@@ -1656,7 +1735,7 @@ anexia k8s cluster create [flags]
       --external-ipv6-prefix string        existing prefix CIDR or identifier; turns off automatic management of this prefix
   -h, --help[=true|false]                  help for create
       --internal-ipv4-prefix string        existing prefix CIDR or identifier; turns off automatic management of this prefix
-      --location string                    location name, code, or identifier where the cluster is created (required)
+      --location string                    location name, code, or identifier where the cluster is created (required unless ANEXIA_LOCATION or config set location supplies it)
       --name string                        cluster name (required)
       --needs-service-vms[=true|false]     create Service VMs
       --version string                     Kubernetes version, empty uses the Engine default
@@ -3861,6 +3940,24 @@ anexia login [flags]
 
 * [anexia](#anexia)	 - Command-line interface for the Anexia Engine API
 
+## anexia logout
+
+Remove the saved API token without revoking it at the Engine
+
+```
+anexia logout [flags]
+```
+
+### Options
+
+```
+  -h, --help[=true|false]   help for logout
+```
+
+### SEE ALSO
+
+* [anexia](#anexia)	 - Command-line interface for the Anexia Engine API
+
 ## anexia permission-group
 
 Manage permission groups
@@ -4065,7 +4162,7 @@ anexia prefix create [flags]
       --description string               customer description
   -h, --help[=true|false]                help for create
       --ip-version int                   IP version of the prefix, 4 or 6 (required)
-      --location string                  location name, code or identifier (required)
+      --location string                  location name, code or identifier (required unless ANEXIA_LOCATION or config set location supplies it)
       --new-vlan[=true|false]            create a new VLAN for the prefix instead of naming one with --vlan
       --organization string              organization identifier the prefix belongs to
       --router-redundancy[=true|false]   enable router redundancy
@@ -5391,7 +5488,7 @@ anexia vlan create [flags]
 ```
       --description string             customer description
   -h, --help[=true|false]              help for create
-      --location string                location name, code or identifier (required)
+      --location string                location name, code or identifier (required unless ANEXIA_LOCATION or config set location supplies it)
       --vm-provisioning[=true|false]   allow VM provisioning
 ```
 
@@ -5563,7 +5660,7 @@ anexia vm create [flags]
       --dns stringArray         DNS server address (repeatable, up to four)
   -h, --help[=true|false]       help for create
       --ip stringArray          IP address or ID (repeatable)
-      --location string         vSphere location code, name or ID (required)
+      --location string         vSphere location code, name or ID (required unless ANEXIA_LOCATION or config set location supplies it)
       --memory float            memory in GiB (required)
       --name string             VM hostname (required)
       --nic-type string         NIC type (default "virtio")
@@ -5867,3 +5964,21 @@ anexia vm update <name-or-id> [flags]
 ### SEE ALSO
 
 * [anexia vm](#anexia-vm)	 - Work with virtual machines
+
+## anexia whoami
+
+Show the identity of the current API token
+
+```
+anexia whoami [flags]
+```
+
+### Options
+
+```
+  -h, --help[=true|false]   help for whoami
+```
+
+### SEE ALSO
+
+* [anexia](#anexia)	 - Command-line interface for the Anexia Engine API
