@@ -1733,7 +1733,7 @@ anexia k8s cluster create [flags]
       --external-ipv6-prefix string        existing prefix identifier; turns off automatic management of this prefix
   -h, --help[=true|false]                  help for create
       --internal-ipv4-prefix string        existing prefix identifier; turns off automatic management of this prefix
-      --location string                    location identifier where the cluster is created (required unless ANEXIA_LOCATION or config set location supplies it)
+      --location string                    location name, code or identifier where the cluster is created (required unless ANEXIA_LOCATION or config set location supplies it)
       --name string                        cluster name
       --needs-service-vms[=true|false]     create Service VMs
       --version string                     Kubernetes version, empty uses the Engine default

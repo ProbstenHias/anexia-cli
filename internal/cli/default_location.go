@@ -7,7 +7,6 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/ProbstenHias/anexia-cli/internal/config"
 	"github.com/ProbstenHias/anexia-cli/internal/errmap"
 )
 
@@ -32,19 +31,11 @@ func (g *globalOptions) applyPlacementLocation(cmd *cobra.Command) error {
 	}
 	location := os.Getenv("ANEXIA_LOCATION")
 	if strings.TrimSpace(location) == "" {
-		cfg, err := config.Load(g.configPath)
+		cfg, err := g.resolve(flags)
 		if err != nil {
 			return err
 		}
-		selected := explicitAccount(cmd)
-		if env := os.Getenv("ANEXIA_ACCOUNT"); selected == nil && env != "" {
-			selected = &env
-		}
-		_, account, err := cfg.StoredAccount(selected)
-		if err != nil {
-			return err
-		}
-		location = account.Location
+		location = cfg.Location
 	}
 	if strings.TrimSpace(location) == "" {
 		return errmap.Usagef("--location is required; pass it, set ANEXIA_LOCATION, or run 'anexia config set location <value>'")

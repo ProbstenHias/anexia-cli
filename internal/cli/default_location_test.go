@@ -54,18 +54,27 @@ func TestDefaultLocation(t *testing.T) {
 	require.NoError(t, err)
 	_, _, err = run(t, "config", "set", "token", "fake")
 	require.NoError(t, err)
+	_, _, err = run(t, "account", "use", "work")
+	require.NoError(t, err)
 	for _, tt := range []struct {
-		name, env, want string
-		args            []string
+		name, env, want      string
+		envToken, envAccount string
+		args                 []string
 	}{
-		{"saved default", "", "default-id", []string{"create"}},
-		{"other account", "", "work-id", []string{"create", "--account", "work"}},
-		{"environment wins", "ENV", "env-id", []string{"create", "--account", "work"}},
-		{"explicit wins", "ENV", "flag-id", []string{"create", "--location", "FLAG"}},
-		{"list unfiltered", "ENV", "", []string{"list"}},
+		{"active account", "", "work-id", "", "", []string{"create"}},
+		{"flag token uses default account", "", "default-id", "", "", []string{"create", "--token", "override"}},
+		{"environment token uses default account", "", "default-id", "override", "", []string{"create"}},
+		{"environment token ignores unknown environment account", "", "default-id", "override", "missing", []string{"create"}},
+		{"account flag beats environment token", "", "work-id", "override", "", []string{"create", "--account", "work"}},
+		{"other account", "", "work-id", "", "", []string{"create", "--account", "work"}},
+		{"environment wins", "ENV", "env-id", "", "", []string{"create", "--account", "work"}},
+		{"explicit wins", "ENV", "flag-id", "", "", []string{"create", "--location", "FLAG"}},
+		{"list unfiltered", "ENV", "", "", "", []string{"list"}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Setenv("ANEXIA_LOCATION", tt.env)
+			t.Setenv("ANEXIA_TOKEN", tt.envToken)
+			t.Setenv("ANEXIA_ACCOUNT", tt.envAccount)
 			_, notes, err := run(t, append([]string{"vlan", "--api-base-url", srv.URL}, tt.args...)...)
 			require.NoError(t, err)
 			require.NotEmpty(t, requests)

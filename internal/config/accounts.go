@@ -97,7 +97,8 @@ func (c *Config) RemoveAccount(name string) {
 	}
 }
 
-// Resolve selects credentials and applies the explicit endpoint overrides.
+// Resolve selects the account for Engine requests, including its location,
+// and applies explicit credential and endpoint overrides.
 func Resolve(path string, flags *pflag.FlagSet, environ func() []string) (Config, error) {
 	if flags != nil && flags.Changed("token") && flags.Changed("account") {
 		return Config{}, errmap.Usagef("--token and --account cannot be used together except with login")
@@ -135,7 +136,7 @@ func Resolve(path string, flags *pflag.FlagSet, environ func() []string) (Config
 	if token != "" || (flags != nil && flags.Changed("token")) {
 		a.Token = token
 	}
-	return Config{Token: a.Token, APIBaseURL: OverrideBaseURL(a.APIBaseURL, env["ANEXIA_API_BASE_URL"], flags)}, nil
+	return Config{Token: a.Token, Location: a.Location, APIBaseURL: OverrideBaseURL(a.APIBaseURL, env["ANEXIA_API_BASE_URL"], flags)}, nil
 }
 
 // OverrideBaseURL takes the first endpoint set by flag, environment or file.
