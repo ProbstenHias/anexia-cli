@@ -20,6 +20,7 @@ import (
 	"github.com/ProbstenHias/anexia-cli/internal/anx"
 	"github.com/ProbstenHias/anexia-cli/internal/command"
 	"github.com/ProbstenHias/anexia-cli/internal/errmap"
+	"github.com/ProbstenHias/anexia-cli/internal/output"
 	"github.com/ProbstenHias/anexia-cli/internal/resource"
 )
 
@@ -355,6 +356,7 @@ func warnAddressRDNS(notices io.Writer, action, id string, requested, actual *st
 }
 
 func addressReserve(opts *globalOptions) *cobra.Command {
+	columns := []string{"address", "identifier", "prefix"}
 	var location, vlan, prefix string
 	var count, version int
 	var duration time.Duration
@@ -425,7 +427,7 @@ func addressReserve(opts *globalOptions) *cobra.Command {
 		if w.Format().Structured() {
 			return w.Object(result)
 		}
-		return resource.RenderList(cmd, w, "reserved addresses", result.Data, []string{"address", "identifier", "prefix"}, func(a *ipam.AddressReserveResponseItem) []string { return []string{a.Text, a.Identifier, a.Prefix} })
+		return resource.RenderList(cmd, w, "reserved addresses", result.Data, columns, func(a *ipam.AddressReserveResponseItem) []string { return []string{a.Text, a.Identifier, a.Prefix} })
 	}}
 	flags := cmd.Flags()
 	flags.StringVar(&location, "location", "", "location code, name or identifier")
@@ -437,5 +439,5 @@ func addressReserve(opts *globalOptions) *cobra.Command {
 	flags.DurationVar(&duration, "for", 0, "reservation duration, such as 30m")
 	flags.StringSliceVar(&ips, "ip", nil, "specific IP addresses to reserve (repeat or comma-separate)")
 	command.Required(cmd, "location", "vlan")
-	return cmd
+	return output.Selectable(cmd, true, columns...)
 }
