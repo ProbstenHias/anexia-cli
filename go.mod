@@ -5,7 +5,7 @@ go 1.27.0
 require (
 	github.com/anexia/go-anxsdk v0.1.1-0.20261216083530-468a9b9b7407
 	github.com/go-logr/logr v1.4.4
-	github.com/godbus/dbus/v5 v5.2.2
+	github.com/godbus/dbus/v5 v5.2.4
 	github.com/itchyny/gojq v0.12.21
 	github.com/spf13/cobra v1.10.2
 	github.com/spf13/pflag v1.1.0
