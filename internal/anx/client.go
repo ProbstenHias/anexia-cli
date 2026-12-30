@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strings"
 	"time"
 
 	"go.anx.io/go-anxcloud/pkg/api"
@@ -59,11 +60,10 @@ func (o Options) clientOptions() ([]client.Option, error) {
 
 func engineHTTPClient(guardGenericStatus bool, opts Options) *http.Client {
 	base := opts.transport()
-	var transport http.RoundTripper = errorBodyTransport{next: base}
+	var transport http.RoundTripper = errorBodyTransport{next: base, token: opts.Token}
 	if guardGenericStatus {
-		// The generic API classifies errors from status alone and never needs
-		// the legacy body repair. Avoid reading a body that may never end.
-		transport = genericStatusTransport{next: base}
+		// The generic API needs the SDK status error, not a repaired body.
+		transport = genericStatusTransport{next: base, token: opts.Token}
 	}
 
 	return &http.Client{
@@ -115,7 +115,10 @@ func NewClient(opts Options) (client.Client, error) {
 // Engine both take that path, which leaves the CLI nothing to classify and
 // reports a transport-level status as a JSON syntax error. Substituting a
 // minimal body keeps the status reachable.
-type errorBodyTransport struct{ next http.RoundTripper }
+type errorBodyTransport struct {
+	next  http.RoundTripper
+	token string
+}
 
 func (t errorBodyTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	res, err := t.next.RoundTrip(req)
@@ -126,7 +129,7 @@ func (t errorBodyTransport) RoundTrip(req *http.Request) (*http.Response, error)
 	// Redirects are classified by status alone. Reading their body first can
 	// block until the command timeout when a proxy sends headers and keeps a
 	// chunked login response open.
-	if res.StatusCode >= http.StatusMultipleChoices && res.StatusCode < http.StatusBadRequest || res.ContentLength < 0 {
+	if res.StatusCode >= http.StatusMultipleChoices && res.StatusCode < http.StatusBadRequest {
 		_ = res.Body.Close()
 		body, marshalErr := errorBody(res)
 		if marshalErr != nil {
@@ -140,20 +143,22 @@ func (t errorBodyTransport) RoundTrip(req *http.Request) (*http.Response, error)
 	}
 
 	var parsed client.ResponseError
-	decodeErr := json.NewDecoder(res.Body).Decode(&parsed)
+	decodeErr := decodeEngineError(res, &parsed)
 	_ = res.Body.Close()
-	if err := req.Context().Err(); err != nil {
+	if err := context.Cause(req.Context()); err != nil {
 		return nil, err
 	}
 
-	if errors.Is(decodeErr, context.DeadlineExceeded) {
+	if res.ContentLength >= 0 && errors.Is(decodeErr, context.DeadlineExceeded) {
 		return nil, decodeErr
 	}
 	var body []byte
-	if decodeErr == nil {
+	if decodeErr == nil && (parsed.ErrorData.Message != "" || len(parsed.ErrorData.Validation) != 0) {
 		// Re-encoding the fields the library understands lets this transport
 		// return as soon as one complete error value arrives, even when a
 		// chunked proxy keeps the response stream open.
+		sanitizeEngineError(&parsed, t.token)
+		parsed.ErrorData.Code = res.StatusCode
 		body, err = json.Marshal(parsed)
 	} else {
 		body, err = errorBody(res)
@@ -178,7 +183,8 @@ func errorBody(res *http.Response) ([]byte, error) {
 // client, which accepts 1xx and exactly 300. The legacy client already rejects
 // every non-2xx status itself.
 type genericStatusTransport struct {
-	next http.RoundTripper
+	token string
+	next  http.RoundTripper
 }
 
 func (t genericStatusTransport) RoundTrip(req *http.Request) (*http.Response, error) {
@@ -187,9 +193,72 @@ func (t genericStatusTransport) RoundTrip(req *http.Request) (*http.Response, er
 		return res, err
 	}
 
-	_ = res.Body.Close()
+	defer func() { _ = res.Body.Close() }()
+	statusErr := api.NewHTTPError(res.StatusCode, req.Method, req.URL, nil)
+	// Identity responses can contain credentials other than the request token.
+	if strings.HasSuffix(req.URL.Path, identityPath) || res.StatusCode < http.StatusBadRequest {
+		return nil, statusErr
+	}
+	var parsed client.ResponseError
+	decodeErr := decodeEngineError(res, &parsed)
+	if cause := context.Cause(req.Context()); cause != nil {
+		return nil, cause
+	}
+	if res.ContentLength >= 0 && errors.Is(decodeErr, context.DeadlineExceeded) {
+		return nil, decodeErr
+	}
+	if decodeErr == nil && (parsed.ErrorData.Message != "" || len(parsed.ErrorData.Validation) != 0) {
+		sanitizeEngineError(&parsed, t.token)
+		return nil, errmap.EngineReason{Cause: statusErr, Status: res.StatusCode, Reason: parsed.ErrorData.Message, Validation: parsed.ErrorData.Validation}
+	}
+	return nil, statusErr
+}
 
-	return nil, api.NewHTTPError(res.StatusCode, req.Method, req.URL, nil)
+func decodeEngineError(res *http.Response, out *client.ResponseError) error {
+	const maxErrorBody = 64 << 10
+	if res.ContentLength < 0 {
+		// A streaming error may never finish. Close it to unblock the decoder,
+		// but let the caller retain the HTTP status if no message arrives.
+		const errorReadTimeout = 250 * time.Millisecond
+		closed := make(chan struct{})
+		timer := time.AfterFunc(errorReadTimeout, func() {
+			_ = res.Body.Close()
+			close(closed)
+		})
+		defer func() {
+			if !timer.Stop() {
+				<-closed
+			}
+		}()
+	}
+	var data map[string]json.RawMessage
+	if err := json.NewDecoder(io.LimitReader(res.Body, maxErrorBody)).Decode(&data); err != nil {
+		return err
+	}
+	out.ErrorData.Message, out.ErrorData.Validation = errmap.ParseEngineDetails(data)
+	return nil
+}
+
+func sanitizeEngineError(parsed *client.ResponseError, token string) {
+	clean := func(message string) string {
+		if token != "" {
+			message = strings.ReplaceAll(message, token, "[redacted]")
+		}
+		return strings.Map(func(r rune) rune {
+			if r < ' ' || r == 127 {
+				return ' '
+			}
+			return r
+		}, message)
+	}
+	parsed.ErrorData.Message = clean(parsed.ErrorData.Message)
+	if len(parsed.ErrorData.Validation) > 0 {
+		validation := make(map[string]string, len(parsed.ErrorData.Validation))
+		for field, reason := range parsed.ErrorData.Validation {
+			validation[clean(field)] = clean(reason)
+		}
+		parsed.ErrorData.Validation = validation
+	}
 }
 
 // failed mirrors the range go-anxcloud treats as an error response, so the

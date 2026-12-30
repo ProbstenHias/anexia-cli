@@ -415,10 +415,8 @@ func TestNewClientKeepsTheEngineWording(t *testing.T) {
 	}
 }
 
-// TestNewClientClassifiesAnIndeterminateBodyBeforeEOF covers a chunked proxy
-// that keeps the stream open. With no declared length the client cannot know
-// whether more diagnostics are coming, so bounded status classification wins
-// over wording that may never finish.
+// TestNewClientClassifiesAnIndeterminateBodyBeforeEOF verifies that a complete
+// error object is usable even when the server keeps the stream open.
 func TestNewClientClassifiesAnIndeterminateBodyBeforeEOF(t *testing.T) {
 	t.Parallel()
 
@@ -445,7 +443,7 @@ func TestNewClientClassifiesAnIndeterminateBodyBeforeEOF(t *testing.T) {
 	var responseErr *client.ResponseError
 	require.ErrorAs(t, err, &responseErr, "a complete Engine error must classify before the stream closes")
 	require.Equal(t, http.StatusNotFound, responseErr.Response.StatusCode)
-	require.Equal(t, "404 Not Found", responseErr.ErrorData.Message)
+	require.Equal(t, "service not found", responseErr.ErrorData.Message)
 }
 
 // TestNewClientKeepsADelayedDeclaredErrorBody covers a slow but complete Engine

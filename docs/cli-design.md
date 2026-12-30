@@ -82,6 +82,7 @@ prefixes must be on a different VLAN from the internal IPv4 prefix.
   Use `--yes` when one of these requests reads its body from stdin.
 - With no stdin to answer from, the command fails and names `--yes`.
 - Errors read as `<what failed>: <why>`. Usage errors say how to fix the call.
+- Error messages include the Engine reason when available, or the HTTP status if the error body stalls. A 401 suggests authenticating; a 403 reports missing permission.
 
 | Code | Meaning |
 | --- | --- |
