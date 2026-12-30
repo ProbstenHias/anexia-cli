@@ -1,8 +1,11 @@
 package cli_test
 
 import (
+	"io"
 	"net/http"
+	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 
@@ -33,6 +36,47 @@ func TestEngineErrorReasons(t *testing.T) {
 			require.Contains(t, errmap.Message(err), tc.want)
 			require.NotContains(t, errmap.Message(err), "fake-token")
 			require.NotContains(t, errmap.Message(err), "<html>")
+		})
+	}
+}
+
+func TestUnknownLengthEngineErrors(t *testing.T) {
+	const id = "0123456789abcdef0123456789abcdef"
+	for _, tc := range []struct {
+		name    string
+		args    []string
+		stalled bool
+	}{
+		{"generic", []string{"k8s", "cluster", "get", id}, false},
+		{"prefix", []string{"prefix", "get", id}, false},
+		{"vm", []string{"vm", "get", id}, false},
+		{"stalled", []string{"storage", "region", "get", id}, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			isolate(t)
+			status, want, code := http.StatusNotFound, "resource is missing", errmap.ExitNotFound
+			if tc.stalled {
+				status, want, code = http.StatusUnprocessableEntity, "Unprocessable Entity", errmap.ExitError
+			}
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(status)
+				if err := http.NewResponseController(w).Flush(); err != nil {
+					t.Error(err)
+					return
+				}
+				if tc.stalled {
+					<-r.Context().Done()
+					return
+				}
+				_, _ = io.WriteString(w, `{"error":{"code":404,"message":"resource is missing"}}`)
+			}))
+			defer srv.Close()
+			start := time.Now()
+			_, _, err := run(t, append(tc.args, "--timeout=2s", "--token=fake-token", "--api-base-url="+srv.URL)...)
+			require.Equal(t, code, errmap.ExitCode(err), "%v", err)
+			require.Contains(t, errmap.Message(err), want)
+			require.Less(t, time.Since(start), time.Second)
 		})
 	}
 }

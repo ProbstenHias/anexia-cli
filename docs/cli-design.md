@@ -79,7 +79,7 @@ The usual default is 30s; a command can set a longer default.
   Use `--yes` when one of these requests reads its body from stdin.
 - With no stdin to answer from, the command fails and names `--yes`.
 - Errors read as `<what failed>: <why>`. Usage errors say how to fix the call.
-- Error messages include the Engine reason when available. A 401 suggests authenticating; a 403 reports missing permission.
+- Error messages include the Engine reason when available, or the HTTP status if the error body stalls. A 401 suggests authenticating; a 403 reports missing permission.
 
 | Code | Meaning |
 | --- | --- |
