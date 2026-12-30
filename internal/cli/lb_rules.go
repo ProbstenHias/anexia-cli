@@ -26,7 +26,7 @@ func lbRuleParent[T any](opts *globalOptions, apply func(*T, string, string)) lb
 }
 
 func newLBACLCommand(opts *globalOptions) *cobra.Command {
-	parent := lbRuleParent(opts, func(o *lbv1.ACL, kind, id string) {
+	parent := lbRuleParent(opts, func(o *lbACL, kind, id string) {
 		o.ParentType = kind
 		if kind == "frontend" {
 			o.Frontend.Identifier = id
@@ -34,19 +34,19 @@ func newLBACLCommand(opts *globalOptions) *cobra.Command {
 			o.Backend.Identifier = id
 		}
 	})
-	identity := func(o *lbv1.ACL) command.Identity { return command.Identity{ID: o.Identifier, Name: o.Name} }
-	return lbCRUD[lbv1.ACL, *lbv1.ACL](opts, lbSpec[lbv1.ACL]{
+	identity := func(o *lbACL) command.Identity { return command.Identity{ID: o.Identifier, Name: o.Name} }
+	return lbCRUD[lbACL, *lbACL](opts, lbSpec[lbACL]{
 		noun: "acl", plural: "acls", parent: "frontend", otherParent: "backend", filter: parent,
-		identity: identity, identify: func(o *lbv1.ACL, id string) { o.Identifier = id }, columns: lbIdentityColumns(identity),
-	}, func(cmd *cobra.Command, create bool) lbPayload[lbv1.ACL] {
-		return lbRuleFlags(cmd, create, parent, func(o *lbv1.ACL) (**int, []lbRuleField) {
+		identity: identity, identify: func(o *lbACL, id string) { o.Identifier = id }, columns: lbIdentityColumns(identity),
+	}, func(cmd *cobra.Command, create bool) lbPayload[lbACL] {
+		return lbRuleFlags(cmd, create, parent, func(o *lbACL) (**int, []lbRuleField) {
 			return &o.Index, []lbRuleField{{"name", "ACL name", &o.Name}, {"criterion", "match criterion", &o.Criterion}, {"value", "match value", &o.Value}}
 		})
 	})
 }
 
 func newLBRuleCommand(opts *globalOptions) *cobra.Command {
-	parent := lbRuleParent(opts, func(o *lbv1.Rule, kind, id string) {
+	parent := lbRuleParent(opts, func(o *lbRule, kind, id string) {
 		o.ParentType = kind
 		if kind == "frontend" {
 			o.Frontend.Identifier = id
@@ -54,12 +54,12 @@ func newLBRuleCommand(opts *globalOptions) *cobra.Command {
 			o.Backend.Identifier = id
 		}
 	})
-	identity := func(o *lbv1.Rule) command.Identity { return command.Identity{ID: o.Identifier, Name: o.Name} }
-	return lbCRUD[lbv1.Rule, *lbv1.Rule](opts, lbSpec[lbv1.Rule]{
+	identity := func(o *lbRule) command.Identity { return command.Identity{ID: o.Identifier, Name: o.Name} }
+	return lbCRUD[lbRule, *lbRule](opts, lbSpec[lbRule]{
 		noun: "rule", plural: "rules", parent: "frontend", otherParent: "backend", filter: parent,
-		identity: identity, identify: func(o *lbv1.Rule, id string) { o.Identifier = id }, columns: lbIdentityColumns(identity),
-	}, func(cmd *cobra.Command, create bool) lbPayload[lbv1.Rule] {
-		return lbRuleFlags(cmd, create, parent, func(o *lbv1.Rule) (**int, []lbRuleField) {
+		identity: identity, identify: func(o *lbRule, id string) { o.Identifier = id }, columns: lbIdentityColumns(identity),
+	}, func(cmd *cobra.Command, create bool) lbPayload[lbRule] {
+		return lbRuleFlags(cmd, create, parent, func(o *lbRule) (**int, []lbRuleField) {
 			return &o.Index, []lbRuleField{
 				{"name", "rule name", &o.Name},
 				{"condition", "rule condition", &o.Condition},
@@ -91,7 +91,7 @@ func lbRuleFlags[T any](cmd *cobra.Command, create bool, parent lbPayload[T], fi
 		names = append(names, field.flag)
 	}
 	if create {
-		required := []string{"name"}
+		required := []string{"name", "index"}
 		if f.Lookup("criterion") != nil {
 			required = append(required, "criterion", "value")
 		} else {

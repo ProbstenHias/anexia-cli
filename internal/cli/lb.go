@@ -18,21 +18,17 @@ import (
 
 func newLBCommand(opts *globalOptions) *cobra.Command {
 	createExamples := map[string]string{
-		"load-balancer":         "--name edge --address 192.0.2.10",
-		"backend":               "--name app --mode http --load-balancer 0123456789abcdef0123456789abcdef",
-		"server":                "--name app-1 --address 192.0.2.20 --port 8080 --backend 0123456789abcdef0123456789abcdef",
-		"frontend":              "--name public --mode http --load-balancer 0123456789abcdef0123456789abcdef",
-		"bind":                  "--name https --address 192.0.2.10 --port 443 --frontend 0123456789abcdef0123456789abcdef",
-		"acl":                   "--name allow-office --criterion src --value 192.0.2.0/24 --frontend 0123456789abcdef0123456789abcdef",
-		"rule":                  "--name deny-traffic --type connection --action deny --frontend 0123456789abcdef0123456789abcdef",
-		"cluster":               "--name edge --implementation haproxy",
-		"node":                  "--name edge-1 --cluster 0123456789abcdef0123456789abcdef",
-		"cluster-load-balancer": "--name public --cluster 0123456789abcdef0123456789abcdef",
+		"load-balancer": "--name edge --address 192.0.2.10",
+		"backend":       "--name app --mode http --load-balancer 0123456789abcdef0123456789abcdef",
+		"server":        "--name app-1 --address 192.0.2.20 --port 8080 --backend 0123456789abcdef0123456789abcdef",
+		"frontend":      "--name public --mode http --load-balancer 0123456789abcdef0123456789abcdef",
+		"bind":          "--name https --address 192.0.2.10 --port 443 --frontend 0123456789abcdef0123456789abcdef",
+		"acl":           "--name allow-office --index 0 --criterion src --value 192.0.2.0/24 --frontend 0123456789abcdef0123456789abcdef",
+		"rule":          "--name deny-traffic --index 0 --type connection --action deny --frontend 0123456789abcdef0123456789abcdef",
 	}
 	group := resource.Group("lb", "Load balancing",
 		newLBLoadBalancerCommand(opts), newLBBackendCommand(opts), newLBServerCommand(opts), newLBFrontendCommand(opts), newLBBindCommand(opts),
-		newLBACLCommand(opts), newLBRuleCommand(opts), newLBMapCommand(opts), newLBCertificateCommand(opts), newLBSwitchingRuleCommand(opts),
-		newLBClusterCommand(opts), newLBNodeCommand(opts), newLBClusterBalancerCommand(opts))
+		newLBACLCommand(opts), newLBRuleCommand(opts), newLBMapCommand(opts), newLBCertificateCommand(opts), newLBSwitchingRuleCommand(opts))
 	registerLBFlagCompletions(group)
 	for _, noun := range group.Commands() {
 		for _, verb := range noun.Commands() {
@@ -128,56 +124,58 @@ func lbCRUD[T any, P lbObject[T]](opts *globalOptions, spec lbSpec[T], flags fun
 		err = a.Get(ctx, P(&item))
 		return item, err
 	}
+	detailColumns := lbDetailColumns(spec.columns)
 	var createPayload, updatePayload lbPayload[T]
-	create := command.Create(opts, spec.noun, spec.columns, func(ctx context.Context, cmd *cobra.Command) (T, error) {
+	create := command.Create(opts, spec.noun, detailColumns, func(ctx context.Context, cmd *cobra.Command) (lbResult[T], error) {
 		var item T
 		if err := lbValidateWait(cmd); err != nil {
-			return item, err
+			return lbResult[T]{}, err
 		}
 		if err := createPayload(ctx, cmd, &item); err != nil {
-			return item, err
+			return lbResult[T]{}, err
 		}
 		a, err := opts.API(cmd.Flags())
 		if err != nil {
-			return item, err
+			return lbResult[T]{}, err
 		}
 		if err := a.Create(ctx, P(&item)); err != nil {
-			return item, err
+			return lbResult[T]{}, err
 		}
 		created := spec.identity(&item)
-		if err := lbWait(opts, cmd, a, spec, P(&item), false); err != nil {
-			return item, fmt.Errorf("created %s %s, but could not finish waiting: %w", spec.noun, created, err)
+		if err := lbWait(opts, cmd, a, spec, P(&item), created, false); err != nil {
+			return lbResult[T]{}, fmt.Errorf("created %s %s, but could not finish waiting: %w", spec.noun, created, err)
 		}
-		return item, nil
+		return lbResult[T]{item: item, state: lbResourceState(P(&item))}, nil
 	})
-	update := command.Update(opts, spec.noun, spec.columns, func(ctx context.Context, cmd *cobra.Command, input string) (T, error) {
+	update := command.Update(opts, spec.noun, detailColumns, func(ctx context.Context, cmd *cobra.Command, input string) (lbResult[T], error) {
 		item, err := get(ctx, cmd, input)
 		if err != nil {
-			return item, err
+			return lbResult[T]{}, err
 		}
 		if err := lbValidateWait(cmd); err != nil {
-			return item, err
+			return lbResult[T]{}, err
 		}
 		if err := updatePayload(ctx, cmd, &item); err != nil {
-			return item, err
+			return lbResult[T]{}, err
 		}
 		a, err := opts.API(cmd.Flags())
 		if err != nil {
-			return item, err
+			return lbResult[T]{}, err
 		}
 		if _, err := command.PathID(spec.noun, spec.identity(&item).ID); err != nil {
-			return item, err
+			return lbResult[T]{}, err
 		}
 		if err := a.Update(ctx, P(&item)); err != nil {
-			return item, err
+			return lbResult[T]{}, err
 		}
 		updated := spec.identity(&item)
-		if err := lbWait(opts, cmd, a, spec, P(&item), false); err != nil {
-			return item, fmt.Errorf("updated %s %s, but could not finish waiting: %w", spec.noun, updated, err)
+		if err := lbWait(opts, cmd, a, spec, P(&item), updated, false); err != nil {
+			return lbResult[T]{}, fmt.Errorf("updated %s %s, but could not finish waiting: %w", spec.noun, updated, err)
 		}
-		return item, nil
+		return lbResult[T]{item: item, state: lbResourceState(P(&item))}, nil
 	})
 	createPayload, updatePayload = flags(create, true), flags(update, false)
+	var deletion command.Identity
 	identify := func(ctx context.Context, cmd *cobra.Command, input string) (command.Identity, error) {
 		if err := lbValidateWait(cmd); err != nil {
 			return command.Identity{}, err
@@ -188,6 +186,7 @@ func lbCRUD[T any, P lbObject[T]](opts *globalOptions, spec lbSpec[T], flags fun
 			return id, err
 		}
 		_, err = command.PathID(spec.noun, id.ID)
+		deletion = id
 		return id, err
 	}
 	destroy := func(ctx context.Context, cmd *cobra.Command, id string) error {
@@ -200,11 +199,14 @@ func lbCRUD[T any, P lbObject[T]](opts *globalOptions, spec lbSpec[T], flags fun
 		if err := a.Destroy(ctx, P(&item)); err != nil {
 			return err
 		}
-		return command.DeletionWaitError(lbWait(opts, cmd, a, spec, P(&item), true))
+		return command.DeletionWaitError(lbWait(opts, cmd, a, spec, P(&item), deletion, true))
 	}
 	remove := command.Delete(opts, spec.noun, true, identify, destroy)
-	listing := command.List(opts, spec.plural, spec.columns, list)
-	reading := command.Get(opts, spec.noun, spec.columns, get)
+	listing := command.List(opts, spec.plural, lbIdentityColumns(spec.identity), list)
+	reading := command.Get(opts, spec.noun, detailColumns, func(ctx context.Context, cmd *cobra.Command, input string) (lbResult[T], error) {
+		item, err := get(ctx, cmd, input)
+		return lbResult[T]{item: item, state: lbResourceState(P(&item))}, err
+	})
 	for _, cmd := range []*cobra.Command{create, update, remove} {
 		command.WaitFlags(cmd)
 	}

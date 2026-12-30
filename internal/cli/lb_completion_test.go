@@ -4,7 +4,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"sync/atomic"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -41,24 +40,6 @@ func TestLBScopedCompletion(t *testing.T) {
 	for _, selected := range []string{first, "unique"} {
 		_, _, err := run(t, append(args, selected)...)
 		require.NoError(t, err)
-	}
-}
-
-func TestLBCompletionUnavailableV2(t *testing.T) {
-	isolate(t)
-	for _, tc := range []struct{ path, endpoint string }{{"cluster", "clusters"}, {"node", "nodes"}, {"cluster-load-balancer", "load_balancers"}} {
-		t.Run(tc.path, func(t *testing.T) {
-			var calls atomic.Int32
-			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				calls.Add(1)
-				assert.Equal(t, http.MethodGet, r.Method)
-				assert.Equal(t, "/api/LBaaSv2/v1/"+tc.endpoint+".json", r.URL.Path)
-				http.Error(w, "account has no LBaaSv2 access", http.StatusNotFound)
-			}))
-			t.Cleanup(srv.Close)
-			assertCompletion(t, ":4\n", "__complete", "lb", tc.path, "get", "--debug", "--token=test-token", "--api-base-url", srv.URL, "")
-			require.EqualValues(t, 1, calls.Load())
-		})
 	}
 }
 

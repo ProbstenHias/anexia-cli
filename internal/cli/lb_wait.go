@@ -9,7 +9,6 @@ import (
 	"go.anx.io/go-anxcloud/pkg/api"
 	"go.anx.io/go-anxcloud/pkg/apis/common/gs"
 	lbv1 "go.anx.io/go-anxcloud/pkg/apis/lbaas/v1"
-	lbv2 "go.anx.io/go-anxcloud/pkg/apis/lbaas/v2"
 
 	"github.com/ProbstenHias/anexia-cli/internal/command"
 	"github.com/ProbstenHias/anexia-cli/internal/errmap"
@@ -26,7 +25,7 @@ func lbValidateWait(cmd *cobra.Command) error {
 	return nil
 }
 
-func lbWait[T any, P lbObject[T]](opts *globalOptions, cmd *cobra.Command, a api.API, spec lbSpec[T], item P, deleting bool) error {
+func lbWait[T any, P lbObject[T]](opts *globalOptions, cmd *cobra.Command, a api.API, spec lbSpec[T], item P, id command.Identity, deleting bool) error {
 	wait, err := cmd.Flags().GetBool("wait")
 	if err != nil {
 		return err
@@ -35,10 +34,9 @@ func lbWait[T any, P lbObject[T]](opts *globalOptions, cmd *cobra.Command, a api
 		if deleting {
 			return nil
 		}
-		_, err = fmt.Fprintf(cmd.ErrOrStderr(), "started %s of %s %s\n", cmd.Name(), spec.noun, spec.identity(item))
+		_, err = fmt.Fprintf(cmd.ErrOrStderr(), "started %s of %s %s\n", cmd.Name(), spec.noun, id)
 		return err
 	}
-	id := spec.identity(item)
 	if _, err := command.PathID(spec.noun, id.ID); err != nil {
 		return err
 	}
@@ -77,7 +75,7 @@ func lbWait[T any, P lbObject[T]](opts *globalOptions, cmd *cobra.Command, a api
 
 func lbResourceState(item any) gs.State {
 	switch o := item.(type) {
-	case *lbv1.LoadBalancer:
+	case *lbLoadBalancer:
 		return lbV1State(o.State.State)
 	case *lbv1.Backend:
 		return lbV1State(o.State)
@@ -87,16 +85,10 @@ func lbResourceState(item any) gs.State {
 		return lbV1State(o.State)
 	case *lbv1.Bind:
 		return lbV1State(o.State)
-	case *lbv1.ACL:
+	case *lbACL:
 		return lbV1State(o.State)
-	case *lbv1.Rule:
+	case *lbRule:
 		return lbV1State(o.State)
-	case *lbv2.Cluster:
-		return o.State
-	case *lbv2.Node:
-		return o.State
-	case *lbv2.LoadBalancer:
-		return o.State
 	default:
 		return gs.State{}
 	}
@@ -110,6 +102,20 @@ func lbV1State(state gs.State) gs.State {
 		state.Type = gs.StateTypeError
 	case lbv1.Updated.ID, lbv1.Deployed.ID:
 		state.Type = gs.StateTypeOK
+	}
+	if state.Text == "" || state.Text == "Unknown" {
+		switch state.ID {
+		case "0":
+			state.Text = "Updating"
+		case "1":
+			state.Text = "Updated"
+		case "2":
+			state.Text = "Deployment Error"
+		case "3":
+			state.Text = "Deployed"
+		case "4":
+			state.Text = "Newly Created"
+		}
 	}
 	return state
 }

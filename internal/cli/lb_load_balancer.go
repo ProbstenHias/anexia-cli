@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"github.com/spf13/cobra"
-	lbv1 "go.anx.io/go-anxcloud/pkg/apis/lbaas/v1"
 
 	"github.com/ProbstenHias/anexia-cli/internal/command"
 	"github.com/ProbstenHias/anexia-cli/internal/errmap"
@@ -14,27 +13,26 @@ import (
 )
 
 func newLBLoadBalancerCommand(opts *globalOptions) *cobra.Command {
-	return lbCRUD[lbv1.LoadBalancer, *lbv1.LoadBalancer](opts, lbSpec[lbv1.LoadBalancer]{
+	return lbCRUD[lbLoadBalancer, *lbLoadBalancer](opts, lbSpec[lbLoadBalancer]{
 		noun: "load-balancer", plural: "load-balancers",
-		identity: func(o *lbv1.LoadBalancer) command.Identity { return command.Identity{ID: o.Identifier, Name: o.Name} },
-		identify: func(o *lbv1.LoadBalancer, id string) { o.Identifier = id },
-		columns: []resource.Column[lbv1.LoadBalancer]{
-			{Name: "name", Value: func(o *lbv1.LoadBalancer) string { return o.Name }},
-			{Name: "address", Value: func(o *lbv1.LoadBalancer) string { return o.IpAddress }},
-			{Name: "state", Value: func(o *lbv1.LoadBalancer) string { return o.State.State.Text }},
-			{Name: "identifier", Value: func(o *lbv1.LoadBalancer) string { return o.Identifier }},
+		identity: func(o *lbLoadBalancer) command.Identity { return command.Identity{ID: o.Identifier, Name: o.Name} },
+		identify: func(o *lbLoadBalancer, id string) { o.Identifier = id },
+		columns: []resource.Column[lbLoadBalancer]{
+			{Name: "name", Value: func(o *lbLoadBalancer) string { return o.Name }},
+			{Name: "address", Value: func(o *lbLoadBalancer) string { return o.IpAddress }},
+			{Name: "identifier", Value: func(o *lbLoadBalancer) string { return o.Identifier }},
 		},
 	}, lbLoadBalancerFlags)
 }
 
-func lbLoadBalancerFlags(cmd *cobra.Command, create bool) lbPayload[lbv1.LoadBalancer] {
+func lbLoadBalancerFlags(cmd *cobra.Command, create bool) lbPayload[lbLoadBalancer] {
 	f := cmd.Flags()
 	name := f.String("name", "", "load balancer name")
 	address := f.String("address", "", "load balancer IP address")
 	if create {
 		command.Required(cmd, "name", "address")
 	}
-	return func(_ context.Context, cmd *cobra.Command, o *lbv1.LoadBalancer) error {
+	return func(_ context.Context, cmd *cobra.Command, o *lbLoadBalancer) error {
 		if err := command.RequireChanges(cmd, "name", "address"); err != nil {
 			return err
 		}

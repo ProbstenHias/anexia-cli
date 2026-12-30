@@ -48,7 +48,7 @@ func TestLBUpdateWaitOutcome(t *testing.T) {
 						return
 					}
 				}
-				assert.NoError(t, json.NewEncoder(w).Encode(map[string]any{"identifier": lbTestID, "name": "office", "ip_address": "192.0.2.1", "state": map[string]any{"state": map[string]string{"id": tt.state}}}))
+				assert.NoError(t, json.NewEncoder(w).Encode(map[string]any{"identifier": lbTestID, "name": "office", "ip_address": "192.0.2.1", "state": map[string]string{"id": tt.state}}))
 			}))
 			t.Cleanup(srv.Close)
 			_, _, err := run(t, "lb", "load-balancer", "update", lbTestID, "--name=new", "--wait", "--wait-timeout=100ms", "--token=test-token", "--api-base-url", srv.URL)
@@ -109,60 +109,6 @@ func TestLBDeleteRefusesUnsafeTargets(t *testing.T) {
 				require.ErrorContains(t, err, lbTestID)
 				require.ErrorContains(t, err, other)
 			}
-		})
-	}
-}
-
-func TestLBUpdateNamedReferences(t *testing.T) {
-	const ref = "fedcba9876543210fedcba9876543210"
-	for _, tt := range []struct {
-		noun, path, existing, newFields string
-		flags                           []string
-	}{
-		{"cluster", "clusters", `{"identifier":"` + lbTestID + `","name":"office","replicas":3,"implementation":"haproxy"}`, `{"frontend_prefixes":"` + ref + `","replicas":3,"implementation":"haproxy"}`, []string{"--frontend-prefixes=shared"}},
-		{"cluster-load-balancer", "load_balancers", `{"identifier":"` + lbTestID + `","name":"office"}`, `{"frontend_ips":"` + ref + `","ssl_certificates":"` + ref + `","name":"office"}`, []string{"--frontend-addresses=shared", "--certificates=shared"}},
-	} {
-		t.Run(tt.noun, func(t *testing.T) {
-			isolate(t)
-			target := "/api/LBaaSv2/v1/" + tt.path + ".json/" + lbTestID
-			var updated atomic.Bool
-			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				w.Header().Set("Content-Type", "application/json")
-				items := []map[string]string{}
-				if r.URL.Query().Get("page") == "1" {
-					items = append(items, map[string]string{"identifier": ref, "name": "Shared"})
-				}
-				switch r.URL.Path {
-				case "/api/ipam/v1/prefix.json":
-					assert.Equal(t, http.MethodGet, r.Method)
-					assert.NoError(t, json.NewEncoder(w).Encode(map[string]any{"data": items}))
-				case "/api/ipam/v1/address.json", "/api/LBaaS/v1/ssl.json":
-					assert.Equal(t, http.MethodGet, r.Method)
-					assert.NoError(t, json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{"data": items}}))
-				case target:
-					if r.Method == http.MethodPut {
-						var body map[string]json.RawMessage
-						assert.NoError(t, json.NewDecoder(r.Body).Decode(&body))
-						var want map[string]json.RawMessage
-						assert.NoError(t, json.Unmarshal([]byte(tt.newFields), &want))
-						for k, v := range want {
-							assert.JSONEq(t, string(v), string(body[k]), k)
-						}
-						updated.Store(true)
-					} else {
-						assert.Equal(t, http.MethodGet, r.Method)
-					}
-					_, err := w.Write([]byte(tt.existing))
-					assert.NoError(t, err)
-				default:
-					t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
-					http.NotFound(w, r)
-				}
-			}))
-			t.Cleanup(srv.Close)
-			_, _, err := run(t, append([]string{"lb", tt.noun, "update", lbTestID, "--token=test-token", "--api-base-url", srv.URL}, tt.flags...)...)
-			require.NoError(t, err)
-			require.True(t, updated.Load())
 		})
 	}
 }
@@ -234,11 +180,4 @@ func TestLBDeleteReportsAcceptedRequest(t *testing.T) {
 	require.True(t, deleted.Load())
 	require.Equal(t, errmap.ExitAuth, errmap.ExitCode(err))
 	require.ErrorContains(t, err, "deletion was started, but completion could not be confirmed")
-}
-
-func TestLBEmptyDefinitionFileNamesFlag(t *testing.T) {
-	isolate(t)
-	_, _, err := run(t, "lb", "cluster-load-balancer", "create", "--name=office", "--cluster="+lbTestID, "--definition-file=")
-	require.Equal(t, errmap.ExitUsage, errmap.ExitCode(err))
-	require.ErrorContains(t, err, "--definition-file")
 }

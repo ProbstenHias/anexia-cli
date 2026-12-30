@@ -2,7 +2,6 @@ package cli
 
 import (
 	"context"
-	"strings"
 
 	"github.com/spf13/cobra"
 	lbv1 "go.anx.io/go-anxcloud/pkg/apis/lbaas/v1"
@@ -29,7 +28,7 @@ func registerLBFlagCompletions(group *cobra.Command) {
 	}
 	for _, noun := range group.Commands() {
 		for _, cmd := range noun.Commands() {
-			for _, flag := range []string{"load-balancer", "cluster", "backend", "frontend"} {
+			for _, flag := range []string{"load-balancer", "backend", "frontend"} {
 				if cmd.Flags().Lookup(flag) == nil {
 					continue
 				}
@@ -60,21 +59,4 @@ func lbDefaultBackendCompletion(opts *globalOptions, parent lbPayload[lbv1.Front
 		}
 		return lbReferenceIdentities[lbv1.Backend, *lbv1.Backend](ctx, cmd, opts, lbv1.Backend{LoadBalancer: *frontend.LoadBalancer}, lbBackendIdentity)
 	})
-}
-
-func lbListCompletion(complete cobra.CompletionFunc) cobra.CompletionFunc {
-	return func(cmd *cobra.Command, args []string, prefix string) ([]string, cobra.ShellCompDirective) {
-		i := strings.LastIndexByte(prefix, ',') + 1
-		values, directive := complete(cmd, args, prefix[i:])
-		for j := range values {
-			values[j] = prefix[:i] + values[j]
-		}
-		return values, directive
-	}
-}
-
-func lbPartialCompletion(opts *globalOptions, list func(context.Context, *cobra.Command, *globalOptions) ([]command.Identity, error)) cobra.CompletionFunc {
-	return lbListCompletion(command.CompleteIdentities(func(ctx context.Context, cmd *cobra.Command, _ []string, _ string) ([]command.Identity, error) {
-		return list(ctx, cmd, opts)
-	}))
 }
