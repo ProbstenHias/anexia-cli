@@ -153,7 +153,7 @@ func (t errorBodyTransport) RoundTrip(req *http.Request) (*http.Response, error)
 		return nil, decodeErr
 	}
 	var body []byte
-	if decodeErr == nil {
+	if decodeErr == nil && (parsed.ErrorData.Message != "" || len(parsed.ErrorData.Validation) != 0) {
 		// Re-encoding the fields the library understands lets this transport
 		// return as soon as one complete error value arrives, even when a
 		// chunked proxy keeps the response stream open.
@@ -207,9 +207,9 @@ func (t genericStatusTransport) RoundTrip(req *http.Request) (*http.Response, er
 	if res.ContentLength >= 0 && errors.Is(decodeErr, context.DeadlineExceeded) {
 		return nil, decodeErr
 	}
-	if decodeErr == nil && parsed.ErrorData.Message != "" {
+	if decodeErr == nil && (parsed.ErrorData.Message != "" || len(parsed.ErrorData.Validation) != 0) {
 		sanitizeEngineError(&parsed, t.token)
-		return nil, errmap.EngineReason{Cause: statusErr, Status: res.StatusCode, Reason: parsed.ErrorData.Message}
+		return nil, errmap.EngineReason{Cause: statusErr, Status: res.StatusCode, Reason: parsed.ErrorData.Message, Validation: parsed.ErrorData.Validation}
 	}
 	return nil, statusErr
 }
@@ -231,7 +231,12 @@ func decodeEngineError(res *http.Response, out *client.ResponseError) error {
 			}
 		}()
 	}
-	return json.NewDecoder(io.LimitReader(res.Body, maxErrorBody)).Decode(out)
+	var data map[string]json.RawMessage
+	if err := json.NewDecoder(io.LimitReader(res.Body, maxErrorBody)).Decode(&data); err != nil {
+		return err
+	}
+	out.ErrorData.Message, out.ErrorData.Validation = errmap.ParseEngineDetails(data)
+	return nil
 }
 
 func sanitizeEngineError(parsed *client.ResponseError, token string) {
