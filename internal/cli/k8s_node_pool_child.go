@@ -279,16 +279,24 @@ func k8sDiskFields(cmd *cobra.Command, fields map[string]any) (map[string]any, e
 		if err != nil {
 			return nil, err
 		}
-		performance = strings.ToUpper(performance)
-		if len(performance) != 4 {
-			return nil, errmap.Usagef("--performance-type must be STD1 through STD5 or ENT1 through ENT6")
-		}
-		level, err := strconv.Atoi(performance[3:])
-		family := performance[:3]
-		if err != nil || level < 1 || (family != "STD" || level > 5) && (family != "ENT" || level > 6) {
-			return nil, errmap.Usagef("--performance-type must be STD1 through STD5 or ENT1 through ENT6")
+		performance, err = k8sDiskTier("performance-type", performance)
+		if err != nil {
+			return nil, err
 		}
 		fields["performance_type"] = performance
 	}
 	return fields, nil
+}
+
+func k8sDiskTier(flag, performance string) (string, error) {
+	performance = strings.ToUpper(performance)
+	if len(performance) != 4 {
+		return "", errmap.Usagef("--%s must be STD1 through STD5 or ENT1 through ENT6", flag)
+	}
+	level, err := strconv.Atoi(performance[3:])
+	family := performance[:3]
+	if err != nil || level < 1 || (family != "STD" || level > 5) && (family != "ENT" || level > 6) {
+		return "", errmap.Usagef("--%s must be STD1 through STD5 or ENT1 through ENT6", flag)
+	}
+	return performance, nil
 }
