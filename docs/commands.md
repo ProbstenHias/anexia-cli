@@ -2582,6 +2582,12 @@ Create acl
 anexia lb acl create [flags]
 ```
 
+### Examples
+
+```
+  anexia lb acl create --name allow-office --criterion src --value 192.0.2.0/24 --frontend 0123456789abcdef0123456789abcdef
+```
+
 ### Options
 
 ```
@@ -2671,6 +2677,12 @@ Update acl
 anexia lb acl update <name-or-id> [flags]
 ```
 
+### Examples
+
+```
+  anexia lb acl update 0123456789abcdef0123456789abcdef --name renamed
+```
+
 ### Options
 
 ```
@@ -2718,6 +2730,12 @@ Create backend
 
 ```
 anexia lb backend create [flags]
+```
+
+### Examples
+
+```
+  anexia lb backend create --name app --mode http --load-balancer 0123456789abcdef0123456789abcdef
 ```
 
 ### Options
@@ -2803,6 +2821,12 @@ Update backend
 
 ```
 anexia lb backend update <name-or-id> [flags]
+```
+
+### Examples
+
+```
+  anexia lb backend update 0123456789abcdef0123456789abcdef --name renamed
 ```
 
 ### Options
@@ -2910,6 +2934,12 @@ Create bind
 anexia lb bind create [flags]
 ```
 
+### Examples
+
+```
+  anexia lb bind create --name https --address 192.0.2.10 --port 443 --frontend 0123456789abcdef0123456789abcdef
+```
+
 ### Options
 
 ```
@@ -2994,6 +3024,12 @@ Update bind
 
 ```
 anexia lb bind update <name-or-id> [flags]
+```
+
+### Examples
+
+```
+  anexia lb bind update 0123456789abcdef0123456789abcdef --name renamed
 ```
 
 ### Options
@@ -3102,6 +3138,12 @@ Create cluster
 anexia lb cluster create [flags]
 ```
 
+### Examples
+
+```
+  anexia lb cluster create --name edge --implementation haproxy
+```
+
 ### Options
 
 ```
@@ -3184,6 +3226,12 @@ Update cluster
 anexia lb cluster update <name-or-id> [flags]
 ```
 
+### Examples
+
+```
+  anexia lb cluster update 0123456789abcdef0123456789abcdef --name renamed
+```
+
 ### Options
 
 ```
@@ -3230,6 +3278,12 @@ Create cluster-load-balancer
 
 ```
 anexia lb cluster-load-balancer create [flags]
+```
+
+### Examples
+
+```
+  anexia lb cluster-load-balancer create --name public --cluster 0123456789abcdef0123456789abcdef
 ```
 
 ### Options
@@ -3317,6 +3371,12 @@ Update cluster-load-balancer
 anexia lb cluster-load-balancer update <name-or-id> [flags]
 ```
 
+### Examples
+
+```
+  anexia lb cluster-load-balancer update 0123456789abcdef0123456789abcdef --name renamed
+```
+
 ### Options
 
 ```
@@ -3363,6 +3423,12 @@ Create frontend
 
 ```
 anexia lb frontend create [flags]
+```
+
+### Examples
+
+```
+  anexia lb frontend create --name public --mode http --load-balancer 0123456789abcdef0123456789abcdef
 ```
 
 ### Options
@@ -3450,6 +3516,12 @@ Update frontend
 anexia lb frontend update <name-or-id> [flags]
 ```
 
+### Examples
+
+```
+  anexia lb frontend update 0123456789abcdef0123456789abcdef --name renamed
+```
+
 ### Options
 
 ```
@@ -3496,6 +3568,12 @@ Create load-balancer
 
 ```
 anexia lb load-balancer create [flags]
+```
+
+### Examples
+
+```
+  anexia lb load-balancer create --name edge --address 192.0.2.10
 ```
 
 ### Options
@@ -3575,6 +3653,12 @@ Update load-balancer
 
 ```
 anexia lb load-balancer update <name-or-id> [flags]
+```
+
+### Examples
+
+```
+  anexia lb load-balancer update 0123456789abcdef0123456789abcdef --name renamed
 ```
 
 ### Options
@@ -3679,6 +3763,12 @@ Create node
 anexia lb node create [flags]
 ```
 
+### Examples
+
+```
+  anexia lb node create --name edge-1 --cluster 0123456789abcdef0123456789abcdef
+```
+
 ### Options
 
 ```
@@ -3761,6 +3851,12 @@ Update node
 anexia lb node update <name-or-id> [flags]
 ```
 
+### Examples
+
+```
+  anexia lb node update 0123456789abcdef0123456789abcdef --name renamed
+```
+
 ### Options
 
 ```
@@ -3804,6 +3900,12 @@ Create rule
 
 ```
 anexia lb rule create [flags]
+```
+
+### Examples
+
+```
+  anexia lb rule create --name deny-traffic --type connection --action deny --frontend 0123456789abcdef0123456789abcdef
 ```
 
 ### Options
@@ -3901,6 +4003,12 @@ Update rule
 anexia lb rule update <name-or-id> [flags]
 ```
 
+### Examples
+
+```
+  anexia lb rule update 0123456789abcdef0123456789abcdef --name renamed
+```
+
 ### Options
 
 ```
@@ -3954,6 +4062,12 @@ Create server
 
 ```
 anexia lb server create [flags]
+```
+
+### Examples
+
+```
+  anexia lb server create --name app-1 --address 192.0.2.20 --port 8080 --backend 0123456789abcdef0123456789abcdef
 ```
 
 ### Options
@@ -4039,6 +4153,12 @@ Update server
 
 ```
 anexia lb server update <name-or-id> [flags]
+```
+
+### Examples
+
+```
+  anexia lb server update 0123456789abcdef0123456789abcdef --name renamed
 ```
 
 ### Options

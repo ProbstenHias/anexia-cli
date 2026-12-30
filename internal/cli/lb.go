@@ -17,11 +17,33 @@ import (
 )
 
 func newLBCommand(opts *globalOptions) *cobra.Command {
+	createExamples := map[string]string{
+		"load-balancer":         "--name edge --address 192.0.2.10",
+		"backend":               "--name app --mode http --load-balancer 0123456789abcdef0123456789abcdef",
+		"server":                "--name app-1 --address 192.0.2.20 --port 8080 --backend 0123456789abcdef0123456789abcdef",
+		"frontend":              "--name public --mode http --load-balancer 0123456789abcdef0123456789abcdef",
+		"bind":                  "--name https --address 192.0.2.10 --port 443 --frontend 0123456789abcdef0123456789abcdef",
+		"acl":                   "--name allow-office --criterion src --value 192.0.2.0/24 --frontend 0123456789abcdef0123456789abcdef",
+		"rule":                  "--name deny-traffic --type connection --action deny --frontend 0123456789abcdef0123456789abcdef",
+		"cluster":               "--name edge --implementation haproxy",
+		"node":                  "--name edge-1 --cluster 0123456789abcdef0123456789abcdef",
+		"cluster-load-balancer": "--name public --cluster 0123456789abcdef0123456789abcdef",
+	}
 	group := resource.Group("lb", "Load balancing",
 		newLBLoadBalancerCommand(opts), newLBBackendCommand(opts), newLBServerCommand(opts), newLBFrontendCommand(opts), newLBBindCommand(opts),
 		newLBACLCommand(opts), newLBRuleCommand(opts), newLBMapCommand(opts), newLBCertificateCommand(opts), newLBSwitchingRuleCommand(opts),
 		newLBClusterCommand(opts), newLBNodeCommand(opts), newLBClusterBalancerCommand(opts))
 	registerLBFlagCompletions(group)
+	for _, noun := range group.Commands() {
+		for _, verb := range noun.Commands() {
+			switch verb.Name() {
+			case "create":
+				verb.Example = "  anexia lb " + noun.Name() + " create " + createExamples[noun.Name()]
+			case "update":
+				verb.Example = "  anexia lb " + noun.Name() + " update 0123456789abcdef0123456789abcdef --name renamed"
+			}
+		}
+	}
 	return group
 }
 
