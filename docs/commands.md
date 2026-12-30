@@ -1859,18 +1859,18 @@ anexia k8s cluster create [flags]
 ### Examples
 
 ```
-  anexia k8s cluster create --name storefront --location ANX04
+  anexia k8s cluster create --name storefront --location ANX04 --api-server-allowlist 192.0.2.0/24
 ```
 
 ### Options
 
 ```
-      --api-server-allowlist string        space-separated CIDRs allowed to access the API server
+      --api-server-allowlist string        space-separated CIDRs allowed to access the API server (required)
       --enable-autoscaling[=true|false]    enable autoscaling
       --enable-lbaas[=true|false]          enable LBaaS
       --enable-nat-gateways[=true|false]   enable NAT gateways
-      --external-ipv4-prefix string        existing prefix CIDR or identifier; turns off automatic management of this prefix
-      --external-ipv6-prefix string        existing prefix CIDR or identifier; turns off automatic management of this prefix
+      --external-ipv4-prefix string        existing prefix CIDR or identifier; turns off automatic management of this prefix; must be on a different VLAN from the internal IPv4 prefix
+      --external-ipv6-prefix string        existing prefix CIDR or identifier; turns off automatic management of this prefix; must be on a different VLAN from the internal IPv4 prefix
   -h, --help[=true|false]                  help for create
       --internal-ipv4-prefix string        existing prefix CIDR or identifier; turns off automatic management of this prefix
       --location string                    location name, code, or identifier where the cluster is created (required unless ANEXIA_LOCATION or config set location supplies it)

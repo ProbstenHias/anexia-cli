@@ -20,16 +20,13 @@ func newKubernetesClusterCommand(opts *globalOptions) *cobra.Command {
 		{Name: "name", Value: func(c *k8sv1.Cluster) string { return c.Name }},
 		{Name: "identifier", Value: func(c *k8sv1.Cluster) string { return c.Identifier }},
 	}
-	list := command.List(opts, "clusters", columns, func(ctx context.Context, cmd *cobra.Command, limit int) ([]k8sv1.Cluster, error) {
+	list := command.List(opts, "clusters", k8sListColumns(), func(ctx context.Context, cmd *cobra.Command, limit int) ([]k8sListItem, error) {
 		a, err := opts.API(cmd.Flags())
 		if err != nil {
 			return nil, err
 		}
 		items, err := command.Walk(ctx, cmd.ErrOrStderr(), limit, command.LegacyPage[k8sv1.Cluster](a, &k8sv1.Cluster{}))
-		for i := range items {
-			items[i].KubeConfig = nil
-		}
-		return items, err
+		return k8sListItems(items, func(c k8sv1.Cluster) k8sListItem { return k8sListItem{Name: c.Name, Identifier: c.Identifier} }), err
 	})
 	read := func(ctx context.Context, cmd *cobra.Command, input string) (k8sv1.Cluster, error) {
 		a, err := opts.API(cmd.Flags())
@@ -88,9 +85,9 @@ func newKubernetesClusterCommand(opts *globalOptions) *cobra.Command {
 		c.KubeConfig = nil
 		return c, nil
 	})
-	create.Example = "  anexia k8s cluster create --name storefront --location ANX04"
+	create.Example = "  anexia k8s cluster create --name storefront --location ANX04 --api-server-allowlist 192.0.2.0/24"
 	fill = clusterCreateFlags(create.Flags())
-	command.Required(create, "name")
+	command.Required(create, "name", "api-server-allowlist")
 	opts.requirePlacementLocation(create)
 	command.WaitFlags(create)
 	registerCompletion(create, "location", coreLocationCompletion(opts, true))

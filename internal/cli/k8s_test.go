@@ -51,8 +51,9 @@ func TestKubernetesClusterCreateFlags(t *testing.T) {
 		wantFields  map[string]any
 		absentField string
 	}{
-		{name: "missing name", flags: []string{"--location", "11111111111111111111111111111111"}, wantError: `required flag(s) "name"`},
-		{name: "missing location", flags: []string{"--name", "demo"}, wantError: `--location is required`},
+		{name: "missing allowlist", flags: []string{"--name", "demo", "--location", "11111111111111111111111111111111"}, wantError: `required flag(s) "api-server-allowlist"`},
+		{name: "missing name", flags: []string{"--api-server-allowlist", "192.0.2.0/24", "--location", "11111111111111111111111111111111"}, wantError: `required flag(s) "name"`},
+		{name: "missing location", flags: []string{"--name", "demo", "--api-server-allowlist", "192.0.2.0/24"}, wantError: `--location is required`},
 		{
 			name: "payload",
 			flags: []string{
@@ -80,7 +81,7 @@ func TestKubernetesClusterCreateFlags(t *testing.T) {
 		},
 		{
 			name:        "engine defaults for omitted booleans",
-			flags:       []string{"--name", "demo", "--location", "11111111111111111111111111111111"},
+			flags:       []string{"--api-server-allowlist", "192.0.2.0/24", "--name", "demo", "--location", "11111111111111111111111111111111"},
 			absentField: "needs_service_vms",
 		},
 	}
@@ -151,7 +152,7 @@ func TestKubernetesCreateResolvesPlacementLocation(t *testing.T) {
 				}
 			}))
 			defer srv.Close()
-			_, _, err = run(t, append([]string{"k8s", "cluster", "create", "--name", "demo", "--token", "tok", "--api-base-url", srv.URL}, tt.flags...)...)
+			_, _, err = run(t, append([]string{"k8s", "cluster", "create", "--name", "demo", "--api-server-allowlist", "192.0.2.0/24", "--token", "tok", "--api-base-url", srv.URL}, tt.flags...)...)
 			require.NoError(t, err)
 			require.Len(t, posted, 1)
 			require.Equal(t, tt.want, <-posted)
@@ -246,6 +247,8 @@ func TestKubernetesListColumns(t *testing.T) {
 			body: `{"data":{"data":[{"identifier":"np-1","name":"workers"},{"identifier":"np-2","name":"other"}]}}`,
 			want: "workers\tnp-1\nother\tnp-2\n",
 		},
+		{name: "disk partial objects", args: []string{"k8s", "node-pool", "disk", "list", "--node-pool", "11111111111111111111111111111111", "--limit", "1"}, body: `{"data":{"data":[{"identifier":"disk-1","name":"data"}]}}`, want: "data\tdisk-1\n"},
+		{name: "network partial objects", args: []string{"k8s", "node-pool", "network", "list", "--node-pool", "11111111111111111111111111111111", "--limit", "1"}, body: `{"data":{"data":[{"identifier":"net-1","name":"private"}]}}`, want: "private\tnet-1\n"},
 	}
 
 	for _, tt := range tests {
@@ -256,6 +259,13 @@ func TestKubernetesListColumns(t *testing.T) {
 			stdout, _, err := run(t, args...)
 			require.NoError(t, err)
 			require.Equal(t, tt.want, stdout, "got %q, want %q", stdout, tt.want)
+			stdout, _, err = run(t, append(append([]string{}, tt.args...), "-o", "json", "--token", "tok", "--api-base-url", srv.URL)...)
+			require.NoError(t, err)
+			var fixture struct {
+				Data struct{ Data json.RawMessage }
+			}
+			require.NoError(t, json.Unmarshal([]byte(tt.body), &fixture))
+			require.JSONEq(t, string(fixture.Data.Data), stdout)
 		})
 	}
 }
