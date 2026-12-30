@@ -263,6 +263,8 @@ func newFrontierAPI(opts *globalOptions) *cobra.Command {
 		cmd.Flags().String("description", "", "API description")
 	}
 	command.Required(create, "name")
+	create.Example = "  anexia api-gateway api create --name storefront"
+	update.Example = "  anexia api-gateway api update storefront --description 'Public storefront API'"
 	return r.group("Manage Frontier APIs", create, update)
 }
 

@@ -52,6 +52,7 @@ func newVMUpdate(opts *globalOptions) *cobra.Command {
 	for _, flag := range []string{"add-disk", "change-disk", "delete-disk"} {
 		registerCompletion(cmd, flag, vmUpdateDiskCompletion(opts, flag))
 	}
+	cmd.Example = "  anexia vm update web-01 --memory 8"
 	return cmd
 }
 

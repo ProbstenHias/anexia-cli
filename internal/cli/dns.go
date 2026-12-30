@@ -135,6 +135,8 @@ func newDNSZoneCommand(opts *globalOptions) *cobra.Command {
 	}
 	cmd.AddCommand(list, read, create, update, remove, importZone, apply)
 
+	create.Example = "  anexia dns zone create --name example.com --admin-email dns@example.com"
+	update.Example = "  anexia dns zone update example.com --ttl 300"
 	return cmd
 }
 

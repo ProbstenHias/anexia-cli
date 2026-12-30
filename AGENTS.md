@@ -17,6 +17,7 @@
 4. Exercise the real command tree with `net/http/httptest` and fake credentials. Cover the relevant success and error paths. The command-tree conformance tests check shared rules.
 
 5. Use `command.CompleteIdentities` with the same listing used by `command.Resolve` for resource selectors.
+6. Add at least one copyable `Example` to every `create` and `update` command, without real secrets.
 
 ## Checks and limits
 

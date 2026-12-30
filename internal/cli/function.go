@@ -162,6 +162,8 @@ func newFunctionAppCommand(opts *globalOptions) *cobra.Command {
 		cmd.Flags().String("name", "", "application name")
 		command.Required(cmd, "name")
 	}
+	create.Example = "  anexia function app create --name storefront"
+	update.Example = "  anexia function app update storefront --name storefront-prod"
 	return resource.Noun("app", "apps", "Manage e5e applications", append(r.reads(), create, update)...)
 }
 

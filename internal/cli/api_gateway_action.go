@@ -43,6 +43,8 @@ func newFrontierAction(opts *globalOptions) *cobra.Command {
 		registerCompletion(cmd, "type", command.CompleteValues("rewrite", "mock", "function", "async-function", "async-result"))
 	}
 	command.Required(create, "method", "type")
+	create.Example = "  anexia api-gateway action create --endpoint health --method GET --type mock --mock-body 'ok'"
+	update.Example = "  anexia api-gateway action update GET --endpoint health --type mock --mock-body 'healthy'"
 	return r.group("Manage Frontier actions; use the HTTP method as the action name", create, update)
 }
 

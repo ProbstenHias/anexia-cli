@@ -40,5 +40,7 @@ func newFrontierEndpoint(opts *globalOptions) *cobra.Command {
 		cmd.Flags().String("path", "", "endpoint path")
 	}
 	command.Required(create, "name", "path")
+	create.Example = "  anexia api-gateway endpoint create --api storefront --name health --path /health"
+	update.Example = "  anexia api-gateway endpoint update health --api storefront --path /healthz"
 	return r.group("Manage Frontier endpoints", create, update)
 }
