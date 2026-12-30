@@ -174,6 +174,17 @@ func legacyStatus(err *client.ResponseError) int {
 	return err.ErrorData.Code
 }
 
+// EngineReason adds a parsed Engine message without hiding the SDK status error.
+type EngineReason struct {
+	Cause      error
+	Status     int
+	Reason     string
+	Validation map[string]string
+}
+
+func (e EngineReason) Error() string { return formatEngineMessage(e.Status, e.Reason, e.Validation) }
+func (e EngineReason) Unwrap() error { return e.Cause }
+
 // Message renders err for the user, adding a hint for the failures where the
 // Engine's own wording is not actionable on its own. It classifies through
 // ExitCode so a message and an exit code can never disagree.
@@ -188,6 +199,9 @@ func Message(err error) string {
 	case ExitAuth:
 		if errors.Is(err, ErrAuthAdvice) {
 			return text
+		}
+		if hasStatus(err, http.StatusForbidden) || errors.Is(err, api.ErrAccessDenied) {
+			return text + " (the token lacks permission for this operation; --token and ANEXIA_TOKEN override the saved token)"
 		}
 		const overrides = "--token and ANEXIA_TOKEN override the saved token"
 		if strings.Contains(text, "anexia login") {
@@ -285,6 +299,12 @@ func sdkMessage(status int, body string) string {
 	if err := json.Unmarshal([]byte(body), &data); err != nil {
 		return formatEngineMessage(status, jsonText([]byte(body)), nil)
 	}
+	message, fields := ParseEngineDetails(data)
+	return formatEngineMessage(status, message, fields)
+}
+
+// ParseEngineDetails extracts displayable messages and validation fields from an Engine error object.
+func ParseEngineDetails(data map[string]json.RawMessage) (string, map[string]string) {
 	message := jsonText(data["message"])
 	fields := make(map[string]string)
 	readValidation(data, fields)
@@ -297,7 +317,7 @@ func sdkMessage(status int, body string) string {
 	} else if message == "" {
 		message = jsonText(data["error"])
 	}
-	return formatEngineMessage(status, message, fields)
+	return message, fields
 }
 
 func readValidation(data map[string]json.RawMessage, fields map[string]string) {
