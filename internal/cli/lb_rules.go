@@ -117,6 +117,12 @@ func lbRuleFlags[T any](cmd *cobra.Command, create bool, parent lbPayload[T], fi
 			if err != nil {
 				return err
 			}
+			if field.flag == "name" {
+				if err := lbName(cmd, value, field.target); err != nil {
+					return err
+				}
+				continue
+			}
 			if value == "" {
 				return errmap.Usagef("--%s cannot be set to an empty value", field.flag)
 			}

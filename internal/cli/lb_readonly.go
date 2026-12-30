@@ -12,7 +12,7 @@ import (
 	"github.com/ProbstenHias/anexia-cli/internal/resource"
 )
 
-func lbReadOnly[L, G any](opts *globalOptions, noun, plural string, identity func(*L) command.Identity, getID func(*G) command.Identity, client func(lbaas.API) (paging.PageFetcher[L], func(context.Context, string) (G, error))) *cobra.Command {
+func lbReadOnly[L, G any](opts *globalOptions, noun, plural string, identity func(*L) command.Identity, getColumns []resource.Column[G], client func(lbaas.API) (paging.PageFetcher[L], func(context.Context, string) (G, error))) *cobra.Command {
 	list := func(ctx context.Context, cmd *cobra.Command, limit int) ([]L, error) {
 		sdk, err := opts.SDK(cmd.Flags())
 		if err != nil {
@@ -44,7 +44,7 @@ func lbReadOnly[L, G any](opts *globalOptions, noun, plural string, identity fun
 		_, fetch := client(sdk.V1().LBaaS())
 		return fetch(ctx, id)
 	}
-	reading := command.Get(opts, noun, lbIdentityColumns(getID), get)
+	reading := command.Get(opts, noun, getColumns, get)
 	reading.ValidArgsFunction = firstCompletion(command.CompleteIdentities(func(ctx context.Context, cmd *cobra.Command, _ []string, _ string) ([]command.Identity, error) {
 		return identities(ctx, cmd)
 	}))
@@ -55,7 +55,7 @@ func lbReadOnly[L, G any](opts *globalOptions, noun, plural string, identity fun
 func newLBMapCommand(opts *globalOptions) *cobra.Command {
 	return lbReadOnly(opts, "map", "maps", func(o *lbaas.MapListItem) command.Identity {
 		return command.Identity{ID: o.Identifier, Name: o.Name}
-	}, func(o *lbaas.MapGetResponse) command.Identity { return command.Identity{ID: o.Identifier} },
+	}, []resource.Column[lbaas.MapGetResponse]{{Name: "identifier", Value: func(o *lbaas.MapGetResponse) string { return o.Identifier }}},
 		func(a lbaas.API) (paging.PageFetcher[lbaas.MapListItem], func(context.Context, string) (lbaas.MapGetResponse, error)) {
 			c := a.Maps()
 			return c.ListPageFetcher(lbaas.MapListParams{}), c.Get
@@ -65,7 +65,7 @@ func newLBMapCommand(opts *globalOptions) *cobra.Command {
 func newLBCertificateCommand(opts *globalOptions) *cobra.Command {
 	return lbReadOnly(opts, "certificate", "certificates", func(o *lbaas.SslListItem) command.Identity {
 		return command.Identity{ID: o.Identifier, Name: o.Name}
-	}, func(o *lbaas.SslGetResponse) command.Identity { return command.Identity{ID: o.Identifier} },
+	}, []resource.Column[lbaas.SslGetResponse]{{Name: "identifier", Value: func(o *lbaas.SslGetResponse) string { return o.Identifier }}},
 		func(a lbaas.API) (paging.PageFetcher[lbaas.SslListItem], func(context.Context, string) (lbaas.SslGetResponse, error)) {
 			c := a.Ssls()
 			return c.ListPageFetcher(lbaas.SslListParams{}), c.Get
@@ -75,9 +75,9 @@ func newLBCertificateCommand(opts *globalOptions) *cobra.Command {
 func newLBSwitchingRuleCommand(opts *globalOptions) *cobra.Command {
 	return lbReadOnly(opts, "backend-switching-rule", "backend-switching-rules", func(o *lbaas.BackendSwitchingRuleListItem) command.Identity {
 		return command.Identity{ID: o.Identifier, Name: o.Name}
-	}, func(o *lbaas.BackendSwitchingRuleGetResponse) command.Identity {
+	}, lbIdentityColumns(func(o *lbaas.BackendSwitchingRuleGetResponse) command.Identity {
 		return command.Identity{ID: o.Identifier, Name: o.Name}
-	},
+	}),
 		func(a lbaas.API) (paging.PageFetcher[lbaas.BackendSwitchingRuleListItem], func(context.Context, string) (lbaas.BackendSwitchingRuleGetResponse, error)) {
 			c := a.BackendSwitchingRules()
 			return c.ListPageFetcher(lbaas.BackendSwitchingRuleListParams{}), c.Get

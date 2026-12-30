@@ -48,6 +48,11 @@ func TestLBReadOnly(t *testing.T) {
 			out, _, err = run(t, append(args, "get", "EXAMPLE")...)
 			require.NoError(t, err)
 			require.Contains(t, out, id)
+			if tt.noun != "backend-switching-rule" {
+				out, _, err = run(t, "lb", tt.noun, "get", id, "-o", "tsv", "--token=test-token", "--api-base-url", srv.URL)
+				require.NoError(t, err)
+				require.Equal(t, "identifier\n"+id+"\n", out)
+			}
 		})
 	}
 }
