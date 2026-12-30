@@ -88,6 +88,7 @@ func newKubernetesClusterCommand(opts *globalOptions) *cobra.Command {
 		c.KubeConfig = nil
 		return c, nil
 	})
+	create.Example = "  anexia k8s cluster create --name storefront --location ANX04"
 	fill = clusterCreateFlags(create.Flags())
 	command.Required(create, "name")
 	opts.requirePlacementLocation(create)

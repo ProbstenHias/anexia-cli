@@ -1952,8 +1952,7 @@ anexia k8s cluster update <name-or-id> [flags]
 ### Examples
 
 ```
-  # Trigger the next Kubernetes minor version without waiting for the rollout.
-  anexia k8s cluster update 0123456789abcdef0123456789abcdef
+  anexia k8s cluster update 0123456789abcdef0123456789abcdef --enable-autoscaling
 ```
 
 ### Options
@@ -1982,6 +1981,13 @@ Trigger the upgrade of a cluster to the next Kubernetes minor version. The Engin
 
 ```
 anexia k8s cluster upgrade <name-or-id> [flags]
+```
+
+### Examples
+
+```
+  # Trigger the next Kubernetes minor version without waiting for the rollout.
+  anexia k8s cluster upgrade 0123456789abcdef0123456789abcdef
 ```
 
 ### Options
@@ -2186,6 +2192,12 @@ Create disk
 anexia k8s node-pool disk create [flags]
 ```
 
+### Examples
+
+```
+  anexia k8s node-pool disk create --node-pool workers --name data --size 40
+```
+
 ### Options
 
 ```
@@ -2264,6 +2276,12 @@ Update disk
 
 ```
 anexia k8s node-pool disk update <name-or-id> [flags]
+```
+
+### Examples
+
+```
+  anexia k8s node-pool disk update data --node-pool workers --size 80
 ```
 
 ### Options
@@ -2349,6 +2367,12 @@ Create network
 anexia k8s node-pool network create [flags]
 ```
 
+### Examples
+
+```
+  anexia k8s node-pool network create --node-pool workers --name private --vlan 0123456789abcdef0123456789abcdef
+```
+
 ### Options
 
 ```
@@ -2429,6 +2453,12 @@ Update network
 anexia k8s node-pool network update <name-or-id> [flags]
 ```
 
+### Examples
+
+```
+  anexia k8s node-pool network update private --node-pool workers --bandwidth-limit 1gbit
+```
+
 ### Options
 
 ```
@@ -2449,6 +2479,12 @@ Update node pool
 
 ```
 anexia k8s node-pool update <name-or-id> [flags]
+```
+
+### Examples
+
+```
+  anexia k8s node-pool update 0123456789abcdef0123456789abcdef --replicas 3
 ```
 
 ### Options

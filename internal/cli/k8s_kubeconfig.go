@@ -17,6 +17,7 @@ import (
 
 func newKubernetesKubeconfigCommand(opts *globalOptions) *cobra.Command {
 	get := &cobra.Command{Use: "get <name-or-id>", Short: "Get a cluster kubeconfig", Args: cobra.ExactArgs(1)}
+	get.Example = "  anexia k8s kubeconfig get 0123456789abcdef0123456789abcdef"
 	timeout := get.Flags().Duration("wait-timeout", 15*time.Minute, "maximum time to wait for the kubeconfig")
 	get.RunE = func(cmd *cobra.Command, args []string) error {
 		if err := k8sValidateWait(cmd); err != nil {
