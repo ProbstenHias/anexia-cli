@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.12.0](https://github.com/ProbstenHias/anexia-cli/compare/v0.11.0...v0.12.0) (2026-12-30)
+
+
+### Features
+
+* **k8s:** add cluster settings, upgrades and node pool management ([#41](https://github.com/ProbstenHias/anexia-cli/issues/41)) ([e0efaba](https://github.com/ProbstenHias/anexia-cli/commit/e0efaba109ee5337540cb0b4697fa6f41e4d7a5a))
+* **lb:** add load balancer commands ([#42](https://github.com/ProbstenHias/anexia-cli/issues/42)) ([7419c07](https://github.com/ProbstenHias/anexia-cli/commit/7419c07747c0a14a1331ffd951885f26df131c19))
+
+
+### Bug Fixes
+
+* show Engine error reasons ([#96](https://github.com/ProbstenHias/anexia-cli/issues/96)) ([3dea968](https://github.com/ProbstenHias/anexia-cli/commit/3dea96810a87d4400062931218030da5d1edc457))
+
 ## [0.11.0](https://github.com/ProbstenHias/anexia-cli/compare/v0.10.0...v0.11.0) (2026-12-25)
 
 
