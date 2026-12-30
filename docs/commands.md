@@ -1820,7 +1820,7 @@ anexia k8s [flags]
 
 * [anexia](#anexia)	 - Command-line interface for the Anexia Engine API
 * [anexia k8s cluster](#anexia-k8s-cluster)	 - Work with Kubernetes clusters
-* [anexia k8s kubeconfig](#anexia-k8s-kubeconfig)	 - Manage the kubeconfig of a cluster
+* [anexia k8s kubeconfig](#anexia-k8s-kubeconfig)	 - Manage cluster kubeconfigs
 * [anexia k8s node-pool](#anexia-k8s-node-pool)	 - Work with Kubernetes node pools
 
 ## anexia k8s cluster
@@ -1840,15 +1840,16 @@ anexia k8s cluster [flags]
 ### SEE ALSO
 
 * [anexia k8s](#anexia-k8s)	 - Kubernetes clusters, node pools, and kubeconfigs
-* [anexia k8s cluster create](#anexia-k8s-cluster-create)	 - Create a cluster
-* [anexia k8s cluster delete](#anexia-k8s-cluster-delete)	 - Delete a cluster
-* [anexia k8s cluster get](#anexia-k8s-cluster-get)	 - Show one cluster
+* [anexia k8s cluster create](#anexia-k8s-cluster-create)	 - Create cluster
+* [anexia k8s cluster delete](#anexia-k8s-cluster-delete)	 - Delete cluster
+* [anexia k8s cluster get](#anexia-k8s-cluster-get)	 - Get cluster
 * [anexia k8s cluster list](#anexia-k8s-cluster-list)	 - List clusters
-* [anexia k8s cluster update](#anexia-k8s-cluster-update)	 - Trigger the update of a cluster to the next Kubernetes minor version
+* [anexia k8s cluster update](#anexia-k8s-cluster-update)	 - Update cluster
+* [anexia k8s cluster upgrade](#anexia-k8s-cluster-upgrade)	 - Trigger the upgrade of a cluster to the next Kubernetes minor version
 
 ## anexia k8s cluster create
 
-Create a cluster
+Create cluster
 
 ```
 anexia k8s cluster create [flags]
@@ -1857,24 +1858,26 @@ anexia k8s cluster create [flags]
 ### Examples
 
 ```
-  anexia k8s cluster create --name storefront --location ANX04
+  anexia k8s cluster create --name storefront --location ANX04 --api-server-allowlist 192.0.2.0/24
 ```
 
 ### Options
 
 ```
-      --api-server-allowlist string        space-separated CIDRs allowed to access the API server
+      --api-server-allowlist string        space-separated CIDRs allowed to access the API server (required)
       --enable-autoscaling[=true|false]    enable autoscaling
       --enable-lbaas[=true|false]          enable LBaaS
       --enable-nat-gateways[=true|false]   enable NAT gateways
-      --external-ipv4-prefix string        existing prefix identifier; turns off automatic management of this prefix
-      --external-ipv6-prefix string        existing prefix identifier; turns off automatic management of this prefix
+      --external-ipv4-prefix string        existing prefix CIDR or identifier; turns off automatic management of this prefix; must be on a different VLAN from the internal IPv4 prefix
+      --external-ipv6-prefix string        existing prefix CIDR or identifier; turns off automatic management of this prefix; must be on a different VLAN from the internal IPv4 prefix
   -h, --help[=true|false]                  help for create
-      --internal-ipv4-prefix string        existing prefix identifier; turns off automatic management of this prefix
-      --location string                    location name, code or identifier where the cluster is created (required unless ANEXIA_LOCATION or config set location supplies it)
-      --name string                        cluster name
+      --internal-ipv4-prefix string        existing prefix CIDR or identifier; turns off automatic management of this prefix
+      --location string                    location name, code, or identifier where the cluster is created (required unless ANEXIA_LOCATION or config set location supplies it)
+      --name string                        cluster name (required)
       --needs-service-vms[=true|false]     create Service VMs
       --version string                     Kubernetes version, empty uses the Engine default
+      --wait[=true|false]                  wait for completion
+      --wait-timeout duration              maximum time to wait for completion (default 15m0s)
 ```
 
 ### SEE ALSO
@@ -1883,16 +1886,18 @@ anexia k8s cluster create [flags]
 
 ## anexia k8s cluster delete
 
-Delete a cluster
+Delete cluster
 
 ```
-anexia k8s cluster delete <id> [flags]
+anexia k8s cluster delete <name-or-id> [flags]
 ```
 
 ### Options
 
 ```
-  -h, --help[=true|false]   help for delete
+  -h, --help[=true|false]       help for delete
+      --wait[=true|false]       wait for completion
+      --wait-timeout duration   maximum time to wait for completion (default 15m0s)
 ```
 
 ### SEE ALSO
@@ -1901,10 +1906,10 @@ anexia k8s cluster delete <id> [flags]
 
 ## anexia k8s cluster get
 
-Show one cluster
+Get cluster
 
 ```
-anexia k8s cluster get <id> [flags]
+anexia k8s cluster get <name-or-id> [flags]
 ```
 
 ### Options
@@ -1928,10 +1933,8 @@ anexia k8s cluster list [flags]
 ### Options
 
 ```
-      --all[=true|false]    fetch every page instead of just one
   -h, --help[=true|false]   help for list
-      --limit int           maximum number of clusters per page (default 50)
-      --page int            page number to fetch (default 1)
+      --limit int           maximum results (0 means all)
 ```
 
 ### SEE ALSO
@@ -1940,27 +1943,59 @@ anexia k8s cluster list [flags]
 
 ## anexia k8s cluster update
 
-Trigger the update of a cluster to the next Kubernetes minor version
+Update cluster
+
+```
+anexia k8s cluster update <name-or-id> [flags]
+```
+
+### Examples
+
+```
+  anexia k8s cluster update 0123456789abcdef0123456789abcdef --enable-autoscaling
+```
+
+### Options
+
+```
+      --api-server-allowlist string              space-separated CIDRs allowed to reach the API server; replace the existing set
+      --enable-autoscaling[=true|false]          allow node pools configured for autoscaling to change size
+      --enable-persistent-storage[=true|false]   enable persistent storage for cluster workloads
+  -h, --help[=true|false]                        help for update
+      --maintenance-window-duration string       length of the maintenance window as Engine text; use the format shown in the Engine
+      --maintenance-window-start string          start of the maintenance window as Engine text; use the format shown in the Engine
+      --name string                              new cluster name
+```
+
+### SEE ALSO
+
+* [anexia k8s cluster](#anexia-k8s-cluster)	 - Work with Kubernetes clusters
+
+## anexia k8s cluster upgrade
+
+Trigger the upgrade of a cluster to the next Kubernetes minor version
 
 ### Synopsis
 
-Trigger the update of a cluster to the next Kubernetes minor version. The Engine picks the version. The command returns once the Engine accepts the update and does not wait for the rollout. Check the rollout with "kubectl version" and "kubectl get nodes".
+Trigger the upgrade of a cluster to the next Kubernetes minor version. The Engine picks the version. Use --wait to wait for the rollout.
 
 ```
-anexia k8s cluster update <id> [flags]
+anexia k8s cluster upgrade <name-or-id> [flags]
 ```
 
 ### Examples
 
 ```
   # Trigger the next Kubernetes minor version without waiting for the rollout.
-  anexia k8s cluster update 0123456789abcdef0123456789abcdef
+  anexia k8s cluster upgrade 0123456789abcdef0123456789abcdef
 ```
 
 ### Options
 
 ```
-  -h, --help[=true|false]   help for update
+  -h, --help[=true|false]       help for upgrade
+      --wait[=true|false]       wait for completion
+      --wait-timeout duration   maximum time to wait for completion (default 15m0s)
 ```
 
 ### SEE ALSO
@@ -1969,7 +2004,7 @@ anexia k8s cluster update <id> [flags]
 
 ## anexia k8s kubeconfig
 
-Manage the kubeconfig of a cluster
+Manage cluster kubeconfigs
 
 ```
 anexia k8s kubeconfig [flags]
@@ -1986,13 +2021,14 @@ anexia k8s kubeconfig [flags]
 * [anexia k8s](#anexia-k8s)	 - Kubernetes clusters, node pools, and kubeconfigs
 * [anexia k8s kubeconfig delete](#anexia-k8s-kubeconfig-delete)	 - Delete a cluster kubeconfig
 * [anexia k8s kubeconfig get](#anexia-k8s-kubeconfig-get)	 - Get a cluster kubeconfig
+* [anexia k8s kubeconfig rotate](#anexia-k8s-kubeconfig-rotate)	 - Rotate a cluster kubeconfig
 
 ## anexia k8s kubeconfig delete
 
 Delete a cluster kubeconfig
 
 ```
-anexia k8s kubeconfig delete <cluster-id> [flags]
+anexia k8s kubeconfig delete <name-or-id> [flags]
 ```
 
 ### Options
@@ -2003,18 +2039,14 @@ anexia k8s kubeconfig delete <cluster-id> [flags]
 
 ### SEE ALSO
 
-* [anexia k8s kubeconfig](#anexia-k8s-kubeconfig)	 - Manage the kubeconfig of a cluster
+* [anexia k8s kubeconfig](#anexia-k8s-kubeconfig)	 - Manage cluster kubeconfigs
 
 ## anexia k8s kubeconfig get
 
 Get a cluster kubeconfig
 
-### Synopsis
-
-Get a cluster kubeconfig. This triggers the Engine's request-kubeconfig rule and polls until the kubeconfig appears, bounded by --timeout.
-
 ```
-anexia k8s kubeconfig get <cluster-id> [flags]
+anexia k8s kubeconfig get <name-or-id> [flags]
 ```
 
 ### Examples
@@ -2026,12 +2058,31 @@ anexia k8s kubeconfig get <cluster-id> [flags]
 ### Options
 
 ```
-  -h, --help[=true|false]   help for get
+  -h, --help[=true|false]       help for get
+      --wait-timeout duration   maximum time to wait for the kubeconfig (default 15m0s)
 ```
 
 ### SEE ALSO
 
-* [anexia k8s kubeconfig](#anexia-k8s-kubeconfig)	 - Manage the kubeconfig of a cluster
+* [anexia k8s kubeconfig](#anexia-k8s-kubeconfig)	 - Manage cluster kubeconfigs
+
+## anexia k8s kubeconfig rotate
+
+Rotate a cluster kubeconfig
+
+```
+anexia k8s kubeconfig rotate <name-or-id> [flags]
+```
+
+### Options
+
+```
+  -h, --help[=true|false]   help for rotate
+```
+
+### SEE ALSO
+
+* [anexia k8s kubeconfig](#anexia-k8s-kubeconfig)	 - Manage cluster kubeconfigs
 
 ## anexia k8s node-pool
 
@@ -2050,14 +2101,17 @@ anexia k8s node-pool [flags]
 ### SEE ALSO
 
 * [anexia k8s](#anexia-k8s)	 - Kubernetes clusters, node pools, and kubeconfigs
-* [anexia k8s node-pool create](#anexia-k8s-node-pool-create)	 - Create a node-pool
-* [anexia k8s node-pool delete](#anexia-k8s-node-pool-delete)	 - Delete a node-pool
-* [anexia k8s node-pool get](#anexia-k8s-node-pool-get)	 - Show one node-pool
-* [anexia k8s node-pool list](#anexia-k8s-node-pool-list)	 - List node-pools
+* [anexia k8s node-pool create](#anexia-k8s-node-pool-create)	 - Create node pool
+* [anexia k8s node-pool delete](#anexia-k8s-node-pool-delete)	 - Delete node pool
+* [anexia k8s node-pool disk](#anexia-k8s-node-pool-disk)	 - Manage node pool disks
+* [anexia k8s node-pool get](#anexia-k8s-node-pool-get)	 - Get node pool
+* [anexia k8s node-pool list](#anexia-k8s-node-pool-list)	 - List node pools
+* [anexia k8s node-pool network](#anexia-k8s-node-pool-network)	 - Manage node pool networks
+* [anexia k8s node-pool update](#anexia-k8s-node-pool-update)	 - Update node pool
 
 ## anexia k8s node-pool create
 
-Create a node-pool
+Create node pool
 
 ```
 anexia k8s node-pool create [flags]
@@ -2072,13 +2126,15 @@ anexia k8s node-pool create [flags]
 ### Options
 
 ```
-      --cluster string      cluster identifier
-      --cpus int            CPU cores per node
-      --disk int            disk per node in GiB
-  -h, --help[=true|false]   help for create
-      --memory int          memory per node in GiB
-      --name string         node pool name
-      --replicas int        number of node replicas
+      --cluster string          cluster name or identifier (required)
+      --cpus int                CPU cores per node (required)
+      --disk int                disk per node in GiB (required)
+  -h, --help[=true|false]       help for create
+      --memory int              memory per node in GiB (required)
+      --name string             node pool name (required)
+      --replicas int            number of node replicas
+      --wait[=true|false]       wait for completion
+      --wait-timeout duration   maximum time to wait for completion (default 15m0s)
 ```
 
 ### SEE ALSO
@@ -2087,28 +2143,167 @@ anexia k8s node-pool create [flags]
 
 ## anexia k8s node-pool delete
 
-Delete a node-pool
+Delete node pool
 
 ```
-anexia k8s node-pool delete <id> [flags]
+anexia k8s node-pool delete <name-or-id> [flags]
 ```
 
 ### Options
 
 ```
-  -h, --help[=true|false]   help for delete
+  -h, --help[=true|false]       help for delete
+      --wait[=true|false]       wait for completion
+      --wait-timeout duration   maximum time to wait for completion (default 15m0s)
 ```
 
 ### SEE ALSO
 
 * [anexia k8s node-pool](#anexia-k8s-node-pool)	 - Work with Kubernetes node pools
 
-## anexia k8s node-pool get
+## anexia k8s node-pool disk
 
-Show one node-pool
+Manage node pool disks
 
 ```
-anexia k8s node-pool get <id> [flags]
+anexia k8s node-pool disk [flags]
+```
+
+### Options
+
+```
+  -h, --help[=true|false]   help for disk
+```
+
+### SEE ALSO
+
+* [anexia k8s node-pool](#anexia-k8s-node-pool)	 - Work with Kubernetes node pools
+* [anexia k8s node-pool disk create](#anexia-k8s-node-pool-disk-create)	 - Create disk
+* [anexia k8s node-pool disk delete](#anexia-k8s-node-pool-disk-delete)	 - Delete disk
+* [anexia k8s node-pool disk get](#anexia-k8s-node-pool-disk-get)	 - Get disk
+* [anexia k8s node-pool disk list](#anexia-k8s-node-pool-disk-list)	 - List disks
+* [anexia k8s node-pool disk update](#anexia-k8s-node-pool-disk-update)	 - Update disk
+
+## anexia k8s node-pool disk create
+
+Create disk
+
+```
+anexia k8s node-pool disk create [flags]
+```
+
+### Examples
+
+```
+  anexia k8s node-pool disk create --node-pool workers --name data --size 40
+```
+
+### Options
+
+```
+  -h, --help[=true|false]         help for create
+      --name string               disk name (required)
+      --node-pool string          node pool name or identifier (required)
+      --performance-type string   disk performance type (STD1 through STD5 or ENT1 through ENT6)
+      --size uint                 disk size in GiB (required)
+```
+
+### SEE ALSO
+
+* [anexia k8s node-pool disk](#anexia-k8s-node-pool-disk)	 - Manage node pool disks
+
+## anexia k8s node-pool disk delete
+
+Delete disk
+
+```
+anexia k8s node-pool disk delete <name-or-id> [flags]
+```
+
+### Options
+
+```
+  -h, --help[=true|false]   help for delete
+      --node-pool string    node pool name or identifier (required)
+```
+
+### SEE ALSO
+
+* [anexia k8s node-pool disk](#anexia-k8s-node-pool-disk)	 - Manage node pool disks
+
+## anexia k8s node-pool disk get
+
+Get disk
+
+```
+anexia k8s node-pool disk get <name-or-id> [flags]
+```
+
+### Options
+
+```
+  -h, --help[=true|false]   help for get
+      --node-pool string    node pool name or identifier (required)
+```
+
+### SEE ALSO
+
+* [anexia k8s node-pool disk](#anexia-k8s-node-pool-disk)	 - Manage node pool disks
+
+## anexia k8s node-pool disk list
+
+List disks
+
+```
+anexia k8s node-pool disk list [flags]
+```
+
+### Options
+
+```
+  -h, --help[=true|false]   help for list
+      --limit int           maximum results (0 means all)
+      --node-pool string    node pool name or identifier (required)
+```
+
+### SEE ALSO
+
+* [anexia k8s node-pool disk](#anexia-k8s-node-pool-disk)	 - Manage node pool disks
+
+## anexia k8s node-pool disk update
+
+Update disk
+
+```
+anexia k8s node-pool disk update <name-or-id> [flags]
+```
+
+### Examples
+
+```
+  anexia k8s node-pool disk update data --node-pool workers --size 80
+```
+
+### Options
+
+```
+  -h, --help[=true|false]         help for update
+      --name string               disk name
+      --node-pool string          node pool name or identifier (required)
+      --performance-type string   disk performance type (STD1 through STD5 or ENT1 through ENT6)
+      --size uint                 disk size in GiB
+```
+
+### SEE ALSO
+
+* [anexia k8s node-pool disk](#anexia-k8s-node-pool-disk)	 - Manage node pool disks
+
+## anexia k8s node-pool get
+
+Get node pool
+
+```
+anexia k8s node-pool get <name-or-id> [flags]
 ```
 
 ### Options
@@ -2123,7 +2318,7 @@ anexia k8s node-pool get <id> [flags]
 
 ## anexia k8s node-pool list
 
-List node-pools
+List node pools
 
 ```
 anexia k8s node-pool list [flags]
@@ -2132,11 +2327,192 @@ anexia k8s node-pool list [flags]
 ### Options
 
 ```
-      --all[=true|false]    fetch every page instead of just one
-      --cluster string      only list node pools in this cluster
+      --cluster string      only list pools in this cluster (name or identifier)
   -h, --help[=true|false]   help for list
-      --limit int           maximum number of node-pools per page (default 50)
-      --page int            page number to fetch (default 1)
+      --limit int           maximum results (0 means all)
+```
+
+### SEE ALSO
+
+* [anexia k8s node-pool](#anexia-k8s-node-pool)	 - Work with Kubernetes node pools
+
+## anexia k8s node-pool network
+
+Manage node pool networks
+
+```
+anexia k8s node-pool network [flags]
+```
+
+### Options
+
+```
+  -h, --help[=true|false]   help for network
+```
+
+### SEE ALSO
+
+* [anexia k8s node-pool](#anexia-k8s-node-pool)	 - Work with Kubernetes node pools
+* [anexia k8s node-pool network create](#anexia-k8s-node-pool-network-create)	 - Create network
+* [anexia k8s node-pool network delete](#anexia-k8s-node-pool-network-delete)	 - Delete network
+* [anexia k8s node-pool network get](#anexia-k8s-node-pool-network-get)	 - Get network
+* [anexia k8s node-pool network list](#anexia-k8s-node-pool-network-list)	 - List networks
+* [anexia k8s node-pool network update](#anexia-k8s-node-pool-network-update)	 - Update network
+
+## anexia k8s node-pool network create
+
+Create network
+
+```
+anexia k8s node-pool network create [flags]
+```
+
+### Examples
+
+```
+  anexia k8s node-pool network create --node-pool workers --name private --vlan 0123456789abcdef0123456789abcdef
+```
+
+### Options
+
+```
+      --bandwidth-limit string   100mbit, 1gbit, or 10gbit
+  -h, --help[=true|false]        help for create
+      --name string              network name (required)
+      --node-pool string         node pool name or identifier (required)
+      --vlan string              VLAN name or identifier (required)
+```
+
+### SEE ALSO
+
+* [anexia k8s node-pool network](#anexia-k8s-node-pool-network)	 - Manage node pool networks
+
+## anexia k8s node-pool network delete
+
+Delete network
+
+```
+anexia k8s node-pool network delete <name-or-id> [flags]
+```
+
+### Options
+
+```
+  -h, --help[=true|false]   help for delete
+      --node-pool string    node pool name or identifier (required)
+```
+
+### SEE ALSO
+
+* [anexia k8s node-pool network](#anexia-k8s-node-pool-network)	 - Manage node pool networks
+
+## anexia k8s node-pool network get
+
+Get network
+
+```
+anexia k8s node-pool network get <name-or-id> [flags]
+```
+
+### Options
+
+```
+  -h, --help[=true|false]   help for get
+      --node-pool string    node pool name or identifier (required)
+```
+
+### SEE ALSO
+
+* [anexia k8s node-pool network](#anexia-k8s-node-pool-network)	 - Manage node pool networks
+
+## anexia k8s node-pool network list
+
+List networks
+
+```
+anexia k8s node-pool network list [flags]
+```
+
+### Options
+
+```
+  -h, --help[=true|false]   help for list
+      --limit int           maximum results (0 means all)
+      --node-pool string    node pool name or identifier (required)
+```
+
+### SEE ALSO
+
+* [anexia k8s node-pool network](#anexia-k8s-node-pool-network)	 - Manage node pool networks
+
+## anexia k8s node-pool network update
+
+Update network
+
+```
+anexia k8s node-pool network update <name-or-id> [flags]
+```
+
+### Examples
+
+```
+  anexia k8s node-pool network update private --node-pool workers --bandwidth-limit 1gbit
+```
+
+### Options
+
+```
+      --bandwidth-limit string   100mbit, 1gbit, or 10gbit
+  -h, --help[=true|false]        help for update
+      --name string              network name
+      --node-pool string         node pool name or identifier (required)
+      --vlan string              VLAN name or identifier
+```
+
+### SEE ALSO
+
+* [anexia k8s node-pool network](#anexia-k8s-node-pool-network)	 - Manage node pool networks
+
+## anexia k8s node-pool update
+
+Update node pool
+
+```
+anexia k8s node-pool update <name-or-id> [flags]
+```
+
+### Examples
+
+```
+  anexia k8s node-pool update 0123456789abcdef0123456789abcdef --replicas 3
+```
+
+### Options
+
+```
+      --annotations string                Kubernetes annotations in Engine text format (key=value); replace the existing set
+      --autoscaler-enabled[=true|false]   let the Kubernetes autoscaler change the node count
+      --autoscaler-max-nodes uint         maximum node count when autoscaling
+      --autoscaler-min-nodes uint         minimum node count when autoscaling
+      --cpu-performance-type string       CPU tier: best-effort, standard, enterprise, performance, or performance-plus
+      --cpus uint                         CPU cores per node (1 to 16)
+      --disk uint                         boot disk size per node in GiB (20 to 1600)
+      --disk-performance-type string      boot disk tier: STD1 through STD5 or ENT1 through ENT6
+      --dns-ipv4-primary string           primary DNS server IPv4 address
+      --dns-ipv4-secondary string         secondary DNS server IPv4 address
+      --dns-ipv6-primary string           primary DNS server IPv6 address
+      --dns-ipv6-secondary string         secondary DNS server IPv6 address
+      --dns-override-ipv4[=true|false]    use the configured IPv4 DNS servers instead of defaults
+      --dns-override-ipv6[=true|false]    use the configured IPv6 DNS servers instead of defaults
+  -h, --help[=true|false]                 help for update
+      --labels string                     Kubernetes labels in Engine text format (key=value); replace the existing set
+      --memory uint                       RAM per node in GiB (2 to 64)
+      --name string                       new node pool name
+      --operating-system string           operating system for nodes (Flatcar Linux)
+      --replicas uint                     desired number of nodes
+      --ssh-public-keys string            OpenSSH public keys in Engine text format; replace the existing set
+      --sync-source string                which system manages the node pool configuration: engine or cluster
+      --taints string                     Kubernetes taints in Engine text format (key=value:effect); replace the existing set
 ```
 
 ### SEE ALSO

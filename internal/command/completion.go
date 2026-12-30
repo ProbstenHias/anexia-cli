@@ -16,10 +16,11 @@ const completionTimeout = 5 * time.Second
 // CompleteIdentities completes names, codes and IDs from a context-aware listing.
 func CompleteIdentities(list func(context.Context, *cobra.Command, []string, string) ([]Identity, error)) cobra.CompletionFunc {
 	return func(cmd *cobra.Command, args []string, prefix string) ([]string, cobra.ShellCompDirective) {
-		ctx, cancel := context.WithTimeout(context.WithValue(cmd.Context(), completionLookup{}, new(int)), completionTimeout)
+		var truncated int
+		ctx, cancel := context.WithTimeout(context.WithValue(cmd.Context(), completionLookup{}, &truncated), completionTimeout)
 		defer cancel()
 		items, err := list(ctx, cmd, args, prefix)
-		if err != nil {
+		if err != nil || truncated != 0 {
 			return nil, cobra.ShellCompDirectiveNoFileComp
 		}
 		return identitySuggestions(items, prefix), cobra.ShellCompDirectiveNoFileComp
