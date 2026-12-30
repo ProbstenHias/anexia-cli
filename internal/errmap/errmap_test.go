@@ -295,7 +295,7 @@ func TestMessageAddsTokenHintForLegacyForbidden(t *testing.T) {
 
 	err := fmt.Errorf("listing tags: %w", responseError(http.StatusForbidden, "denied"))
 
-	assert.Equal(t, "listing tags: denied (403) (run 'anexia login'; --token and ANEXIA_TOKEN override the saved token)", errmap.Message(err))
+	assert.Equal(t, "listing tags: denied (403) (the token lacks permission for this operation; --token and ANEXIA_TOKEN override the saved token)", errmap.Message(err))
 }
 
 func TestMessageAddsTokenHint(t *testing.T) {
@@ -303,7 +303,7 @@ func TestMessageAddsTokenHint(t *testing.T) {
 
 	err := fmt.Errorf("listing locations: %w", api.ErrAccessDenied)
 
-	assert.Contains(t, errmap.Message(err), "run 'anexia login'; --token and ANEXIA_TOKEN override the saved token")
+	assert.Contains(t, errmap.Message(err), "the token lacks permission for this operation; --token and ANEXIA_TOKEN override the saved token")
 }
 
 func TestMessageAddsTokenHintForUnauthorized(t *testing.T) {
