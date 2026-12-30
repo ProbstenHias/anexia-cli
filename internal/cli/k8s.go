@@ -2,6 +2,7 @@ package cli
 
 import (
 	"net/url"
+	"strings"
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
@@ -46,6 +47,9 @@ func clusterCreateFlags(flags *pflag.FlagSet) func(*kubernetesv1.Cluster) error 
 			return errmap.Usagef("--location is required")
 		}
 
+		if strings.TrimSpace(*allowlist) == "" {
+			return errmap.Usagef("--api-server-allowlist must not be empty")
+		}
 		cluster.Name = *name
 		cluster.Location = corev1.Location{Identifier: *location}
 		cluster.Version = *version

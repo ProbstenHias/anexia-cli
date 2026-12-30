@@ -5,7 +5,10 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
+
+	sdkK8s "github.com/anexia/go-anxsdk/v2/kubernetes"
 
 	"github.com/spf13/cobra"
 	k8sv1 "go.anx.io/go-anxcloud/pkg/apis/kubernetes/v1"
@@ -143,6 +146,8 @@ func newK8sNodePoolUpdate(opts *globalOptions, columns []resource.Column[k8sv1.N
 		"autoscaler-min-nodes": {"autoscaler_min_nodes", "minimum node count when autoscaling"},
 		"autoscaler-max-nodes": {"autoscaler_max_nodes", "maximum node count when autoscaling"},
 	}
+	syncSources := []string{string(sdkK8s.SyncSourceEngine), string(sdkK8s.SyncSourceCluster)}
+	cpuTiers := []string{string(sdkK8s.CPUPerformanceTypeBestEffort), string(sdkK8s.CPUPerformanceTypeStandard), string(sdkK8s.CPUPerformanceTypeEnterprise), string(sdkK8s.CPUPerformanceTypePerformance), string(sdkK8s.CPUPerformanceTypePerformancePlus)}
 	update := command.Update(opts, "node pool", columns, func(ctx context.Context, cmd *cobra.Command, input string) (k8sv1.NodePool, error) {
 		var p k8sv1.NodePool
 		fields, err := k8sChanged(cmd, texts, bools)
@@ -151,6 +156,21 @@ func newK8sNodePoolUpdate(opts *globalOptions, columns []resource.Column[k8sv1.N
 		}
 		if name, ok := fields["name"].(*string); ok && strings.TrimSpace(*name) == "" {
 			return p, errmap.Usagef("--name must not be empty")
+		}
+		if tier, ok := fields["disk_performance_type"].(*string); ok {
+			normalized, err := k8sDiskTier("disk-performance-type", *tier)
+			if err != nil {
+				return p, err
+			}
+			*tier = normalized
+		}
+		for _, choice := range []struct {
+			flag    string
+			allowed []string
+		}{{"sync-source", syncSources}, {"cpu-performance-type", cpuTiers}} {
+			if value, ok := fields[texts[choice.flag].field].(*string); ok && !slices.Contains(choice.allowed, *value) {
+				return p, errmap.Usagef("--%s must be one of %s", choice.flag, strings.Join(choice.allowed, ", "))
+			}
 		}
 		for flag, setting := range numbers {
 			if !cmd.Flags().Changed(flag) {
@@ -204,8 +224,8 @@ func newK8sNodePoolUpdate(opts *globalOptions, columns []resource.Column[k8sv1.N
 	})
 	k8sSettingFlags(update, texts, bools)
 	update.Example = "  anexia k8s node-pool update 0123456789abcdef0123456789abcdef --replicas 3"
-	registerCompletion(update, "sync-source", command.CompleteValues("engine", "cluster"))
-	registerCompletion(update, "cpu-performance-type", command.CompleteValues("best-effort", "standard", "enterprise", "performance", "performance-plus"))
+	registerCompletion(update, "sync-source", command.CompleteValues(syncSources...))
+	registerCompletion(update, "cpu-performance-type", command.CompleteValues(cpuTiers...))
 	registerCompletion(update, "operating-system", command.CompleteValues("Flatcar Linux"))
 	registerCompletion(update, "disk-performance-type", k8sDiskTierCompletion())
 	for flag, setting := range numbers {
