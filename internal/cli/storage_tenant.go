@@ -114,5 +114,6 @@ func tenantUpdate(opts *globalOptions, columns []resource.Column[storage.Tenant]
 	})
 	update.Flags().StringVar(&description, "description", "", "tenant description")
 	update.Flags().Float64Var(&quota, "quota", 0, "quota in GiB (0 means unlimited)")
+	update.Example = "  anexia storage tenant update storefront --quota 100"
 	return update
 }

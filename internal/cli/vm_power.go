@@ -58,6 +58,9 @@ func newVMPower(opts *globalOptions, verb, help string, request powercontrol.Req
 		_, err = fmt.Fprintf(cmd.ErrOrStderr(), "%s %s for VM %q\n", message, verb, args[0])
 		return err
 	}
+	if verb == "restart" {
+		cmd.Example = "  anexia vm restart web-01 --wait --wait-timeout 5m"
+	}
 	return cmd
 }
 

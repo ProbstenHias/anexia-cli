@@ -191,8 +191,12 @@ func newK8sNodePoolChild(opts *globalOptions, noun string) *cobra.Command {
 		}
 	}
 	if noun == "disk" {
+		create.Example = "  anexia k8s node-pool disk create --node-pool workers --name data --size 40"
+		update.Example = "  anexia k8s node-pool disk update data --node-pool workers --size 80"
 		command.Required(create, "name", "size")
 	} else {
+		create.Example = "  anexia k8s node-pool network create --node-pool workers --name private --vlan 0123456789abcdef0123456789abcdef"
+		update.Example = "  anexia k8s node-pool network update private --node-pool workers --bandwidth-limit 1gbit"
 		command.Required(create, "name", "vlan")
 	}
 	return group

@@ -86,10 +86,14 @@ func (g *globalOptions) removeAccount(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	name := args[0]
-	if _, err := cfg.Account(name); err != nil {
+	account, err := cfg.Account(name)
+	if err != nil {
 		return err
 	}
 	if err := confirm.Prompt(cmd.InOrStdin(), cmd.ErrOrStderr(), fmt.Sprintf("remove account %q", name), g.assumeYes); err != nil {
+		return err
+	}
+	if err := g.deleteKeychain(name, account.TokenKeychain); err != nil {
 		return err
 	}
 	wasActive := name == cfg.ActiveName()

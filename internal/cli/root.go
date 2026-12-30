@@ -24,11 +24,19 @@ import (
 	"github.com/ProbstenHias/anexia-cli/internal/output"
 )
 
-// Deps holds the collaborators the command tree needs, so tests can substitute
-// the output streams.
+// Keychain stores tokens by an opaque entry key.
+type Keychain interface {
+	Get(key string) (string, error)
+	Set(key, token string) error
+	Delete(key string) error
+	Cleanup(key string) error
+}
+
+// Deps holds the output streams and token storage used by the command tree.
 type Deps struct {
-	Stdout io.Writer
-	Stderr io.Writer
+	Keychain Keychain
+	Stdout   io.Writer
+	Stderr   io.Writer
 }
 
 func (d Deps) stdout() io.Writer {
@@ -50,18 +58,20 @@ func (d Deps) stderr() io.Writer {
 // globalOptions holds the values of the persistent flags and implements the
 // resource.Env interface the generated commands run against.
 type globalOptions struct {
-	debug        bool
-	completing   bool
-	version      string
-	notices      io.Writer
-	configPath   string
-	outputFormat string
-	noHeaders    bool
-	query        string
-	columns      string
-	selection    output.Selection
-	assumeYes    bool
-	timeout      time.Duration
+	keychainTokens map[string]string
+	keychain       Keychain
+	debug          bool
+	version        string
+	notices        io.Writer
+	configPath     string
+	outputFormat   string
+	noHeaders      bool
+	query          string
+	columns        string
+	selection      output.Selection
+	assumeYes      bool
+	timeout        time.Duration
+	completing     bool
 }
 
 const requestTimeoutAnnotation = "anexia.request-timeout"
@@ -103,6 +113,15 @@ func (g *globalOptions) options(flags *pflag.FlagSet) (anx.Options, error) {
 		return anx.Options{}, err
 	}
 
+	if cfg.TokenKeychain != "" {
+		if g.completing {
+			return anx.Options{}, anx.ErrNoToken
+		}
+		cfg.Token, err = g.readKeychain(cfg.KeychainAccount, cfg.TokenKeychain)
+		if err != nil {
+			return anx.Options{}, err
+		}
+	}
 	return g.engineOptions(cfg.Token, cfg.APIBaseURL), nil
 }
 
@@ -210,7 +229,7 @@ func (g *globalOptions) Fail(err error) error {
 // NewRootCommand builds the anexia command tree.
 func NewRootCommand(d Deps) *cobra.Command {
 	info, _ := debug.ReadBuildInfo()
-	opts := &globalOptions{version: resolveVersion(version, info), notices: d.stderr()}
+	opts := &globalOptions{version: resolveVersion(version, info), notices: d.stderr(), keychain: d.Keychain}
 
 	root := &cobra.Command{
 		Use:   "anexia",
@@ -222,6 +241,7 @@ func NewRootCommand(d Deps) *cobra.Command {
 		// Only root defines this, so cobra runs it for every command in the
 		// tree and global flag values are checked exactly once.
 		PersistentPreRunE: func(cmd *cobra.Command, _ []string) error {
+			opts.keychainTokens = nil
 			if cmd.Name() == cobra.ShellCompRequestCmd {
 				opts.completing = true
 				opts.notices = io.Discard

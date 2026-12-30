@@ -23,7 +23,8 @@ import (
 
 func newLoginCommand(opts *globalOptions) *cobra.Command {
 	return &cobra.Command{
-		Use: "login", Short: "Verify and save an Anexia API token", Args: cobra.NoArgs,
+		Example: "  anexia login < token.txt",
+		Use:     "login", Short: "Verify and save an Anexia API token", Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			token, err := loginToken(cmd)
 			if err != nil {
@@ -51,13 +52,13 @@ func newLoginCommand(opts *globalOptions) *cobra.Command {
 			if _, err := sdk.V1().Core().Locations().List(ctx, paging.NewParams(1, 1), core.LocationListParams{}); err != nil {
 				return opts.Fail(loginVerificationError{cause: err, token: token})
 			}
-			account.Token, account.APIBaseURL = token, endpoint
-			stored.PutAccount(name, account)
-			if err := config.Save(path, stored); err != nil {
+			account.APIBaseURL = endpoint
+			where, err := opts.saveLogin(path, name, stored, account, token)
+			if where == "" {
 				return err
 			}
-			_, err = fmt.Fprintf(cmd.ErrOrStderr(), "verified and saved your API token for account %q\n", name)
-			return err
+			_, noticeErr := fmt.Fprintf(cmd.ErrOrStderr(), "verified and saved your API token for account %q in %s\n", name, where)
+			return errors.Join(err, noticeErr)
 		},
 	}
 }

@@ -47,6 +47,7 @@ func newKubernetesClusterUpgradeCommand(opts *globalOptions) *cobra.Command {
 		Long:  "Trigger the upgrade of a cluster to the next Kubernetes minor version. The Engine picks the version. Use --wait to wait for the rollout.",
 		Args:  cobra.ExactArgs(1),
 	}
+	cmd.Example = "  # Trigger the next Kubernetes minor version without waiting for the rollout.\n  anexia k8s cluster upgrade 0123456789abcdef0123456789abcdef"
 	wait, _ := command.WaitFlags(cmd)
 	cmd.RunE = func(cmd *cobra.Command, args []string) error {
 		if err := k8sValidateWait(cmd); err != nil {

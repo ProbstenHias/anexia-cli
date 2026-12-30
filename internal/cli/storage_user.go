@@ -153,5 +153,7 @@ func newStorageUser(opts *globalOptions) *cobra.Command {
 	update.Flags().BoolVar(&updateEnabled, "enabled", false, "set whether the user is enabled")
 	noun.AddCommand(create, update, storageRemove(opts, "user", storageUserObject, storageUserIdentity))
 	completeStorageSelectors(noun, storageCompletion(opts, storageUserObject(""), storageUserIdentity))
+	create.Example = "  anexia storage user create --name backup --full-name 'Backup service' --backend Europe --tenant storefront"
+	update.Example = "  anexia storage user update backup --full-name 'Nightly backup service'"
 	return noun
 }

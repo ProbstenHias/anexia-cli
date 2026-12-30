@@ -16,15 +16,17 @@ import (
 // Keys lists every recognized configuration key, in display order.
 var Keys = []string{"token", "api_base_url", "location", "active_account"}
 
-var fileKeys = append(slices.Clone(Keys), "accounts")
+var fileKeys = append(slices.Clone(Keys), "accounts", "token_keychain")
 
 // Config holds the persisted and resolved settings for anexia.
 type Config struct {
-	Location      string             `yaml:"location,omitempty"`
-	Token         string             `yaml:"token,omitempty"`
-	APIBaseURL    string             `yaml:"api_base_url,omitempty"`
-	Accounts      map[string]Account `yaml:"accounts,omitempty"`
-	ActiveAccount string             `yaml:"active_account,omitempty"`
+	TokenKeychain   string             `yaml:"token_keychain,omitempty"`
+	KeychainAccount string             `yaml:"-"`
+	Location        string             `yaml:"location,omitempty"`
+	Token           string             `yaml:"token,omitempty"`
+	APIBaseURL      string             `yaml:"api_base_url,omitempty"`
+	Accounts        map[string]Account `yaml:"accounts,omitempty"`
+	ActiveAccount   string             `yaml:"active_account,omitempty"`
 }
 
 func unknownKeyError(key string) error {
@@ -169,7 +171,7 @@ func validateConfig(root *goyaml.Node) error {
 			return unknownKeyError(key)
 		}
 	}
-	if err := validateScalars(root, "config", Keys); err != nil {
+	if err := validateScalars(root, "config", append(slices.Clone(Keys), "token_keychain")); err != nil {
 		return err
 	}
 	accounts, found := mappingValue(root, "accounts", make(map[*goyaml.Node]bool))
@@ -192,7 +194,7 @@ func validateConfig(root *goyaml.Node) error {
 		if !ok {
 			return fmt.Errorf("account %q must have string keys", name)
 		}
-		keys := []string{"token", "api_base_url", "location"}
+		keys := []string{"token", "api_base_url", "location", "token_keychain"}
 		for key := range fields {
 			if !slices.Contains(keys, key) {
 				return fmt.Errorf("field %s not found in account %q", key, name)
@@ -286,7 +288,7 @@ func (c *Config) SetForAccount(key, value string, selected *string) error {
 		}
 		switch key {
 		case "token":
-			a.Token = value
+			a.Token, a.TokenKeychain = value, ""
 		case "api_base_url":
 			a.APIBaseURL = value
 		case "location":
@@ -315,7 +317,7 @@ func (c Config) GetForAccount(key string, selected *string) (string, error) {
 			return "", err
 		}
 		if key == "token" {
-			return Mask(a.Token), nil
+			return a.TokenDisplay(), nil
 		}
 		if key == "location" {
 			return a.Location, nil
@@ -328,10 +330,12 @@ func (c Config) GetForAccount(key string, selected *string) (string, error) {
 
 // Redacted returns a copy of c with the token masked.
 func (c Config) Redacted() Config {
-	c.Token = Mask(c.Token)
+	c.Token = (Account{Token: c.Token, TokenKeychain: c.TokenKeychain}).TokenDisplay()
+	c.TokenKeychain = ""
 	c.Accounts = maps.Clone(c.Accounts)
 	for name, a := range c.Accounts {
-		a.Token = Mask(a.Token)
+		a.Token = a.TokenDisplay()
+		a.TokenKeychain = ""
 		c.Accounts[name] = a
 	}
 

@@ -290,6 +290,7 @@ func addressCreate(opts *globalOptions) *cobra.Command {
 	registerCompletion(cmd, "role", command.CompleteValues("default", "reserved", "gateway", "router"))
 	command.Required(cmd, "prefix", "address")
 	wait, timeout = command.WaitFlags(cmd)
+	cmd.Example = "  anexia address create --prefix 192.0.2.0/24 --address 192.0.2.10"
 	return reportNetworkCreateWaitError(cmd, opts)
 }
 
@@ -337,6 +338,7 @@ func addressUpdate(opts *globalOptions) *cobra.Command {
 	cmd.Flags().StringVar(&rdns, "rdns", "", "reverse DNS name; empty clears it")
 	cmd.Flags().StringVar(&role, "role", "", "address role")
 	registerCompletion(cmd, "role", command.CompleteValues("default", "reserved", "gateway", "router"))
+	cmd.Example = "  anexia address update 192.0.2.10 --rdns web.example.com"
 	return cmd
 }
 
@@ -443,6 +445,7 @@ func addressReserve(opts *globalOptions) *cobra.Command {
 	flags.StringSliceVar(&ips, "ip", nil, "specific IP addresses to reserve (repeat or comma-separate)")
 	command.Required(cmd, "vlan")
 	opts.requirePlacementLocation(cmd)
+	cmd.Example = "  anexia address reserve --location ANX04 --vlan VLAN1234 --count 2"
 	return output.Selectable(cmd, true, columns...)
 }
 

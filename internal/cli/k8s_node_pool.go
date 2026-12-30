@@ -94,6 +94,7 @@ func newKubernetesNodePoolCommand(opts *globalOptions) *cobra.Command {
 		p.Cluster.KubeConfig = nil
 		return p, nil
 	})
+	create.Example = "  anexia k8s node-pool create --cluster 0123456789abcdef0123456789abcdef --name workers --cpus 2 --memory 4 --disk 40 --replicas 2"
 	fill = nodePoolCreateFlags(create.Flags())
 	command.Required(create, "name", "cluster", "cpus", "memory", "disk")
 	command.WaitFlags(create)

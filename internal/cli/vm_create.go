@@ -108,6 +108,7 @@ func newVMCreate(opts *globalOptions) *cobra.Command {
 	command.Required(cmd, "name", "template", "cpus", "memory", "disk", "vlan")
 	opts.requirePlacementLocation(cmd)
 	wait, timeout = command.WaitFlags(cmd)
+	cmd.Example = "  anexia vm create --name web-01 --location ANX04 --template 'Ubuntu 24.04' --cpus 2 --memory 4 --disk 40 --vlan VLAN1234 --ssh-key ~/.ssh/id_ed25519.pub --wait"
 	return cmd
 }
 

@@ -75,6 +75,7 @@ func newK8sClusterSettings(opts *globalOptions, columns []resource.Column[k8sv1.
 		c.KubeConfig = nil
 		return c, nil
 	})
+	update.Example = "  anexia k8s cluster update 0123456789abcdef0123456789abcdef --enable-autoscaling"
 	k8sSettingFlags(update, texts, bools)
 	return update
 }
@@ -202,6 +203,7 @@ func newK8sNodePoolUpdate(opts *globalOptions, columns []resource.Column[k8sv1.N
 		return p, nil
 	})
 	k8sSettingFlags(update, texts, bools)
+	update.Example = "  anexia k8s node-pool update 0123456789abcdef0123456789abcdef --replicas 3"
 	registerCompletion(update, "sync-source", command.CompleteValues("engine", "cluster"))
 	registerCompletion(update, "cpu-performance-type", command.CompleteValues("best-effort", "standard", "enterprise", "performance", "performance-plus"))
 	registerCompletion(update, "operating-system", command.CompleteValues("Flatcar Linux"))

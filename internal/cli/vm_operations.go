@@ -88,6 +88,7 @@ func newVMList(opts *globalOptions) *cobra.Command {
 	cmd.Flags().StringVar(&location, "location", "", "location code, name or ID")
 	registerCompletion(cmd, "location", locationCompletion(opts))
 	cmd.MarkFlagsMutuallyExclusive("name", "tag")
+	cmd.Example = "  anexia vm list --columns name,location\n  anexia vm list -o json --query '.[].name'"
 	return cmd
 }
 
