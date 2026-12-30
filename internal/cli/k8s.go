@@ -34,8 +34,8 @@ func clusterCreateFlags(flags *pflag.FlagSet) func(*kubernetesv1.Cluster) error 
 	lbaas := flags.Bool("enable-lbaas", false, "enable LBaaS")
 	autoscaling := flags.Bool("enable-autoscaling", false, "enable autoscaling")
 	internalPrefix := flags.String("internal-ipv4-prefix", "", "existing prefix CIDR or identifier; turns off automatic management of this prefix")
-	externalPrefix := flags.String("external-ipv4-prefix", "", "existing prefix CIDR or identifier; turns off automatic management of this prefix")
-	externalIPv6Prefix := flags.String("external-ipv6-prefix", "", "existing prefix CIDR or identifier; turns off automatic management of this prefix")
+	externalPrefix := flags.String("external-ipv4-prefix", "", "existing prefix CIDR or identifier; turns off automatic management of this prefix; must be on a different VLAN from the internal IPv4 prefix")
+	externalIPv6Prefix := flags.String("external-ipv6-prefix", "", "existing prefix CIDR or identifier; turns off automatic management of this prefix; must be on a different VLAN from the internal IPv4 prefix")
 	allowlist := flags.String("api-server-allowlist", "", "space-separated CIDRs allowed to access the API server")
 
 	return func(cluster *kubernetesv1.Cluster) error {
@@ -88,4 +88,24 @@ func validateKubeconfigCluster(id string) error {
 		return errmap.Usagef("invalid cluster identifier %q", id)
 	}
 	return nil
+}
+
+type k8sListItem struct {
+	Name       string `json:"name"`
+	Identifier string `json:"identifier"`
+}
+
+func k8sListColumns() []resource.Column[k8sListItem] {
+	return []resource.Column[k8sListItem]{
+		{Name: "name", Value: func(i *k8sListItem) string { return i.Name }},
+		{Name: "identifier", Value: func(i *k8sListItem) string { return i.Identifier }},
+	}
+}
+
+func k8sListItems[T any](items []T, summarize func(T) k8sListItem) []k8sListItem {
+	result := make([]k8sListItem, len(items))
+	for i, item := range items {
+		result[i] = summarize(item)
+	}
+	return result
 }

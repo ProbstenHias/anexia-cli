@@ -31,7 +31,7 @@ func newKubernetesNodePoolCommand(opts *globalOptions) *cobra.Command {
 		{Name: "identifier", Value: func(p *kubernetesv1.NodePool) string { return p.Identifier }},
 	}
 	var cluster string
-	list := command.List(opts, "node pools", columns, func(ctx context.Context, cmd *cobra.Command, limit int) ([]kubernetesv1.NodePool, error) {
+	list := command.List(opts, "node pools", k8sListColumns(), func(ctx context.Context, cmd *cobra.Command, limit int) ([]k8sListItem, error) {
 		a, err := opts.API(cmd.Flags())
 		if err != nil {
 			return nil, err
@@ -44,7 +44,8 @@ func newKubernetesNodePoolCommand(opts *globalOptions) *cobra.Command {
 			}
 			filter.Cluster.Identifier = id
 		}
-		return k8sNodePools(ctx, cmd, a, &filter, limit)
+		items, err := k8sNodePools(ctx, cmd, a, &filter, limit)
+		return k8sListItems(items, func(p kubernetesv1.NodePool) k8sListItem { return k8sListItem{Name: p.Name, Identifier: p.Identifier} }), err
 	})
 	list.Flags().StringVar(&cluster, "cluster", "", "only list pools in this cluster (name or identifier)")
 	read := func(ctx context.Context, cmd *cobra.Command, input string) (kubernetesv1.NodePool, error) {

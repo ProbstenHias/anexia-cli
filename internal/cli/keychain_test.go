@@ -267,7 +267,7 @@ func TestKeychainReadOnceForClusterCreate(t *testing.T) {
 	defer srv.Close()
 	_, _, err := runKeychain(t, k, "login", "--token", "test-keychain-secret", "--api-base-url", srv.URL)
 	require.NoError(t, err)
-	_, _, err = runKeychain(t, k, "k8s", "cluster", "create", "--name", "demo", "--location", "0123456789abcdef0123456789abcdef")
+	_, _, err = runKeychain(t, k, "k8s", "cluster", "create", "--api-server-allowlist", "192.0.2.0/24", "--name", "demo", "--location", "0123456789abcdef0123456789abcdef")
 	require.NoError(t, err)
 	require.Equal(t, 1, k.reads)
 }

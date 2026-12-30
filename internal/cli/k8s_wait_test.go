@@ -18,7 +18,7 @@ func TestK8sCreateWaitReportsExistingResource(t *testing.T) {
 		noun, path string
 		flags      []string
 	}{
-		{"cluster", "cluster", []string{"--location", id}},
+		{"cluster", "cluster", []string{"--location", id, "--api-server-allowlist", "192.0.2.0/24"}},
 		{"node-pool", "node_pool", []string{"--cluster", id, "--cpus", "2", "--memory", "4", "--disk", "20"}},
 	} {
 		for _, state := range []struct {

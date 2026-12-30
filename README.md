@@ -180,6 +180,14 @@ See the [command reference](docs/commands.md) for every command, argument, and f
 | Inventory and accounts | `resource`, `tag`, `service`, `user`, `permission-group` |
 | Local setup | `login`, `config`, `completion`, `version` |
 
+### Kubernetes clusters
+
+Cluster creation requires the API server CIDR allowlist. Replace the example CIDR with the network that needs access.
+
+```sh
+anexia k8s cluster create --name storefront --location ANX04 --api-server-allowlist 192.0.2.0/24
+```
+
 ## Use with coding agents
 
 Install the [Anexia CLI skill](skills/anexia-cli/SKILL.md) in your agent project after installing `anexia`:

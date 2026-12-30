@@ -41,7 +41,7 @@ func TestK8sClusterCreateResolvesPrefixCIDR(t *testing.T) {
 		}
 	}))
 	t.Cleanup(srv.Close)
-	_, _, err := run(t, "k8s", "cluster", "create", "--name", "demo", "--location", "11111111111111111111111111111111", "--internal-ipv4-prefix", "10.42.0.0/24", "--token", "tok", "--api-base-url", srv.URL)
+	_, _, err := run(t, "k8s", "cluster", "create", "--api-server-allowlist", "192.0.2.0/24", "--name", "demo", "--location", "11111111111111111111111111111111", "--internal-ipv4-prefix", "10.42.0.0/24", "--token", "tok", "--api-base-url", srv.URL)
 	require.NoError(t, err)
 	require.Equal(t, prefixID, prefix)
 }

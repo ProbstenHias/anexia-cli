@@ -61,6 +61,9 @@ The usual default is 30s; a command can set a longer default.
   (default 15m), not by `--timeout`. Without it the message says "started", not "done".
 - Secrets are read from stdin, a file or a hidden prompt, not only from a flag.
 
+Kubernetes cluster creation requires `--api-server-allowlist`. Existing external
+prefixes must be on a different VLAN from the internal IPv4 prefix.
+
 ## Output
 
 - `api` streams successful responses to stdout unchanged, regardless of `--output`.
