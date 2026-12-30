@@ -40,6 +40,7 @@ anexia [flags]
 * [anexia dns](#anexia-dns)	 - CloudDNS zones and records
 * [anexia function](#anexia-function)	 - Manage e5e functions and applications
 * [anexia k8s](#anexia-k8s)	 - Kubernetes clusters, node pools, and kubeconfigs
+* [anexia lb](#anexia-lb)	 - Load balancing
 * [anexia location](#anexia-location)	 - Work with Anexia locations
 * [anexia login](#anexia-login)	 - Verify and save an Anexia API token
 * [anexia logout](#anexia-logout)	 - Remove the saved API token without revoking it at the Engine
@@ -2518,6 +2519,1235 @@ anexia k8s node-pool update <name-or-id> [flags]
 ### SEE ALSO
 
 * [anexia k8s node-pool](#anexia-k8s-node-pool)	 - Work with Kubernetes node pools
+
+## anexia lb
+
+Load balancing
+
+```
+anexia lb [flags]
+```
+
+### Options
+
+```
+  -h, --help[=true|false]   help for lb
+```
+
+### SEE ALSO
+
+* [anexia](#anexia)	 - Command-line interface for the Anexia Engine API
+* [anexia lb acl](#anexia-lb-acl)	 - Manage acls
+* [anexia lb backend](#anexia-lb-backend)	 - Manage backends
+* [anexia lb backend-switching-rule](#anexia-lb-backend-switching-rule)	 - Read backend switching rules
+* [anexia lb bind](#anexia-lb-bind)	 - Manage binds
+* [anexia lb certificate](#anexia-lb-certificate)	 - Read certificates
+* [anexia lb frontend](#anexia-lb-frontend)	 - Manage frontends
+* [anexia lb load-balancer](#anexia-lb-load-balancer)	 - Manage load balancers
+* [anexia lb map](#anexia-lb-map)	 - Read maps
+* [anexia lb rule](#anexia-lb-rule)	 - Manage rules
+* [anexia lb server](#anexia-lb-server)	 - Manage servers
+
+## anexia lb acl
+
+Manage acls
+
+```
+anexia lb acl [flags]
+```
+
+### Options
+
+```
+  -h, --help[=true|false]   help for acl
+```
+
+### SEE ALSO
+
+* [anexia lb](#anexia-lb)	 - Load balancing
+* [anexia lb acl create](#anexia-lb-acl-create)	 - Create acl
+* [anexia lb acl delete](#anexia-lb-acl-delete)	 - Delete acl
+* [anexia lb acl get](#anexia-lb-acl-get)	 - Get acl
+* [anexia lb acl list](#anexia-lb-acl-list)	 - List acls
+* [anexia lb acl update](#anexia-lb-acl-update)	 - Update acl
+
+## anexia lb acl create
+
+Create acl
+
+```
+anexia lb acl create [flags]
+```
+
+### Examples
+
+```
+  anexia lb acl create --name allow-office --index 0 --criterion src --value 192.0.2.0/24 --frontend 0123456789abcdef0123456789abcdef
+```
+
+### Options
+
+```
+      --backend string          backend name or identifier (choose one parent)
+      --criterion string        match criterion (required)
+      --frontend string         frontend name or identifier (choose one parent)
+  -h, --help[=true|false]       help for create
+      --index int               rule position (required)
+      --name string             ACL name (required)
+      --value string            match value (required)
+      --wait[=true|false]       wait for completion
+      --wait-timeout duration   maximum time to wait for completion (default 15m0s)
+```
+
+### SEE ALSO
+
+* [anexia lb acl](#anexia-lb-acl)	 - Manage acls
+
+## anexia lb acl delete
+
+Delete acl
+
+```
+anexia lb acl delete <name-or-id> [flags]
+```
+
+### Options
+
+```
+      --backend string          backend name or identifier
+      --frontend string         frontend name or identifier
+  -h, --help[=true|false]       help for delete
+      --wait[=true|false]       wait for completion
+      --wait-timeout duration   maximum time to wait for completion (default 15m0s)
+```
+
+### SEE ALSO
+
+* [anexia lb acl](#anexia-lb-acl)	 - Manage acls
+
+## anexia lb acl get
+
+Get acl
+
+```
+anexia lb acl get <name-or-id> [flags]
+```
+
+### Options
+
+```
+      --backend string      backend name or identifier
+      --frontend string     frontend name or identifier
+  -h, --help[=true|false]   help for get
+```
+
+### SEE ALSO
+
+* [anexia lb acl](#anexia-lb-acl)	 - Manage acls
+
+## anexia lb acl list
+
+List acls
+
+```
+anexia lb acl list [flags]
+```
+
+### Options
+
+```
+      --backend string      filter by backend name or identifier
+      --frontend string     filter by frontend name or identifier
+  -h, --help[=true|false]   help for list
+      --limit int           maximum results (0 means all)
+```
+
+### SEE ALSO
+
+* [anexia lb acl](#anexia-lb-acl)	 - Manage acls
+
+## anexia lb acl update
+
+Update acl
+
+```
+anexia lb acl update <name-or-id> [flags]
+```
+
+### Examples
+
+```
+  anexia lb acl update 0123456789abcdef0123456789abcdef --name renamed
+```
+
+### Options
+
+```
+      --backend string          backend name or identifier
+      --criterion string        match criterion
+      --frontend string         frontend name or identifier
+  -h, --help[=true|false]       help for update
+      --index int               rule position
+      --name string             ACL name
+      --value string            match value
+      --wait[=true|false]       wait for completion
+      --wait-timeout duration   maximum time to wait for completion (default 15m0s)
+```
+
+### SEE ALSO
+
+* [anexia lb acl](#anexia-lb-acl)	 - Manage acls
+
+## anexia lb backend
+
+Manage backends
+
+```
+anexia lb backend [flags]
+```
+
+### Options
+
+```
+  -h, --help[=true|false]   help for backend
+```
+
+### SEE ALSO
+
+* [anexia lb](#anexia-lb)	 - Load balancing
+* [anexia lb backend create](#anexia-lb-backend-create)	 - Create backend
+* [anexia lb backend delete](#anexia-lb-backend-delete)	 - Delete backend
+* [anexia lb backend get](#anexia-lb-backend-get)	 - Get backend
+* [anexia lb backend list](#anexia-lb-backend-list)	 - List backends
+* [anexia lb backend update](#anexia-lb-backend-update)	 - Update backend
+
+## anexia lb backend create
+
+Create backend
+
+```
+anexia lb backend create [flags]
+```
+
+### Examples
+
+```
+  anexia lb backend create --name app --mode http --load-balancer 0123456789abcdef0123456789abcdef
+```
+
+### Options
+
+```
+      --health-check string       health check configuration
+  -h, --help[=true|false]         help for create
+      --load-balancer string      load balancer name or identifier (required)
+      --mode string               backend mode (tcp, http) (required)
+      --name string               backend name (required)
+      --server-timeout duration   server timeout (whole milliseconds)
+      --wait[=true|false]         wait for completion
+      --wait-timeout duration     maximum time to wait for completion (default 15m0s)
+```
+
+### SEE ALSO
+
+* [anexia lb backend](#anexia-lb-backend)	 - Manage backends
+
+## anexia lb backend delete
+
+Delete backend
+
+```
+anexia lb backend delete <name-or-id> [flags]
+```
+
+### Options
+
+```
+  -h, --help[=true|false]       help for delete
+      --load-balancer string    load-balancer name or identifier
+      --wait[=true|false]       wait for completion
+      --wait-timeout duration   maximum time to wait for completion (default 15m0s)
+```
+
+### SEE ALSO
+
+* [anexia lb backend](#anexia-lb-backend)	 - Manage backends
+
+## anexia lb backend get
+
+Get backend
+
+```
+anexia lb backend get <name-or-id> [flags]
+```
+
+### Options
+
+```
+  -h, --help[=true|false]      help for get
+      --load-balancer string   load-balancer name or identifier
+```
+
+### SEE ALSO
+
+* [anexia lb backend](#anexia-lb-backend)	 - Manage backends
+
+## anexia lb backend list
+
+List backends
+
+```
+anexia lb backend list [flags]
+```
+
+### Options
+
+```
+  -h, --help[=true|false]      help for list
+      --limit int              maximum results (0 means all)
+      --load-balancer string   filter by load-balancer name or identifier
+```
+
+### SEE ALSO
+
+* [anexia lb backend](#anexia-lb-backend)	 - Manage backends
+
+## anexia lb backend update
+
+Update backend
+
+```
+anexia lb backend update <name-or-id> [flags]
+```
+
+### Examples
+
+```
+  anexia lb backend update 0123456789abcdef0123456789abcdef --name renamed
+```
+
+### Options
+
+```
+      --health-check string       health check configuration
+  -h, --help[=true|false]         help for update
+      --load-balancer string      load-balancer name or identifier
+      --mode string               backend mode (tcp, http)
+      --name string               backend name
+      --server-timeout duration   server timeout (whole milliseconds)
+      --wait[=true|false]         wait for completion
+      --wait-timeout duration     maximum time to wait for completion (default 15m0s)
+```
+
+### SEE ALSO
+
+* [anexia lb backend](#anexia-lb-backend)	 - Manage backends
+
+## anexia lb backend-switching-rule
+
+Read backend switching rules
+
+```
+anexia lb backend-switching-rule [flags]
+```
+
+### Options
+
+```
+  -h, --help[=true|false]   help for backend-switching-rule
+```
+
+### SEE ALSO
+
+* [anexia lb](#anexia-lb)	 - Load balancing
+* [anexia lb backend-switching-rule get](#anexia-lb-backend-switching-rule-get)	 - Get backend-switching-rule
+* [anexia lb backend-switching-rule list](#anexia-lb-backend-switching-rule-list)	 - List backend-switching-rules
+
+## anexia lb backend-switching-rule get
+
+Get backend-switching-rule
+
+```
+anexia lb backend-switching-rule get <name-or-id> [flags]
+```
+
+### Options
+
+```
+  -h, --help[=true|false]   help for get
+```
+
+### SEE ALSO
+
+* [anexia lb backend-switching-rule](#anexia-lb-backend-switching-rule)	 - Read backend switching rules
+
+## anexia lb backend-switching-rule list
+
+List backend-switching-rules
+
+```
+anexia lb backend-switching-rule list [flags]
+```
+
+### Options
+
+```
+  -h, --help[=true|false]   help for list
+      --limit int           maximum results (0 means all)
+```
+
+### SEE ALSO
+
+* [anexia lb backend-switching-rule](#anexia-lb-backend-switching-rule)	 - Read backend switching rules
+
+## anexia lb bind
+
+Manage binds
+
+```
+anexia lb bind [flags]
+```
+
+### Options
+
+```
+  -h, --help[=true|false]   help for bind
+```
+
+### SEE ALSO
+
+* [anexia lb](#anexia-lb)	 - Load balancing
+* [anexia lb bind create](#anexia-lb-bind-create)	 - Create bind
+* [anexia lb bind delete](#anexia-lb-bind-delete)	 - Delete bind
+* [anexia lb bind get](#anexia-lb-bind-get)	 - Get bind
+* [anexia lb bind list](#anexia-lb-bind-list)	 - List binds
+* [anexia lb bind update](#anexia-lb-bind-update)	 - Update bind
+
+## anexia lb bind create
+
+Create bind
+
+```
+anexia lb bind create [flags]
+```
+
+### Examples
+
+```
+  anexia lb bind create --name https --address 192.0.2.10 --port 443 --frontend 0123456789abcdef0123456789abcdef
+```
+
+### Options
+
+```
+      --address string            bind IP address (required)
+      --certificate-path string   certificate path on the load balancer
+      --frontend string           frontend name or identifier (required)
+  -h, --help[=true|false]         help for create
+      --name string               bind name (required)
+      --port int                  listener port (required)
+      --tls[=true|false]          enable TLS
+      --wait[=true|false]         wait for completion
+      --wait-timeout duration     maximum time to wait for completion (default 15m0s)
+```
+
+### SEE ALSO
+
+* [anexia lb bind](#anexia-lb-bind)	 - Manage binds
+
+## anexia lb bind delete
+
+Delete bind
+
+```
+anexia lb bind delete <name-or-id> [flags]
+```
+
+### Options
+
+```
+      --frontend string         frontend name or identifier
+  -h, --help[=true|false]       help for delete
+      --wait[=true|false]       wait for completion
+      --wait-timeout duration   maximum time to wait for completion (default 15m0s)
+```
+
+### SEE ALSO
+
+* [anexia lb bind](#anexia-lb-bind)	 - Manage binds
+
+## anexia lb bind get
+
+Get bind
+
+```
+anexia lb bind get <name-or-id> [flags]
+```
+
+### Options
+
+```
+      --frontend string     frontend name or identifier
+  -h, --help[=true|false]   help for get
+```
+
+### SEE ALSO
+
+* [anexia lb bind](#anexia-lb-bind)	 - Manage binds
+
+## anexia lb bind list
+
+List binds
+
+```
+anexia lb bind list [flags]
+```
+
+### Options
+
+```
+      --frontend string     filter by frontend name or identifier
+  -h, --help[=true|false]   help for list
+      --limit int           maximum results (0 means all)
+```
+
+### SEE ALSO
+
+* [anexia lb bind](#anexia-lb-bind)	 - Manage binds
+
+## anexia lb bind update
+
+Update bind
+
+```
+anexia lb bind update <name-or-id> [flags]
+```
+
+### Examples
+
+```
+  anexia lb bind update 0123456789abcdef0123456789abcdef --name renamed
+```
+
+### Options
+
+```
+      --address string            bind IP address
+      --certificate-path string   certificate path on the load balancer
+      --frontend string           frontend name or identifier
+  -h, --help[=true|false]         help for update
+      --name string               bind name
+      --port int                  listener port
+      --tls[=true|false]          enable TLS
+      --wait[=true|false]         wait for completion
+      --wait-timeout duration     maximum time to wait for completion (default 15m0s)
+```
+
+### SEE ALSO
+
+* [anexia lb bind](#anexia-lb-bind)	 - Manage binds
+
+## anexia lb certificate
+
+Read certificates
+
+```
+anexia lb certificate [flags]
+```
+
+### Options
+
+```
+  -h, --help[=true|false]   help for certificate
+```
+
+### SEE ALSO
+
+* [anexia lb](#anexia-lb)	 - Load balancing
+* [anexia lb certificate get](#anexia-lb-certificate-get)	 - Get certificate
+* [anexia lb certificate list](#anexia-lb-certificate-list)	 - List certificates
+
+## anexia lb certificate get
+
+Get certificate
+
+```
+anexia lb certificate get <name-or-id> [flags]
+```
+
+### Options
+
+```
+  -h, --help[=true|false]   help for get
+```
+
+### SEE ALSO
+
+* [anexia lb certificate](#anexia-lb-certificate)	 - Read certificates
+
+## anexia lb certificate list
+
+List certificates
+
+```
+anexia lb certificate list [flags]
+```
+
+### Options
+
+```
+  -h, --help[=true|false]   help for list
+      --limit int           maximum results (0 means all)
+```
+
+### SEE ALSO
+
+* [anexia lb certificate](#anexia-lb-certificate)	 - Read certificates
+
+## anexia lb frontend
+
+Manage frontends
+
+```
+anexia lb frontend [flags]
+```
+
+### Options
+
+```
+  -h, --help[=true|false]   help for frontend
+```
+
+### SEE ALSO
+
+* [anexia lb](#anexia-lb)	 - Load balancing
+* [anexia lb frontend create](#anexia-lb-frontend-create)	 - Create frontend
+* [anexia lb frontend delete](#anexia-lb-frontend-delete)	 - Delete frontend
+* [anexia lb frontend get](#anexia-lb-frontend-get)	 - Get frontend
+* [anexia lb frontend list](#anexia-lb-frontend-list)	 - List frontends
+* [anexia lb frontend update](#anexia-lb-frontend-update)	 - Update frontend
+
+## anexia lb frontend create
+
+Create frontend
+
+```
+anexia lb frontend create [flags]
+```
+
+### Examples
+
+```
+  anexia lb frontend create --name public --mode http --load-balancer 0123456789abcdef0123456789abcdef
+```
+
+### Options
+
+```
+      --client-timeout duration   client timeout
+      --default-backend string    default backend name or identifier
+  -h, --help[=true|false]         help for create
+      --load-balancer string      load balancer name or identifier (required)
+      --mode string               frontend mode (tcp, http) (required)
+      --name string               frontend name (required)
+      --wait[=true|false]         wait for completion
+      --wait-timeout duration     maximum time to wait for completion (default 15m0s)
+```
+
+### SEE ALSO
+
+* [anexia lb frontend](#anexia-lb-frontend)	 - Manage frontends
+
+## anexia lb frontend delete
+
+Delete frontend
+
+```
+anexia lb frontend delete <name-or-id> [flags]
+```
+
+### Options
+
+```
+  -h, --help[=true|false]       help for delete
+      --load-balancer string    load-balancer name or identifier
+      --wait[=true|false]       wait for completion
+      --wait-timeout duration   maximum time to wait for completion (default 15m0s)
+```
+
+### SEE ALSO
+
+* [anexia lb frontend](#anexia-lb-frontend)	 - Manage frontends
+
+## anexia lb frontend get
+
+Get frontend
+
+```
+anexia lb frontend get <name-or-id> [flags]
+```
+
+### Options
+
+```
+  -h, --help[=true|false]      help for get
+      --load-balancer string   load-balancer name or identifier
+```
+
+### SEE ALSO
+
+* [anexia lb frontend](#anexia-lb-frontend)	 - Manage frontends
+
+## anexia lb frontend list
+
+List frontends
+
+```
+anexia lb frontend list [flags]
+```
+
+### Options
+
+```
+  -h, --help[=true|false]      help for list
+      --limit int              maximum results (0 means all)
+      --load-balancer string   filter by load-balancer name or identifier
+```
+
+### SEE ALSO
+
+* [anexia lb frontend](#anexia-lb-frontend)	 - Manage frontends
+
+## anexia lb frontend update
+
+Update frontend
+
+```
+anexia lb frontend update <name-or-id> [flags]
+```
+
+### Examples
+
+```
+  anexia lb frontend update 0123456789abcdef0123456789abcdef --name renamed
+```
+
+### Options
+
+```
+      --client-timeout duration   client timeout
+      --default-backend string    default backend name or identifier
+  -h, --help[=true|false]         help for update
+      --load-balancer string      load-balancer name or identifier
+      --mode string               frontend mode (tcp, http)
+      --name string               frontend name
+      --wait[=true|false]         wait for completion
+      --wait-timeout duration     maximum time to wait for completion (default 15m0s)
+```
+
+### SEE ALSO
+
+* [anexia lb frontend](#anexia-lb-frontend)	 - Manage frontends
+
+## anexia lb load-balancer
+
+Manage load balancers
+
+```
+anexia lb load-balancer [flags]
+```
+
+### Options
+
+```
+  -h, --help[=true|false]   help for load-balancer
+```
+
+### SEE ALSO
+
+* [anexia lb](#anexia-lb)	 - Load balancing
+* [anexia lb load-balancer create](#anexia-lb-load-balancer-create)	 - Create load-balancer
+* [anexia lb load-balancer delete](#anexia-lb-load-balancer-delete)	 - Delete load-balancer
+* [anexia lb load-balancer get](#anexia-lb-load-balancer-get)	 - Get load-balancer
+* [anexia lb load-balancer list](#anexia-lb-load-balancer-list)	 - List load-balancers
+* [anexia lb load-balancer update](#anexia-lb-load-balancer-update)	 - Update load-balancer
+
+## anexia lb load-balancer create
+
+Create load-balancer
+
+```
+anexia lb load-balancer create [flags]
+```
+
+### Examples
+
+```
+  anexia lb load-balancer create --name edge --address 192.0.2.10
+```
+
+### Options
+
+```
+      --address string          load balancer IP address (required)
+  -h, --help[=true|false]       help for create
+      --name string             load balancer name (required)
+      --wait[=true|false]       wait for completion
+      --wait-timeout duration   maximum time to wait for completion (default 15m0s)
+```
+
+### SEE ALSO
+
+* [anexia lb load-balancer](#anexia-lb-load-balancer)	 - Manage load balancers
+
+## anexia lb load-balancer delete
+
+Delete load-balancer
+
+```
+anexia lb load-balancer delete <name-or-id> [flags]
+```
+
+### Options
+
+```
+  -h, --help[=true|false]       help for delete
+      --wait[=true|false]       wait for completion
+      --wait-timeout duration   maximum time to wait for completion (default 15m0s)
+```
+
+### SEE ALSO
+
+* [anexia lb load-balancer](#anexia-lb-load-balancer)	 - Manage load balancers
+
+## anexia lb load-balancer get
+
+Get load-balancer
+
+```
+anexia lb load-balancer get <name-or-id> [flags]
+```
+
+### Options
+
+```
+  -h, --help[=true|false]   help for get
+```
+
+### SEE ALSO
+
+* [anexia lb load-balancer](#anexia-lb-load-balancer)	 - Manage load balancers
+
+## anexia lb load-balancer list
+
+List load-balancers
+
+```
+anexia lb load-balancer list [flags]
+```
+
+### Options
+
+```
+  -h, --help[=true|false]   help for list
+      --limit int           maximum results (0 means all)
+```
+
+### SEE ALSO
+
+* [anexia lb load-balancer](#anexia-lb-load-balancer)	 - Manage load balancers
+
+## anexia lb load-balancer update
+
+Update load-balancer
+
+```
+anexia lb load-balancer update <name-or-id> [flags]
+```
+
+### Examples
+
+```
+  anexia lb load-balancer update 0123456789abcdef0123456789abcdef --name renamed
+```
+
+### Options
+
+```
+      --address string          load balancer IP address
+  -h, --help[=true|false]       help for update
+      --name string             load balancer name
+      --wait[=true|false]       wait for completion
+      --wait-timeout duration   maximum time to wait for completion (default 15m0s)
+```
+
+### SEE ALSO
+
+* [anexia lb load-balancer](#anexia-lb-load-balancer)	 - Manage load balancers
+
+## anexia lb map
+
+Read maps
+
+```
+anexia lb map [flags]
+```
+
+### Options
+
+```
+  -h, --help[=true|false]   help for map
+```
+
+### SEE ALSO
+
+* [anexia lb](#anexia-lb)	 - Load balancing
+* [anexia lb map get](#anexia-lb-map-get)	 - Get map
+* [anexia lb map list](#anexia-lb-map-list)	 - List maps
+
+## anexia lb map get
+
+Get map
+
+```
+anexia lb map get <name-or-id> [flags]
+```
+
+### Options
+
+```
+  -h, --help[=true|false]   help for get
+```
+
+### SEE ALSO
+
+* [anexia lb map](#anexia-lb-map)	 - Read maps
+
+## anexia lb map list
+
+List maps
+
+```
+anexia lb map list [flags]
+```
+
+### Options
+
+```
+  -h, --help[=true|false]   help for list
+      --limit int           maximum results (0 means all)
+```
+
+### SEE ALSO
+
+* [anexia lb map](#anexia-lb-map)	 - Read maps
+
+## anexia lb rule
+
+Manage rules
+
+```
+anexia lb rule [flags]
+```
+
+### Options
+
+```
+  -h, --help[=true|false]   help for rule
+```
+
+### SEE ALSO
+
+* [anexia lb](#anexia-lb)	 - Load balancing
+* [anexia lb rule create](#anexia-lb-rule-create)	 - Create rule
+* [anexia lb rule delete](#anexia-lb-rule-delete)	 - Delete rule
+* [anexia lb rule get](#anexia-lb-rule-get)	 - Get rule
+* [anexia lb rule list](#anexia-lb-rule-list)	 - List rules
+* [anexia lb rule update](#anexia-lb-rule-update)	 - Update rule
+
+## anexia lb rule create
+
+Create rule
+
+```
+anexia lb rule create [flags]
+```
+
+### Examples
+
+```
+  anexia lb rule create --name deny-traffic --index 0 --type connection --action deny --frontend 0123456789abcdef0123456789abcdef
+```
+
+### Options
+
+```
+      --action string           rule action (required)
+      --backend string          backend name or identifier (choose one parent)
+      --condition string        rule condition
+      --condition-test string   condition expression
+      --frontend string         frontend name or identifier (choose one parent)
+  -h, --help[=true|false]       help for create
+      --index int               rule position (required)
+      --name string             rule name (required)
+      --redirect-code string    redirect HTTP status
+      --redirect-type string    redirect type
+      --redirect-value string   redirect target
+      --rule-type string        Engine rule classification
+      --type string             rule type (required)
+      --wait[=true|false]       wait for completion
+      --wait-timeout duration   maximum time to wait for completion (default 15m0s)
+```
+
+### SEE ALSO
+
+* [anexia lb rule](#anexia-lb-rule)	 - Manage rules
+
+## anexia lb rule delete
+
+Delete rule
+
+```
+anexia lb rule delete <name-or-id> [flags]
+```
+
+### Options
+
+```
+      --backend string          backend name or identifier
+      --frontend string         frontend name or identifier
+  -h, --help[=true|false]       help for delete
+      --wait[=true|false]       wait for completion
+      --wait-timeout duration   maximum time to wait for completion (default 15m0s)
+```
+
+### SEE ALSO
+
+* [anexia lb rule](#anexia-lb-rule)	 - Manage rules
+
+## anexia lb rule get
+
+Get rule
+
+```
+anexia lb rule get <name-or-id> [flags]
+```
+
+### Options
+
+```
+      --backend string      backend name or identifier
+      --frontend string     frontend name or identifier
+  -h, --help[=true|false]   help for get
+```
+
+### SEE ALSO
+
+* [anexia lb rule](#anexia-lb-rule)	 - Manage rules
+
+## anexia lb rule list
+
+List rules
+
+```
+anexia lb rule list [flags]
+```
+
+### Options
+
+```
+      --backend string      filter by backend name or identifier
+      --frontend string     filter by frontend name or identifier
+  -h, --help[=true|false]   help for list
+      --limit int           maximum results (0 means all)
+```
+
+### SEE ALSO
+
+* [anexia lb rule](#anexia-lb-rule)	 - Manage rules
+
+## anexia lb rule update
+
+Update rule
+
+```
+anexia lb rule update <name-or-id> [flags]
+```
+
+### Examples
+
+```
+  anexia lb rule update 0123456789abcdef0123456789abcdef --name renamed
+```
+
+### Options
+
+```
+      --action string           rule action
+      --backend string          backend name or identifier
+      --condition string        rule condition
+      --condition-test string   condition expression
+      --frontend string         frontend name or identifier
+  -h, --help[=true|false]       help for update
+      --index int               rule position
+      --name string             rule name
+      --redirect-code string    redirect HTTP status
+      --redirect-type string    redirect type
+      --redirect-value string   redirect target
+      --rule-type string        Engine rule classification
+      --type string             rule type
+      --wait[=true|false]       wait for completion
+      --wait-timeout duration   maximum time to wait for completion (default 15m0s)
+```
+
+### SEE ALSO
+
+* [anexia lb rule](#anexia-lb-rule)	 - Manage rules
+
+## anexia lb server
+
+Manage servers
+
+```
+anexia lb server [flags]
+```
+
+### Options
+
+```
+  -h, --help[=true|false]   help for server
+```
+
+### SEE ALSO
+
+* [anexia lb](#anexia-lb)	 - Load balancing
+* [anexia lb server create](#anexia-lb-server-create)	 - Create server
+* [anexia lb server delete](#anexia-lb-server-delete)	 - Delete server
+* [anexia lb server get](#anexia-lb-server-get)	 - Get server
+* [anexia lb server list](#anexia-lb-server-list)	 - List servers
+* [anexia lb server update](#anexia-lb-server-update)	 - Update server
+
+## anexia lb server create
+
+Create server
+
+```
+anexia lb server create [flags]
+```
+
+### Examples
+
+```
+  anexia lb server create --name app-1 --address 192.0.2.20 --port 8080 --backend 0123456789abcdef0123456789abcdef
+```
+
+### Options
+
+```
+      --address string          server IP address (required)
+      --backend string          backend name or identifier (required)
+      --health-check string     server health check
+  -h, --help[=true|false]       help for create
+      --name string             server name (required)
+      --port int                server port (required)
+      --wait[=true|false]       wait for completion
+      --wait-timeout duration   maximum time to wait for completion (default 15m0s)
+```
+
+### SEE ALSO
+
+* [anexia lb server](#anexia-lb-server)	 - Manage servers
+
+## anexia lb server delete
+
+Delete server
+
+```
+anexia lb server delete <name-or-id> [flags]
+```
+
+### Options
+
+```
+      --backend string          backend name or identifier
+  -h, --help[=true|false]       help for delete
+      --wait[=true|false]       wait for completion
+      --wait-timeout duration   maximum time to wait for completion (default 15m0s)
+```
+
+### SEE ALSO
+
+* [anexia lb server](#anexia-lb-server)	 - Manage servers
+
+## anexia lb server get
+
+Get server
+
+```
+anexia lb server get <name-or-id> [flags]
+```
+
+### Options
+
+```
+      --backend string      backend name or identifier
+  -h, --help[=true|false]   help for get
+```
+
+### SEE ALSO
+
+* [anexia lb server](#anexia-lb-server)	 - Manage servers
+
+## anexia lb server list
+
+List servers
+
+```
+anexia lb server list [flags]
+```
+
+### Options
+
+```
+      --backend string      filter by backend name or identifier
+  -h, --help[=true|false]   help for list
+      --limit int           maximum results (0 means all)
+```
+
+### SEE ALSO
+
+* [anexia lb server](#anexia-lb-server)	 - Manage servers
+
+## anexia lb server update
+
+Update server
+
+```
+anexia lb server update <name-or-id> [flags]
+```
+
+### Examples
+
+```
+  anexia lb server update 0123456789abcdef0123456789abcdef --name renamed
+```
+
+### Options
+
+```
+      --address string          server IP address
+      --backend string          backend name or identifier
+      --health-check string     server health check
+  -h, --help[=true|false]       help for update
+      --name string             server name
+      --port int                server port
+      --wait[=true|false]       wait for completion
+      --wait-timeout duration   maximum time to wait for completion (default 15m0s)
+```
+
+### SEE ALSO
+
+* [anexia lb server](#anexia-lb-server)	 - Manage servers
 
 ## anexia location
 

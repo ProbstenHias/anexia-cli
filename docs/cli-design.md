@@ -19,7 +19,7 @@ anexia <group> <noun> <verb> [<name-or-id>] [flags]
 | `vlan`, `prefix`, `address` | CRUD; `address reserve` |
 | `dns` | `zone` (CRUD, `import`, `apply`), `record` (CRUD) |
 | `k8s` (alias `kubernetes`) | `cluster`, `node-pool`, `kubeconfig` |
-| `lb` | `load-balancer`, `frontend`, `backend`, `server`, `bind`, `acl`, `rule`, `map`, `certificate`, `cluster`, `node` |
+| `lb` | `load-balancer`, `frontend`, `backend`, `server`, `bind`, `acl`, `rule`, `map`, `certificate`, `backend-switching-rule` |
 | `storage` | `bucket`, `key`, `user`, `tenant`, `region`, `endpoint`, `backend`, `server-interface` |
 | `function` | e5e functions; `function app` for applications |
 | `api-gateway` | frontier: `api`, `endpoint`, `action`, `deployment` |

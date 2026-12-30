@@ -175,7 +175,7 @@ See the [command reference](docs/commands.md) for every command, argument, and f
 | Area | Commands |
 | --- | --- |
 | Compute | `location`, `vm`, `k8s`, `function` |
-| Networking | `vlan`, `prefix`, `address`, `dns`, `api-gateway` |
+| Networking | `vlan`, `prefix`, `address`, `dns`, `lb`, `api-gateway` |
 | Storage | `storage` |
 | Inventory and accounts | `resource`, `tag`, `service`, `user`, `permission-group` |
 | Local setup | `login`, `config`, `completion`, `version` |
